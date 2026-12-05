@@ -10,6 +10,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import AutorenewIcon from '@mui/icons-material/Autorenew';
@@ -266,7 +267,7 @@ interface AnomalyCardProps {
 function formatRelativePast(
     iso: string,
     locale: 'en' | 'he',
-    t: (k: string, opts?: Record<string, unknown>) => string,
+    t: TFunction<readonly ['views']>,
 ): string {
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return '';
@@ -309,7 +310,7 @@ function isoWeekToMonday(label: string): Date | null {
 function extractTxDateLine(
     anomaly: Anomaly,
     locale: 'en' | 'he',
-    t: (k: string, opts?: Record<string, unknown>) => string,
+    t: TFunction<readonly ['views']>,
 ): string | null {
     const fmt = (d: Date) => d.toLocaleDateString(locale === 'he' ? 'he-IL' : 'en-US', {
         day: 'numeric', month: 'short', year: 'numeric',
