@@ -29,7 +29,7 @@ export function evaluateDailyCronGuard(input: CronGuardInput): CronGuardResult {
 
   const now = input.now ?? new Date();
   const currentHour = now.getHours();
-  const parsed = parseInt((input.hourValue as string) || String(input.defaultHour), 10);
+  const parsed = parseInt(String(input.hourValue), 10);
   const targetHour = Number.isFinite(parsed) ? parsed : input.defaultHour;
 
   if (currentHour !== targetHour) {

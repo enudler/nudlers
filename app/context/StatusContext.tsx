@@ -273,7 +273,7 @@ export const StatusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             const options = await optionsResp.json();
 
             // 2. Start registration in browser
-            const regResponse = await startRegistration(options);
+            const regResponse = await startRegistration({ optionsJSON: options });
 
             // 3. Verify with server
             const verifyResp = await fetch('/api/vault/passkey/register-verify', {
@@ -307,7 +307,7 @@ export const StatusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             const options = await optionsResp.json();
 
             // 2. Start authentication in browser
-            const authResponse = await startAuthentication(options);
+            const authResponse = await startAuthentication({ optionsJSON: options });
 
             // 3. Verify with server
             const verifyResp = await fetch('/api/vault/passkey/login-verify', {

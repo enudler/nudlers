@@ -5,6 +5,17 @@ const at = (yyyy: number, mm: number, dd: number, hh: number) =>
     new Date(yyyy, mm - 1, dd, hh, 0, 0, 0);
 
 describe('evaluateDailyCronGuard', () => {
+    it('treats hour 0 as midnight, not as unset', () => {
+        const result = evaluateDailyCronGuard({
+            enabledValue: true,
+            hourValue: 0,
+            lastRunValue: null,
+            defaultHour: 3,
+            now: at(2026, 4, 25, 3),
+        });
+        expect(result).toMatchObject({ shouldRun: false, reason: 'hour_mismatch', targetHour: 0 });
+    });
+
     describe('enabled gating', () => {
         it('skips with reason=disabled when enabledValue is missing', () => {
             const result = evaluateDailyCronGuard({

@@ -355,7 +355,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
         const parseBool = (val: unknown) => val === true || val === 'true' || val === '"true"';
         const newSettings = {
           sync_enabled: parseBool(data.settings.sync_enabled),
-          sync_hour: parseInt(data.settings.sync_hour) || 3,
+          sync_hour: Number.isFinite(parseInt(data.settings.sync_hour)) ? parseInt(data.settings.sync_hour) : 3,
           sync_days_back: parseInt(data.settings.sync_days_back) || 30,
           default_currency: (data.settings.default_currency || 'ILS').replace(/"/g, ''),
           date_format: (data.settings.date_format || 'DD/MM/YYYY').replace(/"/g, ''),

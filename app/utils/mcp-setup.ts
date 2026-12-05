@@ -403,6 +403,11 @@ export function createMcpServer() {
                 }
 
                 const budgeted = data.categories.filter((cat: any) => cat.has_budget);
+                if (budgeted.length === 0) {
+                    return {
+                        content: [{ type: "text", text: "No budgets set." }],
+                    };
+                }
                 const categories = budgeted.map((cat: any) => {
                     const budget = Number(cat.budget_limit) || 0;
                     const actual = Number(cat.actual_spent) || 0;
@@ -452,8 +457,11 @@ export function createMcpServer() {
         },
         async () => {
             try {
-                const data = await apiRequest<any>("/scrapers/status");
-                if (!Array.isArray(data?.accountSyncStatus) || !Array.isArray(data?.history)) {
+                const [data, events] = await Promise.all([
+                    apiRequest<any>("/scrapers/status"),
+                    apiRequest<any[]>("/scrape-events?limit=200"),
+                ]);
+                if (!Array.isArray(data?.accountSyncStatus) || !Array.isArray(events)) {
                     throw new Error("unexpected /scrapers/status response");
                 }
 
@@ -465,7 +473,7 @@ export function createMcpServer() {
 
                 // scrape_events has no account id, so failures can't be pinned to one of several same-vendor accounts
                 const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
-                const failures = data.history.filter((e: any) =>
+                const failures = events.filter((e: any) => e.triggered_by !== "messaging_cron" &&
                     ["failed", "error"].includes(e.status) && new Date(e.created_at).getTime() > dayAgo);
                 const accounts = data.accountSyncStatus.map((acc: any) => {
                     const lastSync = acc.last_synced_at
