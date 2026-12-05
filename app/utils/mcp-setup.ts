@@ -5,7 +5,7 @@ import { BANK_VENDORS } from "./constants";
 
 // Configuration
 // In Next.js, we can trust the internal port or use localhost
-const PORT = process.env.PORT || "6969";
+const PORT = process.env.PORT || "3000";
 const API_BASE = process.env.NUDLERS_API_URL || `http://localhost:${PORT}/api`;
 
 const MAX_LIST_ITEMS = 20;
@@ -107,6 +107,9 @@ export function createMcpServer() {
                 if (groupBy) {
                     params.append("groupBy", groupBy);
                 }
+                if (groupBy === "description") {
+                    params.append("excludeBankTransactions", "true");
+                }
                 params.append("limit", "1000");
 
                 const response = await apiRequest<{ items: any[] } | any[]>(`/reports/monthly-summary?${params}`);
@@ -117,6 +120,7 @@ export function createMcpServer() {
                 } else if (response && Array.isArray(response.items)) {
                     data = response.items;
                 }
+                const partial = !Array.isArray(response) && Number((response as any)?.total) > data.length;
 
                 if (!data || data.length === 0) {
                     return {
@@ -153,10 +157,13 @@ export function createMcpServer() {
                     ...lines,
                     "",
                     "--- Totals ---",
+                    ...(partial ? [`⚠️ Partial: only the top ${data.length} of ${(response as any).total} rows are included`] : []),
                     `💳 Total Card Expenses: ${formatCurrency(totalCardExpenses)}`,
-                    `📈 Total Bank Income: ${formatCurrency(totalBankIncome)}`,
-                    `📉 Total Bank Expenses: ${formatCurrency(totalBankExpenses)}`,
-                    `💰 Net Balance: ${formatCurrency(totalBankIncome - totalBankExpenses - totalCardExpenses)}`,
+                    ...(groupBy === "description" ? [] : [
+                        `📈 Total Bank Income: ${formatCurrency(totalBankIncome)}`,
+                        `📉 Total Bank Expenses: ${formatCurrency(totalBankExpenses)}`,
+                        `💰 Net Balance: ${formatCurrency(totalBankIncome - totalBankExpenses - totalCardExpenses)}`,
+                    ]),
                 ].join("\n");
 
                 return {
@@ -395,7 +402,7 @@ export function createMcpServer() {
                     };
                 }
 
-                const categories = data.categories.map((cat: any) => {
+                const categories = data.categories.filter((cat: any) => cat.has_budget).map((cat: any) => {
                     const budget = Number(cat.budget_limit) || 0;
                     const actual = Number(cat.actual_spent) || 0;
                     const remaining = budget - actual;
@@ -516,20 +523,23 @@ export function createMcpServer() {
                     };
                 }
 
-                const nextDate = (p: any) => p.next_payment_date ? ` — next ${p.next_payment_date.slice(0, 10)}` : "";
-                const capped = (items: any[], line: (p: any) => string) => [
+                // next_payment_date is a local-midnight Date serialized to UTC; slicing the ISO string can land a day early
+                const nextDate = (p: any) => p.next_payment_date ? ` — next ${new Date(p.next_payment_date).toLocaleDateString("en-CA")}` : "";
+                const installmentCount = data.summary?.activeInstallmentsCount ?? installments.length;
+                const recurringCount = data.pagination?.totalRecurring ?? recurring.length;
+                const capped = (items: any[], total: number, line: (p: any) => string) => [
                     ...items.slice(0, MAX_LIST_ITEMS).map(line),
-                    ...(items.length > MAX_LIST_ITEMS ? [`… and ${items.length - MAX_LIST_ITEMS} more`] : []),
+                    ...(total > MAX_LIST_ITEMS ? [`… and ${total - MAX_LIST_ITEMS} more`] : []),
                 ];
                 const summary = [
                     `🔄 Recurring Payments & Installments`,
                     "",
-                    `📦 Active installments (${installments.length}):`,
-                    ...capped(installments, (p: any) =>
+                    `📦 Active installments (${installmentCount}):`,
+                    ...capped(installments, installmentCount, (p: any) =>
                         `• ${p.name}: ${formatCurrency(Math.abs(p.price))} (${p.current_installment}/${p.total_installments})${nextDate(p)}`),
                     "",
-                    `🔁 Recurring (${recurring.length}):`,
-                    ...capped(recurring, (p: any) =>
+                    `🔁 Recurring (${recurringCount}):`,
+                    ...capped(recurring, recurringCount, (p: any) =>
                         `• ${p.name}: ${formatCurrency(Math.abs(p.monthly_amount ?? p.price))} ${p.frequency || ""}${nextDate(p)}`),
                 ].join("\n");
 
@@ -762,6 +772,7 @@ export function createMcpServer() {
                 // The refactored endpoint now returns the summary directly
                 const responseData = await apiRequest<{ items: any[] }>(`/reports/monthly-summary?${params}&groupBy=category&limit=1000`);
                 const response = responseData.items || [];
+                const partial = Number((responseData as any).total) > response.length;
 
                 if (!response || response.length === 0) {
                     return {
@@ -787,6 +798,7 @@ export function createMcpServer() {
                     `📊 Category Breakdown`,
                     `Period: ${billingCycle || `${startDate} to ${endDate}`}`,
                     `Total Spending: ${formatCurrency(grandTotal)}`,
+                    ...(partial ? [`⚠️ Partial: only the top ${response.length} of ${(responseData as any).total} categories are included`] : []),
                     "",
                     "--- By Category ---",
                     ...lines,
