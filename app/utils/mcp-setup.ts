@@ -462,19 +462,15 @@ export function createMcpServer() {
                     };
                 }
 
-                const lastRunByVendor = new Map<string, any>();
-                for (const event of data.history) {
-                    if (!lastRunByVendor.has(event.vendor)) lastRunByVendor.set(event.vendor, event);
-                }
+                // scrape_events has no account id, so failures can't be pinned to one of several same-vendor accounts
+                const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+                const failures = data.history.filter((e: any) =>
+                    ["failed", "error"].includes(e.status) && new Date(e.created_at).getTime() > dayAgo);
                 const accounts = data.accountSyncStatus.map((acc: any) => {
                     const lastSync = acc.last_synced_at
                         ? new Date(acc.last_synced_at).toLocaleString("he-IL")
                         : "Never";
-                    const lastRun = lastRunByVendor.get(acc.vendor);
-                    const failed = lastRun && ["failed", "error"].includes(lastRun.status)
-                        ? ` ❌ last run failed${lastRun.message ? `: ${lastRun.message}` : ""}`
-                        : "";
-                    return `• ${acc.nickname || acc.vendor}: Last sync ${lastSync}${failed}`;
+                    return `• ${acc.nickname || acc.vendor}: Last sync ${lastSync}`;
                 });
 
                 const latest = data.latestScrape;
@@ -483,6 +479,8 @@ export function createMcpServer() {
                     "",
                     ...accounts,
                     "",
+                    ...(failures.length ? ["❌ Failed runs (last 24h):", ...failures.map((e: any) =>
+                        `• ${e.vendor} at ${new Date(e.created_at).toLocaleString("he-IL")}${e.message ? `: ${e.message}` : ""}`), ""] : []),
                     ...(latest ? [`Last run: ${latest.vendor} — ${latest.status}${latest.message ? ` (${latest.message})` : ""}`] : []),
                     data.settings?.enabled
                         ? `⚙️ Auto-sync: Enabled (daily at ${data.settings.syncHour}:00)`
