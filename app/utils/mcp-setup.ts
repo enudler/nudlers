@@ -402,7 +402,8 @@ export function createMcpServer() {
                     };
                 }
 
-                const categories = data.categories.filter((cat: any) => cat.has_budget).map((cat: any) => {
+                const budgeted = data.categories.filter((cat: any) => cat.has_budget);
+                const categories = budgeted.map((cat: any) => {
                     const budget = Number(cat.budget_limit) || 0;
                     const actual = Number(cat.actual_spent) || 0;
                     const remaining = budget - actual;
@@ -415,8 +416,8 @@ export function createMcpServer() {
                     return `${status} ${cat.category}: ${formatCurrency(actual)} / ${formatCurrency(budget)} (${percentage}%) - ${remaining >= 0 ? "Remaining" : "Over"}: ${formatCurrency(Math.abs(remaining))}`;
                 });
 
-                const totalBudget = Number(data.totals?.budget) || 0;
-                const totalActual = Number(data.totals?.actual) || 0;
+                const totalBudget = budgeted.reduce((sum: number, cat: any) => sum + (Number(cat.budget_limit) || 0), 0);
+                const totalActual = budgeted.reduce((sum: number, cat: any) => sum + (Number(cat.actual_spent) || 0), 0);
 
                 const summary = [
                     `💰 Budget vs Actual - ${billingCycle || "Current Month"}`,
