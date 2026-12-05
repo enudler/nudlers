@@ -9,6 +9,7 @@ const PORT = process.env.PORT || "3000";
 const API_BASE = process.env.NUDLERS_API_URL || `http://localhost:${PORT}/api`;
 
 const MAX_LIST_ITEMS = 20;
+const NON_SPEND_CATEGORIES = ["Bank", "Income"];
 
 // Helper function to make API requests
 async function apiRequest<T>(
@@ -121,6 +122,9 @@ export function createMcpServer() {
                     data = response.items;
                 }
                 const partial = !Array.isArray(response) && Number((response as any)?.total) > data.length;
+                if (groupBy === "description") {
+                    data = data.filter((row: any) => !NON_SPEND_CATEGORIES.includes(row.category));
+                }
 
                 if (!data || data.length === 0) {
                     return {
@@ -151,7 +155,7 @@ export function createMcpServer() {
 
                 const summary = [
                     `📊 Monthly Summary`,
-                    `Period: ${billingCycle || `${startDate} to ${endDate}`}`,
+                    `Period: ${params.get("billingCycle") || `${startDate} to ${endDate}`}`,
                     "",
                     "--- Breakdown ---",
                     ...lines,
@@ -661,7 +665,7 @@ export function createMcpServer() {
 
                 const summary = [
                     `📜 All Transactions`,
-                    `Period: ${billingCycle || `${startDate} to ${endDate}`}`,
+                    `Period: ${params.get("billingCycle") || `${startDate} to ${endDate}`}`,
                     `Total Spent: ${formatCurrency(total)} (${data.length} transactions)`,
                     "",
                     ...transactions,
@@ -788,7 +792,8 @@ export function createMcpServer() {
                 }
 
                 // Sort by total DESC (highest absolute spending first)
-                const sorted = [...response].sort((a, b) => {
+                const sorted = response.filter((row: any) =>
+                    Number(row.total) < 0 && !NON_SPEND_CATEGORIES.includes(row.category)).sort((a, b) => {
                     const totalA = Math.abs(Number(a.total) || 0);
                     const totalB = Math.abs(Number(b.total) || 0);
                     return totalB - totalA;
@@ -803,7 +808,7 @@ export function createMcpServer() {
 
                 const summary = [
                     `📊 Category Breakdown`,
-                    `Period: ${billingCycle || `${startDate} to ${endDate}`}`,
+                    `Period: ${params.get("billingCycle") || `${startDate} to ${endDate}`}`,
                     `Total Spending: ${formatCurrency(grandTotal)}`,
                     ...(partial ? [`⚠️ Partial: only the top ${response.length} of ${(responseData as any).total} categories are included`] : []),
                     "",
