@@ -10,6 +10,7 @@ import { useDateSelection, DateRangeMode } from '../context/DateSelectionContext
 import { useLocale } from '../context/LocaleContext';
 import { useNotification } from './NotificationContext';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 
 interface Budget {
     id: number;
@@ -39,7 +40,7 @@ const MinimalBudgetRow: React.FC<{
     onViewTransactions: () => void;
     theme: Theme;
     formatCurrency: (n: number) => string;
-    t: (key: string, options?: Record<string, unknown>) => string;
+    t: TFunction<readonly ['views', 'common']>;
 }> = ({ budget, onEdit, onViewTransactions, theme, formatCurrency, t }) => {
     const hasBudget = budget.budget_limit > 0;
 

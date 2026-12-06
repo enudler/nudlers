@@ -36,6 +36,7 @@ export default withDB(async (req, res, client) => {
       END as created_at,
       duration_seconds
     FROM scrape_events
+    WHERE triggered_by IS DISTINCT FROM 'messaging_cron'
     ORDER BY created_at DESC
     LIMIT 1
   `);
@@ -95,7 +96,7 @@ export default withDB(async (req, res, client) => {
     syncHealth,
     settings: {
       enabled: settings.sync_enabled === true || settings.sync_enabled === 'true',
-      syncHour: parseInt(settings.sync_hour, 10) || 3,
+      syncHour: Number.isFinite(parseInt(settings.sync_hour, 10)) ? parseInt(settings.sync_hour, 10) : 3,
       daysBack: parseInt(settings.sync_days_back, 10) || 30
     },
     activeAccounts,
@@ -125,6 +126,7 @@ export default withDB(async (req, res, client) => {
       END as created_at,
       duration_seconds
     FROM scrape_events
+    WHERE triggered_by IS DISTINCT FROM 'messaging_cron'
     ORDER BY created_at DESC
     LIMIT 10
   `);

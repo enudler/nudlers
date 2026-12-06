@@ -1,11 +1,15 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- MCP tool handlers consume dynamic JSON responses from internal APIs whose shapes vary by endpoint; row-level typing would duplicate ad-hoc shapes from many endpoints */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { BANK_VENDORS } from "./constants";
 
 // Configuration
 // In Next.js, we can trust the internal port or use localhost
-const PORT = process.env.PORT || "6969";
+const PORT = process.env.PORT || "3000";
 const API_BASE = process.env.NUDLERS_API_URL || `http://localhost:${PORT}/api`;
+
+const MAX_LIST_ITEMS = 20;
+const NON_SPEND_CATEGORIES = ["Bank", "Income"];
 
 // Helper function to make API requests
 async function apiRequest<T>(
@@ -104,6 +108,10 @@ export function createMcpServer() {
                 if (groupBy) {
                     params.append("groupBy", groupBy);
                 }
+                if (groupBy === "description") {
+                    params.append("excludeBankTransactions", "true");
+                }
+                params.append("limit", "1000");
 
                 const response = await apiRequest<{ items: any[] } | any[]>(`/reports/monthly-summary?${params}`);
                 let data: any[] = [];
@@ -112,6 +120,10 @@ export function createMcpServer() {
                     data = response;
                 } else if (response && Array.isArray(response.items)) {
                     data = response.items;
+                }
+                const partial = !Array.isArray(response) && Number((response as any)?.total) > data.length;
+                if (groupBy === "description") {
+                    data = data.filter((row: any) => !NON_SPEND_CATEGORIES.includes(row.category));
                 }
 
                 if (!data || data.length === 0) {
@@ -126,12 +138,13 @@ export function createMcpServer() {
                 let totalBankExpenses = 0;
 
                 const lines = data.map((row: any) => {
-                    totalCardExpenses += Number(row.card_expenses) || 0;
+                    const cardExpenses = groupBy === "description" ? -Number(row.amount) : Number(row.card_expenses);
+                    totalCardExpenses += cardExpenses || 0;
                     totalBankIncome += Number(row.bank_income) || 0;
                     totalBankExpenses += Number(row.bank_expenses) || 0;
 
                     if (groupBy === "description") {
-                        return `• ${row.description} (${row.category || "Uncategorized"}): ${formatCurrency(row.card_expenses)} (${row.transaction_count} transactions)`;
+                        return `• ${row.description} (${row.category || "Uncategorized"}): ${formatCurrency(cardExpenses)} (${row.transaction_count} transactions)`;
                     } else if (groupBy === "last4digits") {
                         return `• Card ***${row.last4digits}: ${formatCurrency(row.card_expenses)} (${row.transaction_count} transactions)`;
                     } else {
@@ -142,16 +155,19 @@ export function createMcpServer() {
 
                 const summary = [
                     `📊 Monthly Summary`,
-                    `Period: ${billingCycle || `${startDate} to ${endDate}`}`,
+                    `Period: ${params.get("billingCycle") || `${startDate} to ${endDate}`}`,
                     "",
                     "--- Breakdown ---",
                     ...lines,
                     "",
                     "--- Totals ---",
+                    ...(partial ? [`⚠️ Partial: only the top ${data.length} of ${(response as any).total} rows are included`] : []),
                     `💳 Total Card Expenses: ${formatCurrency(totalCardExpenses)}`,
-                    `📈 Total Bank Income: ${formatCurrency(totalBankIncome)}`,
-                    `📉 Total Bank Expenses: ${formatCurrency(totalBankExpenses)}`,
-                    `💰 Net Balance: ${formatCurrency(totalBankIncome - totalBankExpenses - totalCardExpenses)}`,
+                    ...(groupBy === "description" ? [] : [
+                        `📈 Total Bank Income: ${formatCurrency(totalBankIncome)}`,
+                        `📉 Total Bank Expenses: ${formatCurrency(totalBankExpenses)}`,
+                        `💰 Net Balance: ${formatCurrency(totalBankIncome - totalBankExpenses - totalCardExpenses)}`,
+                    ]),
                 ].join("\n");
 
                 return {
@@ -390,9 +406,15 @@ export function createMcpServer() {
                     };
                 }
 
-                const categories = data.categories.map((cat: any) => {
-                    const budget = Number(cat.budget) || 0;
-                    const actual = Number(cat.actual) || 0;
+                const budgeted = data.categories.filter((cat: any) => cat.has_budget);
+                if (budgeted.length === 0) {
+                    return {
+                        content: [{ type: "text", text: "No budgets set." }],
+                    };
+                }
+                const categories = budgeted.map((cat: any) => {
+                    const budget = Number(cat.budget_limit) || 0;
+                    const actual = Number(cat.actual_spent) || 0;
                     const remaining = budget - actual;
                     const percentage = budget > 0 ? Math.round((actual / budget) * 100) : 0;
 
@@ -403,8 +425,8 @@ export function createMcpServer() {
                     return `${status} ${cat.category}: ${formatCurrency(actual)} / ${formatCurrency(budget)} (${percentage}%) - ${remaining >= 0 ? "Remaining" : "Over"}: ${formatCurrency(Math.abs(remaining))}`;
                 });
 
-                const totalBudget = Number(data.totalBudget) || 0;
-                const totalActual = Number(data.totalActual) || 0;
+                const totalBudget = budgeted.reduce((sum: number, cat: any) => sum + (Number(cat.budget_limit) || 0), 0);
+                const totalActual = budgeted.reduce((sum: number, cat: any) => sum + (Number(cat.actual_spent) || 0), 0);
 
                 const summary = [
                     `💰 Budget vs Actual - ${billingCycle || "Current Month"}`,
@@ -439,30 +461,42 @@ export function createMcpServer() {
         },
         async () => {
             try {
-                const data = await apiRequest<any>("/scrapers/status");
+                const [data, events] = await Promise.all([
+                    apiRequest<any>("/scrapers/status"),
+                    apiRequest<any[]>("/scrape-events?limit=200"),
+                ]);
+                if (!Array.isArray(data?.accountSyncStatus) || !Array.isArray(events)) {
+                    throw new Error("unexpected /scrapers/status response");
+                }
 
-                if (!data || !data.accounts || data.accounts.length === 0) {
+                if (data.activeAccounts === 0) {
                     return {
                         content: [{ type: "text", text: "No accounts configured." }],
                     };
                 }
 
-                const accounts = data.accounts.map((acc: any) => {
-                    const lastSync = acc.last_scrape_time
-                        ? new Date(acc.last_scrape_time).toLocaleString("he-IL")
+                // scrape_events has no account id, so failures can't be pinned to one of several same-vendor accounts
+                const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+                const failures = events.filter((e: any) => e.triggered_by !== "messaging_cron" &&
+                    ["failed", "error"].includes(e.status) && new Date(e.created_at).getTime() > dayAgo);
+                const accounts = data.accountSyncStatus.map((acc: any) => {
+                    const lastSync = acc.last_synced_at
+                        ? new Date(acc.last_synced_at).toLocaleString("he-IL")
                         : "Never";
-                    const status = acc.last_scrape_status === "success" ? "✅" : acc.last_scrape_status === "failed" ? "❌" : "⏳";
-                    const name = acc.nickname || acc.vendor;
-                    return `${status} ${name}: Last sync ${lastSync}`;
+                    return `• ${acc.nickname || acc.vendor}: Last sync ${lastSync}`;
                 });
 
+                const latest = data.latestScrape;
                 const summary = [
-                    `🔄 Sync Status`,
+                    `🔄 Sync Status (${data.syncHealth})`,
                     "",
                     ...accounts,
                     "",
-                    data.autoSyncEnabled
-                        ? `⚙️ Auto-sync: Enabled (every ${data.syncInterval} hours)`
+                    ...(failures.length ? ["❌ Failed runs (last 24h):", ...failures.map((e: any) =>
+                        `• ${e.vendor} at ${new Date(e.created_at).toLocaleString("he-IL")}${e.message ? `: ${e.message}` : ""}`), ""] : []),
+                    ...(latest ? [`Last run: ${latest.vendor} — ${latest.status}${latest.message ? ` (${latest.message})` : ""}`] : []),
+                    data.settings?.enabled
+                        ? `⚙️ Auto-sync: Enabled (daily at ${data.settings.syncHour}:00)`
                         : "⚙️ Auto-sync: Disabled",
                 ].join("\n");
 
@@ -487,27 +521,37 @@ export function createMcpServer() {
         },
         async () => {
             try {
-                const data = await apiRequest<any>("/reports/recurring-payments");
+                const data = await apiRequest<any>("/reports/recurring-payments?limit=500");
+                if (!Array.isArray(data?.installments) || !Array.isArray(data?.recurring)) {
+                    throw new Error("unexpected /reports/recurring-payments response");
+                }
+                const installments = data.installments.filter((p: any) => p.status === "active");
+                const recurring = data.recurring;
 
-                if (!data || !data.payments || data.payments.length === 0) {
+                if (installments.length === 0 && recurring.length === 0) {
                     return {
                         content: [{ type: "text", text: "No recurring payments found." }],
                     };
                 }
 
-                const payments = data.payments.slice(0, 20).map((p: any) => {
-                    const progress = p.installments_total > 1
-                        ? ` (${p.installments_number}/${p.installments_total})`
-                        : " (recurring)";
-                    return `• ${p.name}: ${formatCurrency(Math.abs(p.price))}${progress}`;
-                });
-
+                // next_payment_date is a local-midnight Date serialized to UTC; slicing the ISO string can land a day early
+                const nextDate = (p: any) => p.next_payment_date ? ` — next ${new Date(p.next_payment_date).toLocaleDateString("en-CA")}` : "";
+                const installmentCount = data.summary?.activeInstallmentsCount ?? installments.length;
+                const recurringCount = data.pagination?.totalRecurring ?? recurring.length;
+                const capped = (items: any[], total: number, line: (p: any) => string) => [
+                    ...items.slice(0, MAX_LIST_ITEMS).map(line),
+                    ...(total > MAX_LIST_ITEMS ? [`… and ${total - MAX_LIST_ITEMS} more`] : []),
+                ];
                 const summary = [
                     `🔄 Recurring Payments & Installments`,
-                    `Total: ${data.payments.length} active`,
                     "",
-                    ...payments,
-                    data.payments.length > 20 ? `\n... and ${data.payments.length - 20} more` : "",
+                    `📦 Active installments (${installmentCount}):`,
+                    ...capped(installments, installmentCount, (p: any) =>
+                        `• ${p.name}: ${formatCurrency(Math.abs(p.price))} (${p.current_installment}/${p.total_installments})${nextDate(p)}`),
+                    "",
+                    `🔁 Recurring (${recurringCount}):`,
+                    ...capped(recurring, recurringCount, (p: any) =>
+                        `• ${p.name}: ${formatCurrency(Math.abs(p.monthly_amount ?? p.price))} ${p.frequency || ""}${nextDate(p)}`),
                 ].join("\n");
 
                 return {
@@ -540,7 +584,7 @@ export function createMcpServer() {
                 }
 
                 const accounts = data.map((acc: any) => {
-                    const type = acc.vendor_type === "bank" ? "🏦" : "💳";
+                    const type = BANK_VENDORS.includes(acc.vendor) ? "🏦" : "💳";
                     const name = acc.nickname || acc.vendor;
                     return `${type} ${name} (${acc.vendor})`;
                 });
@@ -621,7 +665,7 @@ export function createMcpServer() {
 
                 const summary = [
                     `📜 All Transactions`,
-                    `Period: ${billingCycle || `${startDate} to ${endDate}`}`,
+                    `Period: ${params.get("billingCycle") || `${startDate} to ${endDate}`}`,
                     `Total Spent: ${formatCurrency(total)} (${data.length} transactions)`,
                     "",
                     ...transactions,
@@ -737,8 +781,9 @@ export function createMcpServer() {
                 }
 
                 // The refactored endpoint now returns the summary directly
-                const responseData = await apiRequest<{ items: any[] }>(`/reports/monthly-summary?${params}&groupBy=category`);
+                const responseData = await apiRequest<{ items: any[] }>(`/reports/monthly-summary?${params}&groupBy=category&limit=1000`);
                 const response = responseData.items || [];
+                const partial = Number((responseData as any).total) > response.length;
 
                 if (!response || response.length === 0) {
                     return {
@@ -747,7 +792,8 @@ export function createMcpServer() {
                 }
 
                 // Sort by total DESC (highest absolute spending first)
-                const sorted = [...response].sort((a, b) => {
+                const sorted = response.filter((row: any) =>
+                    Number(row.total) < 0 && !NON_SPEND_CATEGORIES.includes(row.category)).sort((a, b) => {
                     const totalA = Math.abs(Number(a.total) || 0);
                     const totalB = Math.abs(Number(b.total) || 0);
                     return totalB - totalA;
@@ -762,8 +808,9 @@ export function createMcpServer() {
 
                 const summary = [
                     `📊 Category Breakdown`,
-                    `Period: ${billingCycle || `${startDate} to ${endDate}`}`,
+                    `Period: ${params.get("billingCycle") || `${startDate} to ${endDate}`}`,
                     `Total Spending: ${formatCurrency(grandTotal)}`,
+                    ...(partial ? [`⚠️ Partial: only the top ${response.length} of ${(responseData as any).total} categories are included`] : []),
                     "",
                     "--- By Category ---",
                     ...lines,
