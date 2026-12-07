@@ -1,5 +1,5 @@
 import { getDB } from '../db';
-import { decrypt } from '../utils/encryption';
+import { decrypt, encrypt } from '../utils/encryption';
 import logger from '../../../utils/logger.js';
 import {
     prepareCredentials,
@@ -72,7 +72,8 @@ export default async function handler(req, res) {
 
         // 1. Get all active accounts
         const accountsResult = await client.query(`
-      SELECT id, vendor, username, password, id_number, card6_digits, nickname, bank_account_number
+      SELECT id, vendor, username, password, id_number, card6_digits, nickname, bank_account_number,
+             phone_number, otp_long_term_token
       FROM vendor_credentials
       WHERE is_active = true
       ORDER BY last_synced_at ASC NULLS FIRST, id ASC
@@ -92,7 +93,10 @@ export default async function handler(req, res) {
                 password: row.password ? decrypt(row.password) : null,
                 id: row.id_number ? decrypt(row.id_number) : null,
                 card6Digits: row.card6_digits ? decrypt(row.card6_digits) : null,
-                bank_account_number: row.bank_account_number
+                bank_account_number: row.bank_account_number,
+                // OneZero: re-login with the stored long-term token (no SMS); phone number is the fallback.
+                phoneNumber: row.phone_number ? decrypt(row.phone_number) : null,
+                otpLongTermToken: row.otp_long_term_token ? decrypt(row.otp_long_term_token) : null
             }
         }));
 
@@ -185,6 +189,18 @@ export default async function handler(req, res) {
                     };
 
                     const result = await runScraper(client, scraperOptions, scraperCredentials, progressHandler, () => false);
+
+                    // Same as run-stream: keep the OneZero long-term token current so later syncs skip SMS.
+                    if (account.vendor === 'onezero' && result?.persistentOtpToken) {
+                        try {
+                            await client.query(
+                                'UPDATE vendor_credentials SET otp_long_term_token = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+                                [encrypt(result.persistentOtpToken), account.id]
+                            );
+                        } catch (err) {
+                            logger.warn({ error: err.message, credentialId: account.id }, '[Sync All Stream] OneZero: failed to persist long-term OTP token');
+                        }
+                    }
 
                     if (!result.success) {
                         throw new Error(result.errorMessage || 'Scraper failed');
