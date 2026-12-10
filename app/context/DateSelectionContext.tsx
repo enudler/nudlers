@@ -153,10 +153,24 @@ export const DateSelectionProvider: React.FC<{ children: React.ReactNode }> = ({
             const persistedYear = localStorage.getItem('monthlySummary_year');
             const persistedMonth = localStorage.getItem('monthlySummary_month');
 
+            // The backend merges real transaction months with a handful of future
+            // "advance" placeholder months (for projections). Those placeholders are
+            // always strictly in the future relative to today. Blindly restoring any
+            // persisted year/month that exists in that merged list means a session
+            // that once navigated into a future placeholder month gets permanently
+            // stuck defaulting back to it, where only a few placeholder months ever
+            // exist. Only auto-restore a persisted selection that is not in the future.
+            const nowForValidation = new Date();
+            const currentYearMonthStr = `${nowForValidation.getFullYear()}-${String(nowForValidation.getMonth() + 1).padStart(2, '0')}`;
+
             let defaultYear: string;
             let defaultMonth: string;
 
-            if (persistedYear && persistedMonth && sortedDates.includes(`${persistedYear}-${persistedMonth}`)) {
+            if (
+                persistedYear && persistedMonth &&
+                sortedDates.includes(`${persistedYear}-${persistedMonth}`) &&
+                `${persistedYear}-${persistedMonth}` <= currentYearMonthStr
+            ) {
                 defaultYear = persistedYear;
                 defaultMonth = persistedMonth;
             } else {

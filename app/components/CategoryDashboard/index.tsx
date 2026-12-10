@@ -7,12 +7,15 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
+import Button from '@mui/material/Button';
 import StarIcon from '@mui/icons-material/Star';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
+import AddIcon from '@mui/icons-material/Add';
 import { ModalData } from './types';
 import { useCategoryColors } from './utils/categoryUtils';
 import ExpensesModal from './components/ExpensesModal';
 import TransactionsTable from './components/TransactionsTable';
+import AddTransactionModal from '../AddTransactionModal';
 import { useScreenContext } from '../Layout';
 import { useDateSelection, DateRangeMode } from '../../context/DateSelectionContext';
 import { useTransactions } from './useTransactions';
@@ -34,6 +37,7 @@ const CategoryDashboard: React.FC = () => {
 
   const [isModalOpen, setIsModalOpen] = React.useState(false);
   const [modalData, setModalData] = React.useState<ModalData>();
+  const [isAddTransactionOpen, setIsAddTransactionOpen] = React.useState(false);
 
   const categoryColors = useCategoryColors();
   const { setScreenContext } = useScreenContext();
@@ -145,25 +149,40 @@ const CategoryDashboard: React.FC = () => {
           startDate={startDate}
           endDate={endDate}
           actions={
-            <Tooltip title={favoritesOnly ? t('transactions.showAll') : t('transactions.showFavorites')}>
-              <IconButton
-                onClick={() => setFavoritesOnly(!favoritesOnly)}
-                sx={{
-                  color: favoritesOnly ? '#facc15' : 'text.disabled',
-                  background: favoritesOnly ? 'rgba(250, 204, 21, 0.1)' : 'transparent',
-                  border: favoritesOnly ? '1px solid #facc15' : '1px solid transparent',
-                  borderRadius: '12px',
-                  width: 40,
-                  height: 40,
-                  '&:hover': {
-                    background: favoritesOnly ? 'rgba(250, 204, 21, 0.2)' : 'rgba(0,0,0,0.05)'
-                  }
-                }}
+            <>
+              <Button
+                onClick={() => setIsAddTransactionOpen(true)}
+                startIcon={<AddIcon />}
+                variant="outlined"
+                sx={{ textTransform: 'none', borderRadius: '12px', whiteSpace: 'nowrap' }}
               >
-                {favoritesOnly ? <StarIcon /> : <StarBorderIcon />}
-              </IconButton>
-            </Tooltip>
+                {t('transactions.addTransaction')}
+              </Button>
+              <Tooltip title={favoritesOnly ? t('transactions.showAll') : t('transactions.showFavorites')}>
+                <IconButton
+                  onClick={() => setFavoritesOnly(!favoritesOnly)}
+                  sx={{
+                    color: favoritesOnly ? '#facc15' : 'text.disabled',
+                    background: favoritesOnly ? 'rgba(250, 204, 21, 0.1)' : 'transparent',
+                    border: favoritesOnly ? '1px solid #facc15' : '1px solid transparent',
+                    borderRadius: '12px',
+                    width: 40,
+                    height: 40,
+                    '&:hover': {
+                      background: favoritesOnly ? 'rgba(250, 204, 21, 0.2)' : 'rgba(0,0,0,0.05)'
+                    }
+                  }}
+                >
+                  {favoritesOnly ? <StarIcon /> : <StarBorderIcon />}
+                </IconButton>
+              </Tooltip>
+            </>
           }
+        />
+
+        <AddTransactionModal
+          open={isAddTransactionOpen}
+          onClose={() => setIsAddTransactionOpen(false)}
         />
 
         <Box

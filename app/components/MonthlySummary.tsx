@@ -9,6 +9,7 @@ import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import SummarizeIcon from '@mui/icons-material/Summarize';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import PaymentsIcon from '@mui/icons-material/Payments';
 import { useAI } from '../context/AIContext';
 
 import CircularProgress from '@mui/material/CircularProgress';
@@ -630,7 +631,11 @@ const MonthlySummary: React.FC = () => {
             let bankVendor: string | null = null;
             let bankNumber: string | null = null;
 
-            if (item.bank_account_id) {
+            if (transVendor === 'manual') {
+              bankKey = 'manual-cash';
+              bankName = t('summary.manualCashLabel');
+              bankVendor = 'manual';
+            } else if (item.bank_account_id) {
               bankKey = `id-${item.bank_account_id}`;
               bankId = item.bank_account_id;
               bankName = item.bank_account_nickname || t('summary.unknownBank');
@@ -937,6 +942,44 @@ const MonthlySummary: React.FC = () => {
       setIsModalOpen(true);
     } catch (err) {
       logger.error('Error fetching transactions by last4', err);
+    }
+  };
+
+  const handleManualCashClick = async () => {
+    if (dateRangeMode === 'custom') {
+      if (!customStartDate || !customEndDate) return;
+    } else {
+      if (!selectedYear || !selectedMonth) return;
+    }
+
+    try {
+      const params = new URLSearchParams();
+      if (dateRangeMode === 'custom') {
+        params.set('startDate', customStartDate);
+        params.set('endDate', customEndDate);
+      } else if (dateRangeMode === 'billing') {
+        params.set('billingCycle', `${selectedYear}-${selectedMonth}`);
+      } else {
+        params.set('startDate', startDate);
+        params.set('endDate', endDate);
+      }
+      params.set('vendor', 'manual');
+
+      const response = await fetch(`/api/transactions?${params.toString()}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch transactions');
+      }
+
+      const transactions = await response.json();
+
+      setModalData({
+        type: t('summary.manualCashLabel'),
+        data: transactions,
+        isBank: false
+      });
+      setIsModalOpen(true);
+    } catch (err) {
+      logger.error('Error fetching manual transactions', err);
     }
   };
 
@@ -1387,16 +1430,21 @@ const MonthlySummary: React.FC = () => {
                                   );
                                 })
                                 .map(card => {
+                                  const isManual = card.transaction_vendor === 'manual';
                                   const vendorKey = cardVendorMap[card.last4digits];
-                                  const nickname = cardNicknameMap[card.last4digits] || card.card_nickname;
+                                  const nickname = isManual ? t('summary.manualCashLabel') : (cardNicknameMap[card.last4digits] || card.card_nickname);
                                   const isBankItem = (card.transaction_vendor && BANK_VENDORS.includes(card.transaction_vendor) && !card.card_vendor);
 
                                   return (
-                                    <DraggableCardWrapper key={card.last4digits} id={card.last4digits} disabled={isMobile || !!isBankItem}>
+                                    <DraggableCardWrapper key={card.last4digits} id={card.last4digits} disabled={isMobile || !!isBankItem || isManual}>
                                       <Box
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          handleLast4DigitsClick(card.last4digits);
+                                          if (isManual) {
+                                            handleManualCashClick();
+                                          } else {
+                                            handleLast4DigitsClick(card.last4digits);
+                                          }
                                         }}
                                         className="cc-card-item"
                                         sx={{
@@ -1424,7 +1472,20 @@ const MonthlySummary: React.FC = () => {
                                         }}
                                       >
                                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, flex: 1 }}>
-                                          {vendorKey ? (
+                                          {isManual ? (
+                                            <Box sx={{
+                                              width: 24,
+                                              height: 24,
+                                              display: 'flex',
+                                              alignItems: 'center',
+                                              justifyContent: 'center',
+                                              backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                                              borderRadius: '6px',
+                                              flexShrink: 0
+                                            }}>
+                                              <PaymentsIcon sx={{ fontSize: 16, color: '#10B981' }} />
+                                            </Box>
+                                          ) : vendorKey ? (
                                             <CardVendorIcon vendor={vendorKey} size={24} />
                                           ) : (
                                             <Box sx={{
@@ -1441,7 +1502,11 @@ const MonthlySummary: React.FC = () => {
                                             </Box>
                                           )}
                                           <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                                            {nickname ? (
+                                            {isManual ? (
+                                              <Typography variant="caption" sx={{ fontWeight: 700, lineHeight: 1.1, fontSize: '10px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                {nickname}
+                                              </Typography>
+                                            ) : nickname ? (
                                               <>
                                                 <Typography variant="caption" sx={{ fontWeight: 700, lineHeight: 1.1, fontSize: '10px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                                   {nickname}
@@ -1475,24 +1540,26 @@ const MonthlySummary: React.FC = () => {
                                             ₪{fmt(card.card_expenses)}
                                           </Typography>
 
-                                          <IconButton
-                                            className="edit-card-button"
-                                            size="small"
-                                            onClick={(e) => handleVendorMenuOpen(e, card.last4digits)}
-                                            sx={{
-                                              opacity: 0,
-                                              transform: 'translateX(5px)',
-                                              transition: 'all 0.2s',
-                                              padding: '2px',
-                                              color: 'text.secondary',
-                                              '&:hover': { color: 'primary.main', bgcolor: 'rgba(59, 130, 246, 0.1)' },
-                                              display: { xs: 'none', sm: 'flex' },
-                                              visibility: 'hidden',
-                                              ...(theme.breakpoints.down('sm') ? { opacity: 1, visibility: 'visible', transform: 'none', display: 'flex' } : {})
-                                            }}
-                                          >
-                                            <TuneIcon sx={{ fontSize: 12 }} />
-                                          </IconButton>
+                                          {!isManual && (
+                                            <IconButton
+                                              className="edit-card-button"
+                                              size="small"
+                                              onClick={(e) => handleVendorMenuOpen(e, card.last4digits)}
+                                              sx={{
+                                                opacity: 0,
+                                                transform: 'translateX(5px)',
+                                                transition: 'all 0.2s',
+                                                padding: '2px',
+                                                color: 'text.secondary',
+                                                '&:hover': { color: 'primary.main', bgcolor: 'rgba(59, 130, 246, 0.1)' },
+                                                display: { xs: 'none', sm: 'flex' },
+                                                visibility: 'hidden',
+                                                ...(theme.breakpoints.down('sm') ? { opacity: 1, visibility: 'visible', transform: 'none', display: 'flex' } : {})
+                                              }}
+                                            >
+                                              <TuneIcon sx={{ fontSize: 12 }} />
+                                            </IconButton>
+                                          )}
                                         </Box>
                                       </Box>
                                     </DraggableCardWrapper>
