@@ -46,6 +46,9 @@ services:
       # Legacy encryption key (pass through for vault migration)
       - NUDLERS_ENCRYPTION_KEY=${NUDLERS_ENCRYPTION_KEY:-}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      # Optional: verify Cloudflare Access JWTs on the MCP endpoint (see README)
+      - CF_ACCESS_AUD=${CF_ACCESS_AUD:-}
+      - CF_ACCESS_TEAM_DOMAIN=${CF_ACCESS_TEAM_DOMAIN:-}
       # Resource mode: normal | low (defaults to low for NAS)
       - RESOURCE_MODE=${RESOURCE_MODE:-low}
       # Legacy support (RESOURCE_MODE takes precedence if set)

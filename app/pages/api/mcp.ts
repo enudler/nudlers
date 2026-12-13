@@ -16,14 +16,14 @@ let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
 
 // Cloudflare Access signs every request it lets through. With CF_ACCESS_AUD set,
 // anything that came through Cloudflare must carry that signature; direct LAN calls
-// stay open, as the rest of the API is. Keyed on cf-connecting-ip because Next
-// fills in x-forwarded-for itself.
+// stay open, as the rest of the API is. Keyed on Cloudflare's own headers because
+// Next fills in x-forwarded-for itself.
 async function isAllowed(req: IncomingMessage): Promise<boolean> {
     const aud = process.env.CF_ACCESS_AUD;
-    const team = process.env.CF_ACCESS_TEAM_DOMAIN;
     if (!aud) return true;
-    if (!req.headers["cf-connecting-ip"]) return true;
+    if (!req.headers["cf-ray"] && !req.headers["cf-connecting-ip"]) return true;
 
+    const team = process.env.CF_ACCESS_TEAM_DOMAIN?.replace(/^https?:\/\//, "").replace(/\/+$/, "");
     const token = req.headers["cf-access-jwt-assertion"];
     if (!team || typeof token !== "string") return false;
     try {
@@ -44,7 +44,9 @@ function reply(res: ServerResponse, status: number, message: string) {
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
     if (!(await isAllowed(req))) return reply(res, 401, "Unauthorized");
     // Stateless: no server-initiated stream (GET) and no session to end (DELETE)
-    if (req.method !== "POST") return reply(res, 405, "Method not allowed");
+    if (req.method !== "POST") {
+        return reply(res, 405, "This endpoint speaks Streamable HTTP only (POST). SSE clients: use supergateway --streamableHttp.");
+    }
 
     const server = createMcpServer();
     const transport = new StreamableHTTPServerTransport({

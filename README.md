@@ -431,7 +431,7 @@ The MCP endpoint has no login of its own. To use it from hosted clients (Claude.
 
 | Variable | Description |
 |----------|-------------|
-| `CF_ACCESS_AUD` | The Access application's audience (AUD) tag. When set, MCP requests that arrive through Cloudflare must carry a valid `Cf-Access-Jwt-Assertion`; direct LAN requests are unaffected. |
+| `CF_ACCESS_AUD` | The Access application's audience (AUD) tag. When set, MCP requests that arrive through Cloudflare must carry a valid `Cf-Access-Jwt-Assertion`; direct LAN requests are unaffected. This does not protect an origin that is also reachable without Cloudflare. |
 | `CF_ACCESS_TEAM_DOMAIN` | Your Access team domain, e.g. `yourteam.cloudflareaccess.com`. |
 
 **Examples:**
