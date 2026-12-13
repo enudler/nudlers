@@ -104,7 +104,7 @@ Connect Nudlers directly to **Claude Desktop**, **Cursor**, or **Claude Code** u
   "mcpServers": {
     "nudlers": {
       "command": "npx",
-      "args": ["-y", "supergateway@latest", "--sse", "http://localhost:6969/api/mcp"]
+      "args": ["-y", "supergateway@latest", "--streamableHttp", "http://localhost:6969/api/mcp"]
     }
   }
 }
@@ -372,7 +372,7 @@ Add to `~/.config/claude/claude_desktop_config.json` (macOS/Linux) or `%APPDATA%
   "mcpServers": {
     "nudlers": {
       "command": "npx",
-      "args": ["-y", "supergateway@latest", "--sse", "http://localhost:6969/api/mcp"]
+      "args": ["-y", "supergateway@latest", "--streamableHttp", "http://localhost:6969/api/mcp"]
     }
   }
 }
@@ -387,7 +387,7 @@ Add to `~/.cursor/mcp.json`:
   "mcpServers": {
     "nudlers": {
       "command": "npx",
-      "args": ["-y", "supergateway@latest", "--sse", "http://localhost:6969/api/mcp"]
+      "args": ["-y", "supergateway@latest", "--streamableHttp", "http://localhost:6969/api/mcp"]
     }
   }
 }
@@ -402,7 +402,7 @@ Add to your project's `.mcp.json` or global `~/.claude/mcp.json`:
   "mcpServers": {
     "nudlers": {
       "command": "npx",
-      "args": ["-y", "supergateway@latest", "--sse", "http://localhost:6969/api/mcp"]
+      "args": ["-y", "supergateway@latest", "--streamableHttp", "http://localhost:6969/api/mcp"]
     }
   }
 }
@@ -417,11 +417,22 @@ For Nudlers running on a remote server, NAS, or Docker container, replace the UR
   "mcpServers": {
     "nudlers": {
       "command": "npx",
-      "args": ["-y", "supergateway@latest", "--sse", "https://your-server.com/api/mcp"]
+      "args": ["-y", "supergateway@latest", "--streamableHttp", "https://your-server.com/api/mcp"]
     }
   }
 }
 ```
+
+The endpoint speaks stateless Streamable HTTP, so clients with native HTTP support (Claude Code, Gemini CLI) can use the URL directly, e.g. `claude mcp add --transport http nudlers http://localhost:6969/api/mcp`.
+
+#### Public access through Cloudflare Access
+
+The MCP endpoint has no login of its own. To use it from hosted clients (Claude.ai, Gemini web), put Nudlers behind a Cloudflare Access application with **Managed OAuth** enabled and set:
+
+| Variable | Description |
+|----------|-------------|
+| `CF_ACCESS_AUD` | The Access application's audience (AUD) tag. When set, MCP requests that arrive through Cloudflare must carry a valid `Cf-Access-Jwt-Assertion`; direct LAN requests are unaffected. This does not protect an origin that is also reachable without Cloudflare. |
+| `CF_ACCESS_TEAM_DOMAIN` | Your Access team domain, e.g. `yourteam.cloudflareaccess.com`. |
 
 **Examples:**
 - Docker on local network: `http://192.168.1.100:3000/api/mcp`

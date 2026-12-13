@@ -1,132 +1,68 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- MCP transport interop with Node http req/res; SSEServerTransport exposes session state via a private field that needs an `as any` access */
-import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
+import type { IncomingMessage, ServerResponse } from "http";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 import { createMcpServer } from "../../utils/mcp-setup";
 import logger from "../../utils/logger";
 
-// Global storage for active transports
-// This allows us to route POST messages to the correct SSE connection
-// Note: This only works in a single-process environment (like default Next.js dev/start)
-const globalWithMcp = global as typeof globalThis & {
-    mcpTransports: Map<string, SSEServerTransport>;
-};
-
-if (!globalWithMcp.mcpTransports) {
-    globalWithMcp.mcpTransports = new Map();
-}
-
 export const config = {
     api: {
-        // Disable body parsing so the MCP SDK can handle the raw request stream
+        // The MCP SDK reads the raw request stream and writes the response itself
         bodyParser: false,
-        // Inform Next.js that the response is handled by an external resolver (MCP SDK)
         externalResolver: true,
     },
 };
 
-export default async function handler(req: any, res: any) {
-    if (req.method === "GET") {
-        logger.info("New MCP SSE connection request");
+let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
 
-        // Set headers for SSE
-        res.setHeader("Content-Type", "text/event-stream");
-        res.setHeader("Cache-Control", "no-cache, no-transform");
-        res.setHeader("Connection", "keep-alive");
-        res.setHeader("X-Accel-Buffering", "no"); // Disable buffering for Nginx/Vercel
+// Cloudflare Access signs every request it lets through. With CF_ACCESS_AUD set,
+// anything that came through Cloudflare must carry that signature; direct LAN calls
+// stay open, as the rest of the API is. Keyed on Cloudflare's own headers because
+// Next fills in x-forwarded-for itself.
+async function isAllowed(req: IncomingMessage): Promise<boolean> {
+    const aud = process.env.CF_ACCESS_AUD;
+    if (!aud) return true;
+    if (!req.headers["cf-ray"] && !req.headers["cf-connecting-ip"]) return true;
 
-        // Ensure the socket stays open
-        if (res.socket) {
-            res.socket.setTimeout(0);
-            res.socket.setNoDelay(true);
-            res.socket.setKeepAlive(true);
-        }
+    const team = process.env.CF_ACCESS_TEAM_DOMAIN?.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    const token = req.headers["cf-access-jwt-assertion"];
+    if (!team || typeof token !== "string") return false;
+    try {
+        jwks ??= createRemoteJWKSet(new URL(`https://${team}/cdn-cgi/access/certs`));
+        await jwtVerify(token, jwks, { issuer: `https://${team}`, audience: aud });
+        return true;
+    } catch (error) {
+        logger.warn({ error: (error as Error).message }, "MCP request rejected: invalid Cloudflare Access JWT");
+        return false;
+    }
+}
 
-        const transport = new SSEServerTransport("/api/mcp", res);
-        const server = createMcpServer();
+function reply(res: ServerResponse, status: number, message: string) {
+    res.writeHead(status, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32000, message } }));
+}
 
+export default async function handler(req: IncomingMessage, res: ServerResponse) {
+    if (!(await isAllowed(req))) return reply(res, 401, "Unauthorized");
+    // Stateless: no server-initiated stream (GET) and no session to end (DELETE)
+    if (req.method !== "POST") {
+        return reply(res, 405, "This endpoint speaks Streamable HTTP only (POST). SSE clients: use supergateway --streamableHttp.");
+    }
+
+    const server = createMcpServer();
+    const transport = new StreamableHTTPServerTransport({
+        sessionIdGenerator: undefined,
+        enableJsonResponse: true,
+    });
+    res.on("close", () => {
+        void transport.close();
+        void server.close();
+    });
+
+    try {
         await server.connect(transport);
-
-        const sessionId = (transport as any).sessionId;
-
-        if (sessionId) {
-            logger.info(`Registered MCP session: ${sessionId}`);
-            globalWithMcp.mcpTransports.set(sessionId, transport);
-        } else {
-            logger.error("Failed to retrieve sessionId from transport");
-        }
-
-        // Add periodic heartbeats to keep the connection alive
-        const heartbeat = setInterval(() => {
-            res.write(":\n\n");
-            // Some systems need explicit flush
-            if (typeof res.flush === "function") {
-                res.flush();
-            }
-        }, 15000);
-
-        // Create a promise that resolves when the client disconnects
-        const closed = new Promise((resolve) => {
-            req.on("close", () => {
-                clearInterval(heartbeat);
-                if (sessionId) {
-                    logger.info(`Closed MCP session: ${sessionId}`);
-                    globalWithMcp.mcpTransports.delete(sessionId);
-                }
-                resolve(true);
-            });
-
-            req.on("error", (err: any) => {
-                clearInterval(heartbeat);
-                logger.error({ error: err.message }, "MCP request error");
-                resolve(true);
-            });
-        });
-
-        // Keep the handler open until the client disconnects
-        await closed;
-        return;
+        await transport.handleRequest(req, res);
+    } catch (error) {
+        logger.error({ error: (error as Error).message }, "Error in MCP handler");
+        if (!res.headersSent) reply(res, 500, "Internal error");
     }
-
-    if (req.method === "POST") {
-        try {
-            const sessionId = req.query.sessionId as string;
-
-            if (!sessionId) {
-                logger.warn("POST request missing sessionId");
-                res.status(400).json({
-                    jsonrpc: "2.0",
-                    id: null,
-                    error: { code: -32600, message: "Missing sessionId" }
-                });
-                return;
-            }
-
-            const transport = globalWithMcp.mcpTransports.get(sessionId);
-            if (!transport) {
-                logger.warn(`Session not found: ${sessionId}`);
-                res.status(404).json({
-                    jsonrpc: "2.0",
-                    id: null,
-                    error: { code: -32001, message: "Session not found" }
-                });
-                return;
-            }
-
-            // Delegate message handling to the transport
-            await transport.handlePostMessage(req, res);
-        } catch (error: any) {
-            logger.error({ error: error.message, stack: error.stack }, "Error in MCP POST handler");
-
-            // Avoid double-responding if transport already responded
-            if (!res.headersSent) {
-                res.status(500).json({
-                    jsonrpc: "2.0",
-                    id: null,
-                    error: { code: -32603, message: error.message || "Internal error" }
-                });
-            }
-        }
-        return;
-    }
-
-    res.status(405).end("Method not allowed");
 }

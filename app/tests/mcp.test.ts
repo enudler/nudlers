@@ -1,250 +1,103 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
+import { createServer, type Server } from 'http';
+import type { AddressInfo } from 'net';
+import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose';
 import handler from '../pages/api/mcp';
-import { EventEmitter } from 'events';
 
-// Mock global fetch
-const mockFetch = vi.fn();
-global.fetch = mockFetch;
+const { publicKey, privateKey } = await generateKeyPair('RS256');
+const localJwks = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), kid: 'test', alg: 'RS256' }] });
 
-// Mock Response class to capture SSE stream and standard responses
-class MockResponse extends EventEmitter {
-    statusCode = 200;
-    headers: Record<string, string | string[]> = {};
-    body = '';
-    chunks: string[] = [];
-    finished = false;
+vi.mock('jose', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('jose')>()),
+    createRemoteJWKSet: () => localJwks,
+}));
 
-    status(code: number) {
-        this.statusCode = code;
-        return this;
-    }
+const accessJwt = (aud: string, issuer: string) =>
+    new SignJWT({}).setProtectedHeader({ alg: 'RS256', kid: 'test' }).setAudience(aud).setIssuer(issuer).setExpirationTime('5m').sign(privateKey);
 
-    setHeader(name: string, value: string | string[]) {
-        this.headers[name.toLowerCase()] = value;
-        return this;
-    }
+const HEADERS = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' };
 
-    getHeader(name: string) {
-        return this.headers[name.toLowerCase()];
-    }
+describe('MCP endpoint', () => {
+    let server: Server;
+    let url: string;
 
-    writeHead(code: number, headers?: any) {
-        this.statusCode = code;
-        if (headers) {
-            for (const [key, value] of Object.entries(headers)) {
-                this.headers[key.toLowerCase()] = value as string;
-            }
-        }
-        return this;
-    }
-
-    write(chunk: any) {
-        const str = chunk.toString();
-        this.chunks.push(str);
-        this.body += str;
-        return true;
-    }
-
-    end(chunk?: any) {
-        if (chunk) {
-            this.write(chunk);
-        }
-        this.finished = true;
-        this.emit('finish');
-        return this;
-    }
-
-    // Next.js specific
-    send(body: any) {
-        this.write(body);
-        this.end();
-        return this;
-    }
-}
-
-// Mock Request class
-class MockRequest extends EventEmitter {
-    method: string;
-    url: string;
-    query: Record<string, string> = {};
-    body: any = {};
-    headers: Record<string, string> = {};
-
-    constructor(method: string, url: string) {
-        super();
-        this.method = method;
-        this.url = url;
-    }
-}
-
-describe('MCP Server API', () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-        mockFetch.mockResolvedValue({
-            ok: true,
-            text: () => Promise.resolve(''),
-            json: () => Promise.resolve({})
-        } as Response);
+    beforeAll(async () => {
+        server = createServer((req, res) => void handler(req, res));
+        await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+        url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/mcp`;
     });
 
-    it('should establish an SSE connection on GET', async () => {
-        const req = new MockRequest('GET', '/api/mcp');
-        const res = new MockResponse();
-        (res as any).socket = {
-            setTimeout: vi.fn(),
-            setNoDelay: vi.fn(),
-            setKeepAlive: vi.fn(),
-        };
-        (res as any).flush = vi.fn();
+    afterAll(() => new Promise((resolve) => server.close(resolve)));
 
-        // Emit close after some time to let the handler finish
-        setTimeout(() => req.emit('close'), 200);
-
-        await handler(req, res);
-
-        // Expect SSE headers
-        expect(res.headers['content-type']).toBe('text/event-stream');
-        expect(res.headers['cache-control']).toContain('no-cache');
-        expect(res.headers['connection']).toBe('keep-alive');
-
-        const output = res.body;
-        expect(output).toContain('event: endpoint');
-        expect(output).toContain('/api/mcp?sessionId=');
-    });
-
-    it('should handle POST messages for tools', async () => {
-        const initReq = new MockRequest('GET', '/api/mcp');
-        const initRes = new MockResponse();
-        (initRes as any).socket = {
-            setTimeout: vi.fn(),
-            setNoDelay: vi.fn(),
-            setKeepAlive: vi.fn(),
-        };
-
-        // Start GET handler in background
-        const handlerPromise = handler(initReq, initRes);
-
-        await new Promise(resolve => setTimeout(resolve, 100));
-
-        const match = initRes.body.match(/sessionId=([a-zA-Z0-9-]+)/);
-        expect(match).toBeTruthy();
-        const sessionId = match![1];
-
-        const postReq = new MockRequest('POST', `/api/mcp?sessionId=${sessionId}`);
-        postReq.query = { sessionId };
-        postReq.headers = { 'content-type': 'application/json' };
-
-        postReq.body = {
-            jsonrpc: "2.0",
-            id: 1,
-            method: "initialize",
-            params: {
-                protocolVersion: "2024-11-05",
-                capabilities: {},
-                clientInfo: { name: "test-client", version: "1.0.0" }
-            }
-        };
-
-        const postRes = new MockResponse();
-        setTimeout(() => {
-            postReq.emit('data', Buffer.from(JSON.stringify(postReq.body)));
-            postReq.emit('end');
-        }, 10);
-
-        await handler(postReq, postRes);
-        await new Promise(resolve => setTimeout(resolve, 200));
-
-        expect(postRes.statusCode).toBeLessThan(300);
-        expect(initRes.body).toContain('serverInfo');
-        expect(initRes.body).toContain('nudlers');
-
-        // Cleanup
-        initReq.emit('close');
-        await handlerPromise;
-    });
-
-    it('should list available tools', async () => {
-        // 1. Establish connection
-        const initReq = new MockRequest('GET', '/api/mcp');
-        const initRes = new MockResponse();
-        (initRes as any).socket = {
-            setTimeout: vi.fn(),
-            setNoDelay: vi.fn(),
-            setKeepAlive: vi.fn(),
-        };
-        const handlerPromise = handler(initReq, initRes);
-        await new Promise(resolve => setTimeout(resolve, 100));
-
-        const match = initRes.body.match(/sessionId=([a-zA-Z0-9-]+)/);
-        const sessionId = match![1];
-
-        // 2. Initialize
-        const valReq = new MockRequest('POST', `/api/mcp?sessionId=${sessionId}`);
-        valReq.query = { sessionId };
-        valReq.headers = { 'content-type': 'application/json' };
-        valReq.body = {
-            jsonrpc: "2.0",
-            id: 1,
-            method: "initialize",
-            params: {
-                protocolVersion: "2024-11-05",
-                capabilities: {},
-                clientInfo: { name: "test-client", version: "1.0.0" }
-            }
-        };
-        setTimeout(() => {
-            valReq.emit('data', Buffer.from(JSON.stringify(valReq.body)));
-            valReq.emit('end');
-        }, 10);
-
-        const valRes = new MockResponse();
-        await handler(valReq, valRes);
-        await new Promise(resolve => setTimeout(resolve, 200));
-        expect(valRes.statusCode).toBeLessThan(300);
-
-        // 3. List Tools
-        const postReq = new MockRequest('POST', `/api/mcp?sessionId=${sessionId}`);
-        postReq.query = { sessionId };
-        postReq.headers = { 'content-type': 'application/json' };
-        postReq.body = {
-            jsonrpc: "2.0",
-            id: 2,
-            method: "tools/list",
-            params: {}
-        };
-
-        setTimeout(() => {
-            postReq.emit('data', Buffer.from(JSON.stringify(postReq.body)));
-            postReq.emit('end');
-        }, 10);
-
-        const postRes = new MockResponse();
-        await handler(postReq, postRes);
-
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        expect(postRes.statusCode).toBeLessThan(300);
-
-        // Verify all expected tools are in the output stream
-        expect(initRes.body).toContain('get_monthly_summary');
-        expect(initRes.body).toContain('get_category_expenses');
-        expect(initRes.body).toContain('get_all_categories');
-        expect(initRes.body).toContain('search_transactions');
-        expect(initRes.body).toContain('get_budgets');
-        expect(initRes.body).toContain('get_sync_status');
-        expect(initRes.body).toContain('get_recurring_payments');
-        expect(initRes.body).toContain('list_accounts');
-        expect(initRes.body).toContain('get_all_transactions');
-        expect(initRes.body).toContain('add_manual_expense');
-        expect(initRes.body).toContain('get_category_breakdown');
-
-        // Cleanup
-        initReq.emit('close');
-        await handlerPromise;
-    });
-
-    // Cleanup
     afterEach(() => {
-        // Close any lingering sessions if possible
+        delete process.env.CF_ACCESS_AUD;
+        delete process.env.CF_ACCESS_TEAM_DOMAIN;
+    });
+
+    const rpc = (method: string, extraHeaders: Record<string, string> = {}) =>
+        fetch(url, {
+            method: 'POST',
+            headers: { ...HEADERS, ...extraHeaders },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: {} }),
+        });
+
+    it('lists tools over stateless Streamable HTTP', async () => {
+        const res = await rpc('tools/list');
+        expect(res.status).toBe(200);
+        const names = (await res.json()).result.tools.map((t: { name: string }) => t.name);
+        expect(names).toContain('get_monthly_summary');
+        expect(names).toContain('add_manual_expense');
+    });
+
+    it('rejects GET, since there is no server-initiated stream', async () => {
+        const res = await fetch(url, { headers: HEADERS });
+        expect(res.status).toBe(405);
+    });
+
+    describe('with Cloudflare Access configured', () => {
+        const configure = () => {
+            process.env.CF_ACCESS_AUD = 'test-aud';
+            process.env.CF_ACCESS_TEAM_DOMAIN = 'team.example.com';
+        };
+
+        it('rejects a request that came through Cloudflare without an Access JWT', async () => {
+            configure();
+            const res = await rpc('tools/list', { 'Cf-Connecting-Ip': '203.0.113.7' });
+            expect(res.status).toBe(401);
+        });
+
+        const viaCloudflare = (jwt: string) => rpc('tools/list', { 'Cf-Ray': 'abc-TLV', 'Cf-Access-Jwt-Assertion': jwt });
+
+        it('accepts a JWT signed for this app, tolerating a URL-style team domain', async () => {
+            process.env.CF_ACCESS_AUD = 'test-aud';
+            process.env.CF_ACCESS_TEAM_DOMAIN = 'https://team.example.com/';
+            const res = await viaCloudflare(await accessJwt('test-aud', 'https://team.example.com'));
+            expect(res.status).toBe(200);
+        });
+
+        it('rejects a JWT issued for another Access app', async () => {
+            configure();
+            const res = await viaCloudflare(await accessJwt('other-app', 'https://team.example.com'));
+            expect(res.status).toBe(401);
+        });
+
+        it('rejects a JWT from another team', async () => {
+            configure();
+            const res = await viaCloudflare(await accessJwt('test-aud', 'https://evil.example.com'));
+            expect(res.status).toBe(401);
+        });
+
+        it('fails closed when the team domain is missing', async () => {
+            process.env.CF_ACCESS_AUD = 'test-aud';
+            const res = await rpc('tools/list', { 'Cf-Connecting-Ip': '203.0.113.7', 'Cf-Access-Jwt-Assertion': 'x.y.z' });
+            expect(res.status).toBe(401);
+        });
+
+        it('still serves direct LAN requests', async () => {
+            configure();
+            const res = await rpc('tools/list');
+            expect(res.status).toBe(200);
+        });
     });
 });
 
