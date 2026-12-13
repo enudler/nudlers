@@ -96,7 +96,7 @@ Ask questions about your finances in plain language. Bring your own AI provider 
 
 ### 🔌 MCP Integration for AI Assistants
 
-Connect Nudlers directly to **Claude Desktop**, **Cursor**, or **Claude Code** using the Model Context Protocol.
+Connect Nudlers directly to **Claude**, **Cursor**, or **Gemini** using the Model Context Protocol.
 
 **Quick Setup (localhost):**
 ```json
@@ -110,7 +110,7 @@ Connect Nudlers directly to **Claude Desktop**, **Cursor**, or **Claude Code** u
 }
 ```
 
-**For remote/hosted instances**, replace `localhost:6969` with your server URL (see [MCP Setup](#mcp-for-claude-desktop--cursor--claude-code) for details).
+**For remote/hosted instances**, replace `localhost:6969` with your server URL (see [MCP Setup](#mcp-for-claude--cursor--gemini) for details).
 
 Now your AI assistant can query your finances, search transactions, and add manual expenses.
 
@@ -359,7 +359,7 @@ The built-in chat answers questions about your finances using any OpenAI-compati
 
 Or via env vars: `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`.
 
-### MCP for Claude Desktop / Cursor / Claude Code
+### MCP for Claude / Cursor / Gemini
 
 Nudlers exposes a Model Context Protocol (MCP) endpoint that AI assistants can use directly to query and manage your finances.
 
@@ -423,23 +423,41 @@ For Nudlers running on a remote server, NAS, or Docker container, replace the UR
 }
 ```
 
-The endpoint speaks stateless Streamable HTTP, so clients with native HTTP support (Claude Code, Gemini CLI) can use the URL directly, e.g. `claude mcp add --transport http nudlers http://localhost:6969/api/mcp`.
-
-#### Public access through Cloudflare Access
-
-The MCP endpoint has no login of its own. To use it from hosted clients (Claude.ai, Gemini web), put Nudlers behind a Cloudflare Access application with **Managed OAuth** enabled and set:
-
-| Variable | Description |
-|----------|-------------|
-| `CF_ACCESS_AUD` | The Access application's audience (AUD) tag. When set, MCP requests that arrive through Cloudflare must carry a valid `Cf-Access-Jwt-Assertion`; direct LAN requests are unaffected. This does not protect an origin that is also reachable without Cloudflare. |
-| `CF_ACCESS_TEAM_DOMAIN` | Your Access team domain, e.g. `yourteam.cloudflareaccess.com`. |
-
 **Examples:**
 - Docker on local network: `http://192.168.1.100:3000/api/mcp`
 - Synology NAS: `http://nas.local:3000/api/mcp`
 - Cloud server with HTTPS: `https://nudlers.yourdomain.com/api/mcp`
 
 > **Note:** For HTTPS, ensure your server has a valid SSL certificate. For local network access, use HTTP with your server's IP address.
+
+#### Clients with native HTTP support
+
+The endpoint speaks stateless Streamable HTTP, so these clients can use the URL directly, without `supergateway`:
+
+```bash
+# Claude Code
+claude mcp add --transport http nudlers http://localhost:6969/api/mcp
+
+# Gemini CLI
+gemini mcp add -t http nudlers http://localhost:6969/api/mcp
+```
+
+#### Hosted clients (Claude.ai, Gemini web) through Cloudflare Access
+
+Hosted clients call your server from the vendor's cloud, so they need a public HTTPS URL and an OAuth login. The MCP endpoint has no login of its own; Cloudflare Access can provide one:
+
+1. Publish Nudlers on a hostname behind a self-hosted **Cloudflare Access** application, with a policy that allows only you.
+2. In the application's **Advanced settings**, turn on **Managed OAuth**.
+3. Allow the client's OAuth redirect URIs in the Managed OAuth settings. Gemini web uses `https://oauth-redirect.googleusercontent.com/r/*` and `/a/*`.
+4. If you block countries with a WAF rule, exempt `/api/mcp` and `/.well-known/oauth-*` for this hostname: the client's servers call from the vendor's data centers, not from your location.
+5. Set these on the Nudlers container, so it verifies that requests really passed through your Access application:
+
+| Variable | Description |
+|----------|-------------|
+| `CF_ACCESS_AUD` | The Access application's audience (AUD) tag. When set, MCP requests that arrive through Cloudflare must carry a valid `Cf-Access-Jwt-Assertion`; direct LAN requests are unaffected. This does not protect an origin that is also reachable without Cloudflare. |
+| `CF_ACCESS_TEAM_DOMAIN` | Your Access team domain, e.g. `yourteam.cloudflareaccess.com`. |
+
+6. Add `https://your-hostname/api/mcp` as a custom MCP server in the client. If it asks for an OAuth client ID and secret, register a client at your team domain's `/cdn-cgi/access/oauth/registration` endpoint with the redirect URI the client shows you.
 
 #### Available Tools
 
@@ -479,8 +497,10 @@ curl http://localhost:6969/api/ping
 
 **Test the MCP endpoint:**
 ```bash
-# This should return SSE headers and keep connection open
-curl -N http://localhost:6969/api/mcp
+# This should return a JSON list of tools
+curl -X POST http://localhost:6969/api/mcp \
+  -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
 ```
 
 **"supergateway" not found:**
