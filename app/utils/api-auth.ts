@@ -40,7 +40,7 @@ export async function isApiRequestAllowed(header: HeaderReader, isMcp = false): 
     return !(isMcp && aud);
 }
 
-/** A page on another site must not drive the API from the user's browser (DNS rebinding, CSRF). */
+/** A page on another site must not drive the API from the user's browser (CSRF). DNS rebinding needs MCP_ALLOWED_HOSTS. */
 export function isForeignOrigin(origin: string | undefined, host: string | undefined): boolean {
     if (!origin) return false;
     try {

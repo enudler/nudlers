@@ -280,6 +280,8 @@ Open **http://localhost:3000** and start adding your accounts!
 
 ### Option 2: NAS / Server (Pre-built Image)
 
+> The compose file publishes the port on `127.0.0.1` only. To open it from other devices on a network you trust, set `NUDLERS_BIND=0.0.0.0` in `.env`. Read the Security note above first.
+
 For Synology, QNAP, or any server with Docker:
 
 ```bash
@@ -441,6 +443,8 @@ For Nudlers running on a remote server, NAS, or Docker container, replace the UR
 **Examples:**
 - Docker on local network: `http://192.168.1.100:3000/api/mcp`
 - Synology NAS: `http://nas.local:3000/api/mcp`
+
+Both need `NUDLERS_BIND=0.0.0.0`.
 - Cloud server with HTTPS: `https://nudlers.yourdomain.com/api/mcp`
 
 > **Note:** For HTTPS, ensure your server has a valid SSL certificate. For local network access, use HTTP with your server's IP address.

@@ -25,7 +25,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if (!(await isApiRequestAllowed(header, true))) return reply(res, 401, "Unauthorized");
     const host = header("x-forwarded-host")?.split(",")[0].trim() || header("host");
     const allowedHosts = process.env.MCP_ALLOWED_HOSTS?.split(",").map((h) => h.trim()).filter(Boolean);
-    if (allowedHosts?.length && !allowedHosts.includes(host ?? "")) return reply(res, 403, "Forbidden host");
+    if (allowedHosts?.length && !allowedHosts.includes((host ?? "").replace(/:\d+$/, ""))) return reply(res, 403, "Forbidden host");
     if (isForeignOrigin(header("origin"), host)) return reply(res, 403, "Forbidden origin");
     // Stateless: no server-initiated stream (GET) and no session to end (DELETE)
     if (req.method !== "POST") {
