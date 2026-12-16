@@ -7,7 +7,7 @@ type HeaderReader = (name: string) => string | undefined;
 let jwks: ReturnType<typeof createRemoteJWKSet> | undefined;
 
 function bearerMatches(authorization: string | undefined, token: string): boolean {
-    const given = Buffer.from(authorization ?? "");
+    const given = Buffer.from((authorization ?? "").replace(/^bearer /i, "Bearer "));
     const expected = Buffer.from(`Bearer ${token}`);
     return given.length === expected.length && timingSafeEqual(given, expected);
 }
