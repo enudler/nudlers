@@ -13,7 +13,7 @@
 <p align="center">
   <em>Automatically aggregate, categorize, and analyze your finances from all Israeli banks and credit cards in one beautiful dashboard.</em>
   <br>
-  Self-hosted · Open source · Hebrew &amp; English (RTL) · Local-only by design
+  Self-hosted · Source available · Hebrew &amp; English (RTL) · Local-only by design
 </p>
 
 <p align="center">
@@ -276,7 +276,11 @@ docker-compose up -d
 
 Open **http://localhost:3000** and start adding your accounts!
 
+> **Security:** Nudlers has no login of its own. Anyone who can reach its port can read your transactions and account details and change your data. The Docker port is therefore published on `127.0.0.1` only. To use it from other devices, put it behind something that authenticates (a VPN, or a reverse proxy such as Cloudflare Access), or set `NUDLERS_BIND=0.0.0.0` in `.env` on a network where you trust every device. See [Access control](#access-control).
+
 ### Option 2: NAS / Server (Pre-built Image)
+
+> The compose file publishes the port on `127.0.0.1` only. To open it from other devices on a network you trust, set `NUDLERS_BIND=0.0.0.0` in `.env`. Read the Security note above first.
 
 For Synology, QNAP, or any server with Docker:
 
@@ -325,6 +329,19 @@ npm run dev
 | `NUDLERS_DB_PASSWORD` | ✅ | Database password |
 | `NUDLERS_DB_PORT` | | Database port (default: `5432`) |
 | `RESOURCE_MODE` | | `normal` or `low` (default: `normal`) |
+| `NUDLERS_BIND` | | Address the Docker port is published on (default: `127.0.0.1`) |
+| `NUDLERS_API_TOKEN` | | When set, every `/api` request needs this bearer token or a Cloudflare Access JWT |
+| `NUDLERS_API_URL` | | Where the MCP tools reach the app's own API (default: `http://localhost:$PORT/api`) |
+| `MCP_ALLOW_WRITES` | | `false` hides the MCP tool that adds transactions (default: `true`) |
+| `MCP_ALLOWED_HOSTS` | | Comma-separated host names the MCP endpoint answers to |
+
+### Access control
+
+Nudlers has no user accounts and no login page. By default the whole API, including the MCP endpoint, answers anyone who can reach the port. The vault protects bank passwords, not your transactions, account numbers or settings.
+
+- **This machine only (default):** the Docker port is bound to `127.0.0.1`, and the database port is not published.
+- **Behind Cloudflare Access:** set `CF_ACCESS_AUD` and `CF_ACCESS_TEAM_DOMAIN`. The MCP endpoint then accepts only requests that carry a valid Access JWT.
+- **Lock the whole API:** set `NUDLERS_API_TOKEN` (`openssl rand -hex 32`). Every `/api` request must then carry `Authorization: Bearer <token>` or, when Cloudflare Access is configured, a valid Access JWT. `/api/ping` stays open for health checks. The web UI sends no token, so in this mode open it through Cloudflare Access; scripts, gateways and MCP clients that connect directly send the token.
 
 ### Application Settings
 
@@ -426,6 +443,8 @@ For Nudlers running on a remote server, NAS, or Docker container, replace the UR
 **Examples:**
 - Docker on local network: `http://192.168.1.100:3000/api/mcp`
 - Synology NAS: `http://nas.local:3000/api/mcp`
+
+Both need `NUDLERS_BIND=0.0.0.0`.
 - Cloud server with HTTPS: `https://nudlers.yourdomain.com/api/mcp`
 
 > **Note:** For HTTPS, ensure your server has a valid SSL certificate. For local network access, use HTTP with your server's IP address.
@@ -454,7 +473,7 @@ Hosted clients call your server from the vendor's cloud, so they need a public H
 
 | Variable | Description |
 |----------|-------------|
-| `CF_ACCESS_AUD` | The Access application's audience (AUD) tag. When set, MCP requests that arrive through Cloudflare must carry a valid `Cf-Access-Jwt-Assertion`; direct LAN requests are unaffected. This does not protect an origin that is also reachable without Cloudflare. |
+| `CF_ACCESS_AUD` | The Access application's audience (AUD) tag. When set, every MCP request must carry a valid `Cf-Access-Jwt-Assertion`. A client that connects directly, without Cloudflare, needs `NUDLERS_API_TOKEN` as a bearer token. The rest of the API stays open unless `NUDLERS_API_TOKEN` is set. |
 | `CF_ACCESS_TEAM_DOMAIN` | Your Access team domain, e.g. `yourteam.cloudflareaccess.com`. |
 
 6. Add `https://your-hostname/api/mcp` as a custom MCP server in the client. If it asks for an OAuth client ID and secret, register a client at your team domain's `/cdn-cgi/access/oauth/registration` endpoint with the redirect URI the client shows you.
