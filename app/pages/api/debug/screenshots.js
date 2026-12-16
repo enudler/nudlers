@@ -1,9 +1,10 @@
 import fs from 'fs/promises';
 import { existsSync } from 'fs';
 import path from 'path';
+import { SCREENSHOTS_DIR } from '../../../utils/screenshots-dir.js';
 
 export default async function handler(req, res) {
-    const screenshotsDir = path.join(process.cwd(), 'public', 'debug', 'screenshots');
+    const screenshotsDir = SCREENSHOTS_DIR;
 
     if (req.method === 'GET') {
         try {

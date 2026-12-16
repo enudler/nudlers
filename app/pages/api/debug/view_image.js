@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { SCREENSHOTS_DIR } from '../../../utils/screenshots-dir.js';
 
 export default function handler(req, res) {
     const { file } = req.query;
@@ -14,7 +15,7 @@ export default function handler(req, res) {
         return res.status(400).json({ error: 'Invalid filename' });
     }
 
-    const filePath = path.join(process.cwd(), 'public', 'debug', 'screenshots', file);
+    const filePath = path.join(SCREENSHOTS_DIR, file);
 
     if (!fs.existsSync(filePath)) {
         return res.status(404).json({ error: 'File not found' });

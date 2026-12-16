@@ -12,6 +12,7 @@ import path from 'path';
 import fs from 'fs/promises';
 import { existsSync } from 'fs';
 import logger from '../utils/logger.js';
+import { SCREENSHOTS_DIR } from '../utils/screenshots-dir.js';
 
 // Vendors that are rate-limited and need special handling (delays, longer timeouts, etc.)
 export const RATE_LIMITED_VENDORS = CREDIT_CARD_VENDORS;
@@ -67,7 +68,7 @@ export async function saveScreenshot(page, companyId, stepName, onProgress = nul
     try {
         const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
         const filename = `${companyId}-${stepName}-${timestamp}.png`;
-        const screenshotsDir = path.join(process.cwd(), 'public', 'debug', 'screenshots');
+        const screenshotsDir = SCREENSHOTS_DIR;
 
         if (!existsSync(screenshotsDir)) {
             await fs.mkdir(screenshotsDir, { recursive: true });

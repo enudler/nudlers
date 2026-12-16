@@ -8,7 +8,7 @@ set -e
 APP_USER="pptruser"
 APP_GROUP="pptruser"
 DATA_DIR="/app/.baileys_auth"
-SCREENSHOTS_DIR="/app/public/debug/screenshots"
+SCREENSHOTS_DIR="/app/debug/screenshots"
 
 # Screenshot retention in days (default 7, configurable via env)
 SCREENSHOT_RETENTION_DAYS="${SCREENSHOT_RETENTION_DAYS:-7}"

@@ -343,6 +343,12 @@ Nudlers has no user accounts and no login page. By default the whole API, includ
 - **Behind Cloudflare Access:** set `CF_ACCESS_AUD` and `CF_ACCESS_TEAM_DOMAIN`. The MCP endpoint then accepts only requests that carry a valid Access JWT.
 - **Lock the whole API:** set `NUDLERS_API_TOKEN` (`openssl rand -hex 32`). Every `/api` request must then carry `Authorization: Bearer <token>` or, when Cloudflare Access is configured, a valid Access JWT. `/api/ping` stays open for health checks. The web UI sends no token, so in this mode open it through Cloudflare Access; scripts, gateways and MCP clients that connect directly send the token.
 
+### Upgrading
+
+- **The Docker port is published on `127.0.0.1` only.** To reach Nudlers from other devices on a network you trust, set `NUDLERS_BIND=0.0.0.0`.
+- **`/api/mcp` is closed to direct calls once `CF_ACCESS_AUD` is set.** If you call it on your LAN without going through Cloudflare, set `NUDLERS_API_TOKEN` and send it as a bearer token.
+- **Scraper debug screenshots moved** from `public/debug/screenshots` to `debug/screenshots`, so they are only served through the API. Old files in the previous folder can be deleted.
+
 ### Application Settings
 
 All settings are configurable through the **Settings UI** (gear icon in navigation):

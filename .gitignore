@@ -8,6 +8,7 @@ node_modules/
 .antigravity/
 
 app/public/debug/
+app/debug/
 .agent/
 
 *storybook.log
