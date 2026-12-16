@@ -5,7 +5,24 @@
     "showAll": "הצגת כל העסקאות",
     "showFavorites": "הצגת מועדפים בלבד",
     "endOfPeriod": "זה הכל לתקופה זו ✨",
-    "unassigned": "ללא קטגוריה"
+    "unassigned": "ללא קטגוריה",
+    "addTransaction": "הוספת עסקה",
+    "addModal": {
+      "title": "הוספת עסקה ידנית",
+      "fieldName": "שם",
+      "fieldAmount": "סכום",
+      "fieldAmountHelper": "שלילי להוצאה, חיובי להכנסה",
+      "fieldDate": "תאריך",
+      "fieldCategory": "קטגוריה",
+      "fieldCategoryNone": "ללא קטגוריה",
+      "fieldMemo": "הערה (אופציונלי)",
+      "save": "הוספת עסקה",
+      "saving": "מוסיף...",
+      "errorNameRequired": "שם הוא שדה חובה",
+      "errorPriceInvalid": "הזינו סכום תקין",
+      "errorDateRequired": "תאריך הוא שדה חובה",
+      "errorSaveFailed": "הוספת העסקה נכשלה"
+    }
   },
   "insights": {
     "title": "תובנות",
@@ -78,6 +95,7 @@
     "cardVendor": "ספק הכרטיס",
     "unknownBank": "בנק לא ידוע",
     "unassignedCards": "כרטיסים לא משויכים",
+    "manualCashLabel": "עסקה ידנית (מזומן)",
     "customBank": "בנק מותאם",
     "modalTitleAllCardExpenses": "כל הוצאות האשראי",
     "modalTitleBankActivity": "{{name}} (פעילות בנק)",
