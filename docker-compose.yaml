@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: ${NUDLERS_DB_USER}
       POSTGRES_PASSWORD: ${NUDLERS_DB_PASSWORD}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./app/migrations:/docker-entrypoint-initdb.d
@@ -39,12 +39,18 @@ services:
       # Optional: verify Cloudflare Access JWTs on the MCP endpoint (see README)
       - CF_ACCESS_AUD=${CF_ACCESS_AUD:-}
       - CF_ACCESS_TEAM_DOMAIN=${CF_ACCESS_TEAM_DOMAIN:-}
+      # Optional: require this bearer token (or a Cloudflare Access JWT) on every /api request (see README)
+      - NUDLERS_API_TOKEN=${NUDLERS_API_TOKEN:-}
+      - MCP_ALLOW_WRITES=${MCP_ALLOW_WRITES:-true}
+      - MCP_ALLOWED_HOSTS=${MCP_ALLOWED_HOSTS:-}
       # Resource mode: normal | low (defaults to low for Docker)
       - RESOURCE_MODE=${RESOURCE_MODE:-low}
       # Legacy support (RESOURCE_MODE takes precedence if set)
       - LOW_RESOURCES_MODE=${LOW_RESOURCES_MODE:-true}
     ports:
-      - "3000:3000"
+      # The app has no login of its own: it listens on this machine only.
+      # Set NUDLERS_BIND=0.0.0.0 in .env to reach it from other devices on a trusted network.
+      - "${NUDLERS_BIND:-127.0.0.1}:3000:3000"
     depends_on:
       nudlers-db:
         condition: service_healthy

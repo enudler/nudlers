@@ -50,6 +50,12 @@ jobs:
       - name: Install dependencies
         run: cd app && npm ci
 
+      - name: Lint
+        run: cd app && npm run lint
+
+      - name: Typecheck
+        run: cd app && npx tsc --noEmit --incremental false
+
       - name: Run unit tests
         env:
           NUDLERS_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
