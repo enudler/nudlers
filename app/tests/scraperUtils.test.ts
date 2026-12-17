@@ -405,6 +405,33 @@ describe('ScraperUtils', () => {
             category: null
         };
 
+        it.each([
+            ['2026-06-30T21:00:00.000Z', '2026-07-09T21:00:00.000Z', '2026-07-01', '2026-07-10'],
+            ['2025-12-31T22:00:00.000Z', '2026-01-09T22:00:00.000Z', '2026-01-01', '2026-01-10'],
+            ['2026-03-26T22:00:00.000Z', '2026-03-28T21:00:00.000Z', '2026-03-27', '2026-03-29'],
+            ['2026-07-01', '2026-07-10', '2026-07-01', '2026-07-10']
+        ])('uses Israeli calendar dates for Isracard %s', async (date, processedDate, purchase, billing) => {
+            mockClient.query.mockResolvedValue({ rows: [] });
+            const txn = { ...mockTransaction, date, processedDate };
+            await insertTransaction(mockClient, txn, 'isracard', '1234', 'ILS');
+            const calls = mockClient.query.mock.calls;
+            expect(calls.find(([sql]) => sql.includes('LOWER(TRIM(name))'))?.[1][1]).toBe(purchase);
+            const params = calls.find(([sql]) => sql.includes('INSERT INTO transactions'))?.[1];
+            expect(params[2]).toBe(purchase);
+            expect(params[7]).toBe(billing);
+            expect(txn.date).toBe(date);
+        });
+
+        it.each(['2026-06-30', '2026-07-01'])('recognizes a replay stored on %s', async (storedDate) => {
+            const txn = { ...mockTransaction, date: '2026-06-30T21:00:00.000Z', installmentsTotal: 0 };
+            mockClient.query.mockResolvedValueOnce({
+                rows: [{ account_number: '1234', name: txn.description, date: storedDate, price: txn.chargedAmount }]
+            });
+            const result = await insertTransaction(mockClient, txn, 'isracard', '1234', 'ILS');
+            expect(result.duplicated).toBe(true);
+            expect(mockClient.query).toHaveBeenCalledTimes(1);
+        });
+
         it('should check for existing transaction first', async () => {
             mockClient.query.mockResolvedValue({ rows: [] }); // No existing transaction
 
