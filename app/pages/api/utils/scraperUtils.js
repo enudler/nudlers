@@ -1265,7 +1265,10 @@ export async function runScraper(client, scraperOptions, credentials, onProgress
     }
 
     clearActiveSession();
-    if (capturedOneZeroToken) {
+    // Prefer a token the scraper returned itself (e.g. OneZero's reusable idToken). The captured
+    // long-term OTP token is single-use once exchanged for an idToken, so persisting it over the
+    // scraper's token makes the next login fail with "token expired or was revoked".
+    if (capturedOneZeroToken && !result.persistentOtpToken) {
       result.persistentOtpToken = capturedOneZeroToken;
     }
     if (oneZeroOtpFailed && !result.success) {
