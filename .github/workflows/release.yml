@@ -148,7 +148,7 @@ jobs:
 
   build:
     needs: release
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.platform == 'linux/arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     permissions:
       contents: read
       packages: write
@@ -168,9 +168,6 @@ jobs:
         run: echo "pair=${platform//\//-}" >> $GITHUB_OUTPUT
         env:
           platform: ${{ matrix.platform }}
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
