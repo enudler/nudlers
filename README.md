@@ -256,7 +256,7 @@ From powerful servers to a Raspberry Pi — Nudlers adapts to your hardware.
 
 ### Prerequisites
 
-- **Docker** (recommended) OR Node.js 22+ with PostgreSQL 16+
+- **Docker** (recommended) OR Node.js 26+ with PostgreSQL 16+
 - **Google Chrome** (for scraping, included in Docker)
 
 ### Option 1: Docker (Recommended)

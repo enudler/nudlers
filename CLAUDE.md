@@ -19,15 +19,15 @@ Nudlers is a personal finance management application built with Next.js that agg
 | Layer | Technology |
 |-------|------------|
 | Framework | Next.js 16+ (Pages Router) |
-| Language | TypeScript / JavaScript |
+| Language | TypeScript 7 / JavaScript |
 | Database | PostgreSQL |
-| UI Framework | Material-UI (MUI) v6 |
+| UI Framework | Material-UI (MUI) v9 |
 | Styling | CSS Variables + MUI ThemeProvider |
 | Testing | Vitest |
-| Component Dev | Storybook 10 |
+| Component Dev | Storybook 11 |
 | Scraping | israeli-bank-scrapers + Puppeteer |
 | Logging | Pino |
-| Runtime | Node.js 22+ |
+| Runtime | Node.js 26+ |
 
 ## Directory Structure
 
