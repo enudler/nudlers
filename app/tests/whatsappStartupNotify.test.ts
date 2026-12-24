@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { notifyAppStartedWithLockedVault } from '../utils/whatsappStartupNotify.js';
 
 vi.mock('../utils/logger.js', () => ({
@@ -79,6 +79,45 @@ function makeDeps(opts: {
 describe('notifyAppStartedWithLockedVault', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        vi.stubEnv('WEBAUTHN_ORIGIN', '');
+    });
+    afterEach(() => {
+        vi.unstubAllEnvs();
+    });
+
+    const telegramOnly = {
+        telegram_enabled: true,
+        telegram_notify_on_restart: true,
+        telegram_to: '12345',
+        telegram_bot_token: 'SECRET_BOT_TOKEN',
+    };
+    const now = new Date('2026-04-15T10:00:00Z');
+
+    it('offers Unlock and Open links when WEBAUTHN_ORIGIN is https', async () => {
+        vi.stubEnv('WEBAUTHN_ORIGIN', 'https://nudlers.example.com');
+        const deps = makeDeps({ vaultInitialized: true, messaging: telegramOnly });
+
+        await notifyAppStartedWithLockedVault({ ...deps, now });
+
+        const call = deps.sendNotification.mock.calls[0][0];
+        expect(call.actions).toEqual([
+            { label: '🔓 פתיחת הכספת', url: 'https://nudlers.example.com/?unlock=1' },
+            { label: 'פתיחת Nudlers', url: 'https://nudlers.example.com/' },
+        ]);
+        expect(JSON.stringify(call)).not.toContain('SECRET_BOT_TOKEN');
+        expect(JSON.stringify(call)).not.toContain('iv:data:tag');
+    });
+
+    it.each(['', 'http://nudlers.example.com'])('sends text only when WEBAUTHN_ORIGIN is %j', async (origin) => {
+        vi.stubEnv('WEBAUTHN_ORIGIN', origin);
+        const deps = makeDeps({ vaultInitialized: true, messaging: telegramOnly });
+
+        await notifyAppStartedWithLockedVault({ ...deps, now });
+
+        expect(deps.sendNotification.mock.calls[0][0]).toStrictEqual({
+            body: '🔒 Nudlers — האפליקציה הופעלה מחדש\nהכספת נעולה ומחכה לפתיחה\n15.04.2026, 13:00',
+            purpose: 'restart_notify',
+        });
     });
 
     it('does NOT send when the vault is uninitialized (no wrapped key)', async () => {
