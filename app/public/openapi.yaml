@@ -1438,6 +1438,109 @@ paths:
                   success:
                     type: boolean
 
+  /reports/bank-fees:
+    get:
+      tags:
+        - Reports
+      summary: Get bank and card fees and interest for the last 12 months
+      description: |
+        Card fees, account fees, currency fees and interest, recognised by the wording of
+        each transaction, over the current calendar month and the 11 before it. Costs are
+        positive; discounts and refunds lower them. Interest received is reported apart.
+        A fee found both on a card and in its bank account is counted once, on the card.
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  period:
+                    type: object
+                    properties:
+                      from:
+                        type: string
+                        format: date
+                      to:
+                        type: string
+                        format: date
+                  totals:
+                    $ref: '#/components/schemas/FeeTotals'
+                  months:
+                    type: array
+                    description: Exactly 12 months, ascending
+                    items:
+                      $ref: '#/components/schemas/FeeMonthTotals'
+                  accounts:
+                    type: array
+                    description: One entry per bank or card, highest total first
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/FeeTotals'
+                        - type: object
+                          properties:
+                            key:
+                              type: string
+                            vendor:
+                              type: string
+                            accountNumber:
+                              type: string
+                              nullable: true
+                            transactionType:
+                              type: string
+                              enum: [bank, credit_card]
+                            nickname:
+                              type: string
+                              nullable: true
+                            months:
+                              type: array
+                              items:
+                                $ref: '#/components/schemas/FeeMonthTotals'
+                  rows:
+                    type: array
+                    description: The rows behind the totals, newest first
+                    items:
+                      type: object
+                      properties:
+                        identifier:
+                          type: string
+                        vendor:
+                          type: string
+                        accountKey:
+                          type: string
+                        date:
+                          type: string
+                          format: date
+                        name:
+                          type: string
+                        price:
+                          type: number
+                          description: As stored (charges negative)
+                        kind:
+                          type: string
+                          enum: [card_fee, account_fee, fx_fee, interest, interest_received]
+                        amount:
+                          type: number
+                          description: Cost (or interest received) as positive
+                        duplicateOf:
+                          type: object
+                          nullable: true
+                          description: Set on a bank row already counted on a card; not summed
+                          properties:
+                            identifier:
+                              type: string
+                            vendor:
+                              type: string
+                  hiddenRowsExcluded:
+                    type: integer
+        '401':
+          description: Vault is locked
+        '405':
+          description: Method not allowed
+        '500':
+          description: Server error
+
   /reports/total-budget:
     get:
       tags:
@@ -2890,6 +2993,32 @@ paths:
 
 components:
   schemas:
+    FeeTotals:
+      type: object
+      properties:
+        card_fee:
+          type: number
+        account_fee:
+          type: number
+        fx_fee:
+          type: number
+        interest:
+          type: number
+          description: Interest paid
+        total:
+          type: number
+          description: card_fee + account_fee + fx_fee + interest
+        interestReceived:
+          type: number
+          description: Not part of total
+    FeeMonthTotals:
+      allOf:
+        - type: object
+          properties:
+            month:
+              type: string
+              example: '2026-03'
+        - $ref: '#/components/schemas/FeeTotals'
     Transaction:
       type: object
       properties:
