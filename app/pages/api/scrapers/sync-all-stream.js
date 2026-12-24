@@ -35,6 +35,18 @@ function sendSSE(res, event, data) {
     }
 }
 
+async function loadCardOwners(client) {
+    const result = await client.query('SELECT vendor, account_number, credential_id FROM card_ownership');
+    return new Map(result.rows.map(row => [JSON.stringify([row.vendor, row.account_number]), row.credential_id]));
+}
+
+// A card both logins return switches twice in one run, so the per-login counts
+// cannot be added up. A card with no owner before the run did not change owner.
+async function countChangedOwners(client, ownersBefore) {
+    const ownersAfter = await loadCardOwners(client);
+    return [...ownersBefore].filter(([card, owner]) => ownersAfter.has(card) && ownersAfter.get(card) !== owner).length;
+}
+
 export default async function handler(req, res) {
     if (req.method !== 'POST') {
         return res.status(405).json({ message: 'Method not allowed' });
@@ -118,9 +130,10 @@ export default async function handler(req, res) {
             duplicateTransactions: 0,
             cachedCategories: 0,
             ruleCategories: 0,
-            scraperCategories: 0,
-            changedOwnerCards: 0
+            scraperCategories: 0
         };
+
+        const ownersBefore = await loadCardOwners(client);
 
         logger.info({ maxRetries }, '[Sync All Stream] Retry settings loaded');
 
@@ -221,7 +234,6 @@ export default async function handler(req, res) {
                     totalStats.cachedCategories += stats.cachedCategories || 0;
                     totalStats.ruleCategories += stats.ruleCategories || 0;
                     totalStats.scraperCategories += stats.scraperCategories || 0;
-                    totalStats.changedOwnerCards += stats.changedOwnerCards || 0;
 
                     accountResult = { success: true, stats };
                     break; // Success - exit retry loop
@@ -260,6 +272,7 @@ export default async function handler(req, res) {
             message: '✓ All accounts synced successfully',
             summary: {
                 ...totalStats,
+                changedOwnerCards: await countChangedOwners(client, ownersBefore),
                 durationSeconds: Math.floor((Date.now() - startTime) / 1000)
             }
         });

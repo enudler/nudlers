@@ -448,6 +448,40 @@ describe('every sync path', () => {
         expect(event(res, 'complete').summary.changedOwnerCards).toBe(2);
     });
 
+    it('sync all does not count a card that ends the run with the owner it started with', async () => {
+        const a = await login('max', 'card-a');
+        const b = await login('max', 'card-b');
+        await own('max', a);
+        returns = { 'card-a': [card([txn()])], 'card-b': [card([txn()])] };
+        // Resetting last_synced_at makes every run sync A before B
+        const run = async () => {
+            await db.client.query(`UPDATE vendor_credentials SET last_synced_at = NULL`);
+            const res = response();
+            await syncAllHandler({ method: 'POST', body: {} } as any, res);
+            return event(res, 'complete').summary.changedOwnerCards;
+        };
+
+        // A keeps it, then B takes it: one card changed owner
+        expect(await run()).toBe(1);
+        // A takes it back and B takes it again: same owner as before the run
+        expect(await run()).toBe(0);
+        expect(await owners()).toEqual([b]);
+    });
+
+    it('sync all counts a card that switched twice once', async () => {
+        await login('max', 'card-a');
+        const b = await login('max', 'card-b');
+        const c = await login('max', 'card-c');
+        await own('max', c);
+        returns = { 'card-a': [card([txn()])], 'card-b': [card([txn()])] };
+        const res = response();
+
+        await syncAllHandler({ method: 'POST', body: {} } as any, res);
+
+        expect(await owners()).toEqual([b]);
+        expect(event(res, 'complete').summary.changedOwnerCards).toBe(1);
+    });
+
     it('rolls back ownership and rows when an insert fails, keeping who ran', async () => {
         const a = await login('max', 'card-a');
         const b = await login('max', 'card-b');
