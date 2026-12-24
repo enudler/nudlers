@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { getAIConfig, mapAIError } from '../utils/aiClient.js';
+import { generateText, getAIConfig, mapAIError } from '../utils/aiClient.js';
 import { getDB } from '../pages/api/db.js';
 
 vi.mock('../pages/api/db.js', () => ({
@@ -9,6 +9,35 @@ vi.mock('../pages/api/db.js', () => ({
 vi.mock('../utils/logger.js', () => ({
     default: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() }
 }));
+
+const createMock = vi.hoisted(() => vi.fn());
+
+vi.mock('openai', () => ({
+    default: class {
+        chat = { completions: { create: createMock } };
+    }
+}));
+
+describe('aiClient.generateText', () => {
+    beforeEach(() => {
+        createMock.mockReset();
+        createMock.mockResolvedValue({ choices: [{ message: { content: 'ok' } }] });
+        (getDB as any).mockResolvedValue({
+            query: vi.fn().mockResolvedValue({ rows: [{ key: 'ai_api_key', value: '"made-up-key"' }] }),
+            release: vi.fn()
+        });
+    });
+
+    it('passes timeout and retry limit to the SDK when given', async () => {
+        await generateText({ prompt: 'hi', timeoutMs: 1000, maxRetries: 1 });
+        expect(createMock.mock.calls[0][1]).toEqual({ timeout: 1000, maxRetries: 1 });
+    });
+
+    it('adds no second argument otherwise', async () => {
+        await generateText({ prompt: 'hi' });
+        expect(createMock.mock.calls[0]).toHaveLength(1);
+    });
+});
 
 describe('aiClient.getAIConfig', () => {
     let mockClient: any;

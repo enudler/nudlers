@@ -82,20 +82,37 @@ export async function getAIClient() {
     return { openai, model: config.model, baseURL: config.baseURL };
 }
 
-export async function generateText({ prompt, system, temperature = 0.7, maxTokens = 2000 }) {
+/**
+ * @param {object} options
+ * @param {string} options.prompt
+ * @param {string} [options.system]
+ * @param {number} [options.temperature]
+ * @param {number} [options.maxTokens]
+ * @param {number} [options.timeoutMs] Per-request timeout.
+ * @param {number} [options.maxRetries] SDK retry limit.
+ */
+export async function generateText({ prompt, system, temperature = 0.7, maxTokens = 2000, timeoutMs, maxRetries }) {
     const { openai, model, baseURL } = await getAIClient();
 
     const messages = [];
     if (system) messages.push({ role: 'system', content: system });
     messages.push({ role: 'user', content: prompt });
 
+    // Left to the SDK defaults unless the caller asks otherwise.
+    const requestOptions = {};
+    if (timeoutMs !== undefined) requestOptions.timeout = timeoutMs;
+    if (maxRetries !== undefined) requestOptions.maxRetries = maxRetries;
+
     try {
-        const response = await openai.chat.completions.create({
+        const body = {
             model,
             messages,
             temperature,
             max_tokens: maxTokens
-        });
+        };
+        const response = Object.keys(requestOptions).length > 0
+            ? await openai.chat.completions.create(body, requestOptions)
+            : await openai.chat.completions.create(body);
 
         const choice = response.choices?.[0];
         const text = choice?.message?.content || '';
