@@ -53,6 +53,10 @@ function monthPeriod(type, year, month, startDay) {
     return { key: start.slice(0, 7), type, start, end, days_total: diffDays(start, end) + 1 };
 }
 
+/**
+ * The period a request asks about: a billing cycle, or exactly one calendar month.
+ * @param {{ cycle?: string, startDate?: string, endDate?: string, billingStartDay: number, today: string }} options
+ */
 export function resolvePeriod({ cycle, startDate, endDate, billingStartDay, today }) {
     let period = null;
 

@@ -71,3 +71,20 @@ export const OverBudget: Story = {
         formatCurrency
     },
 };
+
+export const ExpectedOver: Story = {
+    args: {
+        category: 'Groceries',
+        limit: 3000,
+        spent: 800,
+        remaining: 2200,
+        percentUsed: 26.7,
+        isOverBudget: false,
+        leftPerDay: 91,
+        expectedEnd: 3200,
+        expectedOver: true,
+        onEdit: () => { },
+        onDelete: () => { },
+        formatCurrency
+    },
+};

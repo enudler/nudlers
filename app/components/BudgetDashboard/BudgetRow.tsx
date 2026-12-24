@@ -5,6 +5,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import WarningIcon from '@mui/icons-material/Warning';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { useTranslation } from 'react-i18next';
+import OutlookLine from './OutlookLine';
 
 interface BudgetRowProps {
     category: string;
@@ -16,6 +17,9 @@ interface BudgetRowProps {
     onEdit: () => void;
     onDelete: () => void;
     formatCurrency: (amount: number) => string;
+    leftPerDay?: number | null;
+    expectedEnd?: number | null;
+    expectedOver?: boolean;
 }
 
 const BudgetRow: React.FC<BudgetRowProps> = ({
@@ -27,7 +31,10 @@ const BudgetRow: React.FC<BudgetRowProps> = ({
     isOverBudget,
     onEdit,
     onDelete,
-    formatCurrency
+    formatCurrency,
+    leftPerDay,
+    expectedEnd,
+    expectedOver
 }) => {
     const _theme = useTheme();
     const { t } = useTranslation('views');
@@ -135,6 +142,15 @@ const BudgetRow: React.FC<BudgetRowProps> = ({
                     {t('budget.percentUsed', { percent: percentUsed.toFixed(0) })}
                 </Typography>
             </Box>
+
+            <OutlookLine
+                leftPerDay={leftPerDay}
+                expectedEnd={expectedEnd}
+                expectedOver={expectedOver}
+                budget={limit}
+                isOverBudget={isOverBudget}
+                formatCurrency={formatCurrency}
+            />
         </Box>
     );
 };
