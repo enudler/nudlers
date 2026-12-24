@@ -589,8 +589,8 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
         <>
           <TextField
             label={t('form.idUsernameLabel')}
-            value={config.credentials.id}
-            onChange={(e) => handleConfigChange('credentials.id', e.target.value)}
+            value={config.credentials.username}
+            onChange={(e) => handleConfigChange('credentials.username', e.target.value)}
             fullWidth
             helperText={t('form.idUsernameHelper')}
           />
@@ -614,8 +614,8 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
         <>
           <TextField
             label={t('form.idLabel')}
-            value={config.credentials.id}
-            onChange={(e) => handleConfigChange('credentials.id', e.target.value)}
+            value={config.credentials.username}
+            onChange={(e) => handleConfigChange('credentials.username', e.target.value)}
             fullWidth
           />
           <TextField

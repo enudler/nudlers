@@ -263,12 +263,20 @@ export function prepareCredentials(vendor, rawCredentials) {
     } else if (phoneNumber) {
       credentials.phoneNumber = String(phoneNumber);
     }
-  } else if (STANDARD_BANK_VENDORS.includes(vendor) || BEINLEUMI_GROUP_VENDORS.includes(vendor) || vendor === 'igud' || vendor === 'massad' || vendor === 'discount') {
-    // Standard bank login (username + password, sometimes num)
-    credentials.username = username;
+  } else if (STANDARD_BANK_VENDORS.includes(vendor) || BEINLEUMI_GROUP_VENDORS.includes(vendor) || vendor === 'igud' || vendor === 'massad' || vendor === 'discount' || vendor === 'mercantile') {
+    // Standard bank login (username + password, sometimes num).
+    // The login may arrive as username (saved accounts), id or id_number.
+    const login = username || id || rawCredentials.id_number || '';
+    credentials.username = login;
     credentials.password = password;
-    // Include account number (num) if provided for banks that require it
-    if (num) {
+    if (vendor === 'discount' || vendor === 'mercantile') {
+      // These two scrapers read id and num instead of username
+      credentials.id = login;
+      credentials.num = String(
+        num || rawCredentials.bankAccountNumber || rawCredentials.bank_account_number || ''
+      );
+    } else if (num) {
+      // Include account number (num) if provided for banks that require it
       credentials.num = num;
     }
   } else if (vendor === 'isracard' || vendor === 'amex') {
