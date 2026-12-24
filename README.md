@@ -79,7 +79,7 @@ A dedicated "Insights" view (תובנות) surfaces things that would otherwise 
 Get your daily financial summary delivered right to WhatsApp — no Twilio, no third-party services.
 
 - **Daily Summaries** — Wake up to yesterday's spending overview, with insight alerts at the top when something fired
-- **Restart Notification** — Optional one-shot ping when the app comes back up and the vault is locked, so you know to go unlock it (great for catching unexpected NAS reboots or deploys)
+- **Restart Notification** — Optional one-shot ping when the app comes back up and the vault is locked, so you know to go unlock it (great for catching unexpected NAS reboots or deploys). When `WEBAUTHN_ORIGIN` is an `https` address, the Telegram message gets **Unlock** and **Open Nudlers** buttons (WhatsApp gets the unlock link as a line of text); otherwise it is plain text. If the passkey does not work inside Telegram's browser, use the passphrase or open the page in your phone's browser
 - **Resilient Send Path** — Connection is verified before each send and reconnected automatically if the WhatsApp Web session drifted into a stale state
 - **Group Support** — Share summaries with family or partners
 - **QR Code Setup** — Connect in seconds, session persists across restarts
@@ -220,7 +220,7 @@ Nudlers uses a **Memory-Locked Vault** for all credential encryption. Your maste
 |----------|:--------:|-------------|
 | `PASSKEY_ENCRYPTION_SECRET` | Production | **Required if using passkeys in production.** A stable secret used to encrypt the vault passphrase stored in the database. Generate with `openssl rand -base64 32`. **Must never change** — rotating it invalidates all registered passkeys. |
 | `WEBAUTHN_RP_ID` | Production | WebAuthn Relying Party ID. Defaults to `localhost`. **Must be set to your domain** (e.g. `nudlers.example.com`) when running behind a reverse proxy or over HTTPS. |
-| `WEBAUTHN_ORIGIN` | Production | WebAuthn expected origin. Defaults to the address of the incoming request (e.g. `http://localhost:3000` with Docker, `http://localhost:6969` with `npm run dev`). **Must be set to your full app URL** (e.g. `https://nudlers.example.com`) when running behind a reverse proxy or over HTTPS. Without this, passkey registration/login will fail with an origin mismatch error. |
+| `WEBAUTHN_ORIGIN` | Production | WebAuthn expected origin. Defaults to the address of the incoming request (e.g. `http://localhost:3000` with Docker, `http://localhost:6969` with `npm run dev`). **Must be set to your full app URL** (e.g. `https://nudlers.example.com`) when running behind a reverse proxy or over HTTPS. Without this, passkey registration/login will fail with an origin mismatch error. An `https` value also adds Unlock / Open buttons to the Telegram vault-locked message (WhatsApp gets the unlock link as a line); without it the message is plain text. |
 
 ### 🍓 Runs Anywhere
 

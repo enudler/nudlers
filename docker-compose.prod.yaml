@@ -49,6 +49,8 @@ services:
       - CF_ACCESS_TEAM_DOMAIN=${CF_ACCESS_TEAM_DOMAIN:-}
       # Optional: require this bearer token (or a Cloudflare Access JWT) on every /api request (see README)
       - NUDLERS_API_TOKEN=${NUDLERS_API_TOKEN:-}
+      # Optional: public app URL, for passkeys and the unlock buttons in notifications (see README)
+      - WEBAUTHN_ORIGIN=${WEBAUTHN_ORIGIN:-}
       - MCP_ALLOW_WRITES=${MCP_ALLOW_WRITES:-true}
       - MCP_ALLOWED_HOSTS=${MCP_ALLOWED_HOSTS:-}
       # Resource mode: normal | low (defaults to low for NAS)
