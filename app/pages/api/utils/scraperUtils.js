@@ -313,14 +313,25 @@ export function validateCredentials(credentials, vendor) {
   }
 }
 
+// Isracard serializes Israeli midnight as a UTC instant. PostgreSQL DATE
+// and the duplicate checks need the issuer's calendar day instead.
+const israelDay = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit'
+});
+
+function isracardDate(value) {
+  if (!value || /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  return israelDay.format(new Date(value));
+}
+
 /**
  * Insert a transaction into the database
  * @param {boolean} isBank - Whether this is a bank transaction (true) or credit card (false)
  */
 export async function insertTransaction(client, transaction, vendor, accountNumber, defaultCurrency, categorizationRules = [], updateCategoryOnRescrape = false, categoryMappings = {}, isBank = false, billingCycleStartDay = 10, historyCache = null) {
   const {
-    date,
-    processedDate,
+    date: purchase,
+    processedDate: processing,
     originalAmount,
     originalCurrency,
     chargedAmount,
@@ -332,6 +343,10 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
     category: scraperCategory,
     installments
   } = transaction;
+
+  const isIsracard = vendor === 'isracard';
+  const date = isIsracard ? isracardDate(purchase) : purchase;
+  const processedDate = isIsracard ? isracardDate(processing) : processing;
 
   // Use either top-level or nested installments data
   const finalInstallmentsNumber = transaction.installmentsNumber || installments?.number || null;
@@ -390,7 +405,7 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
 
   // 2. Identifier & Collision Check
   const txId = identifier || generateTransactionIdentifier(transaction, vendor, accountNumber);
-  const newDateStr = formatLocalDate(new Date(date));
+  const newDateStr = isIsracard ? date : formatLocalDate(new Date(date));
 
   let existingTx = null;
   const cachedTx = historyCache?.idMap.get(txId);
@@ -399,6 +414,7 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
     existingTx = {
       identifier: txId,
       name: cachedTx.name,
+      account_number: cachedTx.account_number,
       price: cachedTx.price,
       date: cachedTx.date,
       category: cachedTx.category,
@@ -409,7 +425,7 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
   } else {
     // Cache miss or too old - hit database
     const existing = await client.query(
-      'SELECT identifier, name, price, date, category, category_source, installments_number, installments_total FROM transactions WHERE identifier = $1 AND vendor = $2',
+      'SELECT identifier, name, price, date, category, category_source, installments_number, installments_total, account_number FROM transactions WHERE identifier = $1 AND vendor = $2',
       [txId, vendor]
     );
     if (existing.rows.length > 0) existingTx = existing.rows[0];
@@ -422,9 +438,15 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
     const newPrice = Math.abs(chargedAmount || originalAmount || 0);
     const dbDateStr = existingTx.date instanceof Date ? formatLocalDate(existingTx.date) : existingTx.date;
 
+    // Replaying an existing issuer ID may encounter the old UTC date.
+    // Keep the original row without widening the business-key search.
+    const legacyDate = isIsracard && identifier && accountNumber && existingTx.account_number === accountNumber &&
+      normalizedDbName === normalizedNewName && Number(existingTx.price) === Number(chargedAmount || originalAmount || 0) &&
+      dbDateStr === new Date(purchase).toISOString().slice(0, 10);
+
     const isCollision = (normalizedDbName !== normalizedNewName && !normalizedDbName.includes(normalizedNewName) && !normalizedNewName.includes(normalizedDbName)) ||
       (Math.abs(dbPrice - newPrice) > 0.01) ||
-      (dbDateStr !== newDateStr);
+      (dbDateStr !== newDateStr && !legacyDate);
 
     if (isCollision) {
       logger.warn({ txId, vendor, dbName: existingTx.name, newName: description }, '[Scraper] Identifier collision! Fallback ID.');
@@ -524,8 +546,8 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
   let finalProcessedDate = processedDate || date;
   if (!isBank && (!processedDate || new Date(processedDate).getTime() === new Date(date).getTime())) {
     const billingStartDay = billingCycleStartDay || 10;
-    if (new Date(date).getDate() >= billingStartDay) {
-      const d = new Date(date);
+    const d = isIsracard ? new Date(date + 'T00:00:00') : new Date(date);
+    if (d.getDate() >= billingStartDay) {
       finalProcessedDate = formatLocalDate(new Date(d.getFullYear(), d.getMonth() + 1, billingStartDay - 1));
     }
   }
@@ -539,6 +561,7 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
     );
     if (historyCache) {
       historyCache.idMap.set(txId, {
+        account_number: accountNumber,
         name: description,
         price: finalPrice,
         date: newDateStr,
@@ -1394,8 +1417,9 @@ async function fetchHistoryCache(client, vendor) {
 
       if (row.identifier) {
         idMap.set(row.identifier, {
+          account_number: accNum,
           name,
-          price: priceVal,
+          price: row.price,
           date: dateStr,
           ...installmentInfo
         });
