@@ -86,6 +86,9 @@
     "completed": "הסנכרון הושלם בהצלחה!"
   },
   "report": {
+    "ownerChanged_one": "כרטיס אחד עבר לבעלים אחר",
+    "ownerChanged_two": "{{count}} כרטיסים עברו לבעלים אחר",
+    "ownerChanged_other": "{{count}} כרטיסים עברו לבעלים אחר",
     "stats": {
       "new": "חדשות",
       "updated": "עודכנו",

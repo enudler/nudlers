@@ -118,7 +118,8 @@ export default async function handler(req, res) {
             duplicateTransactions: 0,
             cachedCategories: 0,
             ruleCategories: 0,
-            scraperCategories: 0
+            scraperCategories: 0,
+            changedOwnerCards: 0
         };
 
         logger.info({ maxRetries }, '[Sync All Stream] Retry settings loaded');
@@ -147,7 +148,7 @@ export default async function handler(req, res) {
                 logRequests: logHttpRequests,
             };
 
-            const auditId = await insertScrapeAudit(client, 'sync-all-stream', account.vendor, startDate);
+            const auditId = await insertScrapeAudit(client, 'sync-all-stream', account.vendor, startDate, undefined, account.id);
 
             // Retry loop for this account
             let accountResult = null;
@@ -220,6 +221,7 @@ export default async function handler(req, res) {
                     totalStats.cachedCategories += stats.cachedCategories || 0;
                     totalStats.ruleCategories += stats.ruleCategories || 0;
                     totalStats.scraperCategories += stats.scraperCategories || 0;
+                    totalStats.changedOwnerCards += stats.changedOwnerCards || 0;
 
                     accountResult = { success: true, stats };
                     break; // Success - exit retry loop
