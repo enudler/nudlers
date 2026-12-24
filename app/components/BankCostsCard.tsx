@@ -67,7 +67,7 @@ const AccountLabel: React.FC<{ account: FeeAccount }> = ({ account }) => {
     if (account.transactionType === 'credit_card' && !account.accountNumber) {
         return <span>{account.nickname || account.vendor}</span>;
     }
-    return (
+    const display = (
         <AccountDisplay
             compact
             transaction={{
@@ -78,10 +78,21 @@ const AccountLabel: React.FC<{ account: FeeAccount }> = ({ account }) => {
             }}
         />
     );
+    // For a bank account with a nickname AccountDisplay shows no number, and two
+    // accounts under one login would look the same.
+    if (account.transactionType !== 'bank' || !account.nickname || !account.accountNumber) return display;
+    return (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            {display}
+            <Typography variant="caption" sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}>
+                <bdi>•••• {account.accountNumber.slice(-4)}</bdi>
+            </Typography>
+        </Box>
+    );
 };
 
 const BankCostsCard: React.FC = () => {
-    const { t } = useTranslation(['views']);
+    const { t } = useTranslation(['views', 'misc']);
     const { locale } = useLocale();
     const dateLocale = locale === 'he' ? 'he-IL' : 'en-US';
 
@@ -164,6 +175,13 @@ const BankCostsCard: React.FC = () => {
     const picked = accountByKey.get(selected);
     const pickedKey = picked?.key;
     const period = `${day(report.period.from)} – ${day(report.period.to)}`;
+    // The account in words, for button labels and dialog titles.
+    const accountName = (a: FeeAccount) => {
+        const name = a.nickname || (a.transactionType === 'bank'
+            ? t(`misc:accountDisplay.banks.${a.vendor}`, t('misc:accountDisplay.fallbackBank'))
+            : a.vendor);
+        return `${name} ${a.accountNumber?.slice(-4) ?? ''}`.trim();
+    };
 
     const cells = (totals: Totals, name: string, filter: RowFilter) => COLUMNS.map(({ field, kind }) => (
         <TableCell key={field} align="right">
@@ -221,7 +239,7 @@ const BankCostsCard: React.FC = () => {
             {table(t('views:feeReport.byAccount'), t('views:feeReport.account'), report.accounts.map((a) => (
                 <TableRow key={a.key}>
                     <TableCell><AccountLabel account={a} /></TableCell>
-                    {cells(a, `${a.nickname || a.vendor} ${a.accountNumber?.slice(-4) ?? ''}`.trim(), { accountKey: a.key })}
+                    {cells(a, accountName(a), { accountKey: a.key })}
                 </TableRow>
             )))}
 
