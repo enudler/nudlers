@@ -62,6 +62,21 @@ describe('classifyFee', () => {
         ['לאומי – דמי כרטיס', 'card_fee'],
         ['דמי ניהול 03/26', 'account_fee'],
         ['ריבית חובה 31.2025', 'interest'],
+        // Spellings of a bank's name, with any spacing around the dash.
+        ['פועלים - דמי כרטיס', 'card_fee'],
+        ['בינלאומי - דמי כרטיס', 'card_fee'],
+        ['בנק מזרחי-טפחות - דמי כרטיס', 'card_fee'],
+        ['בנק לאומי לישראל - דמי כרטיס', 'card_fee'],
+        ['לאומי-דמי כרטיס', 'card_fee'],
+        ['פועלים- דמי כרטיס', 'card_fee'],
+        ['בנק לאומי-דמי כרטיס', 'card_fee'],
+        ['לאומי -דמי כרטיס', 'card_fee'],
+        // A bank and a card brand, possibly cut short, or the issue fee, after the wording.
+        ['דמי כרטיס בנק הפועלים מסטר', 'card_fee'],
+        ['דמי כרטיס פועלים', 'card_fee'],
+        ['דמי כרטיס לאומי ויזה', 'card_fee'],
+        ['דמי כרטיס /הנפקה', 'card_fee'],
+        ['עמל.ערוץ יש  8', 'account_fee'],
     ])('recognises %s', (name, kind) => {
         expect(classifyFee(name)).toBe(kind);
     });
@@ -75,6 +90,16 @@ describe('classifyFee', () => {
         'ריבית חובה קפה',
         'קפה הדוגמה - דמי כרטיס',
         'עמל.ערוץ הספורט',
+        'עמל.ערוץ יש 8 לדוגמה',
+        'דמי כרטיס מסטר',
+        'דמי כרטיס בנק הפועלים מסעדה',
+        'דמי כרטיס לאומי ויזה לדוגמה',
+        'דמי כרטיס /הנפקה לדוגמה',
+        'קפה פועלים-דמי כרטיס',
+        // Buying currency is not a fee.
+        'מטח-קניה',
+        'מטח-מכירה',
+        'הזמנת מטח מראש',
         'דמי',
         '',
         null,
