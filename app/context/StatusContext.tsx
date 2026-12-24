@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { logger } from '../utils/client-logger';
+import { useUnlockLink } from './useUnlockLink';
 
 interface SyncStatus {
     syncHealth: string;
@@ -64,7 +65,7 @@ interface StatusContextType {
     migrateVault: (passphrase: string) => Promise<{ success: boolean; error?: string }>;
     lockVault: () => Promise<{ success: boolean; error?: string }>;
     startPasskeyRegistration: (passphrase: string) => Promise<{ success: boolean; error?: string }>;
-    unlockWithPasskey: () => Promise<{ success: boolean; error?: string }>;
+    unlockWithPasskey: (shouldContinue?: () => boolean) => Promise<{ success: boolean; error?: string }>;
     clearPasskeys: () => Promise<{ success: boolean; cleared?: number; error?: string }>;
     deletePasskey: (id: number) => Promise<{ success: boolean; error?: string }>;
     fetchPasskeys: () => Promise<PasskeyInfo[]>;
@@ -89,6 +90,8 @@ export const StatusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const [dbError, setDbError] = useState(false);
     const [isVaultLocked, setIsVaultLocked] = useState(false);
     const [isVaultInitialized, setIsVaultInitialized] = useState(false);
+    // The vault flags above mean nothing until the first status response.
+    const [vaultStatusLoaded, setVaultStatusLoaded] = useState(false);
     const [needsMigration, setNeedsMigration] = useState(false);
     const [hasPasskeys, setHasPasskeys] = useState(false);
     const [passkeysCount, setPasskeysCount] = useState(0);
@@ -99,6 +102,8 @@ export const StatusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const isRefreshing = useRef(false);
     const isCheckingDb = useRef(false);
+
+    useUnlockLink(vaultStatusLoaded, isVaultLocked, isVaultInitialized, setIsVaultModalOpen);
 
     // Detect WebAuthn support once on mount
     useEffect(() => {
@@ -154,6 +159,7 @@ export const StatusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 setNeedsMigration(vaultData.needsMigration || false);
                 setHasPasskeys(vaultData.hasPasskeys || false);
                 setPasskeysCount(vaultData.passkeysCount || 0);
+                setVaultStatusLoaded(true);
             }
 
             // 2. Refresh Sync Status
@@ -294,7 +300,7 @@ export const StatusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
     }, [refreshStatus, supportsWebAuthn]);
 
-    const unlockWithPasskey = useCallback(async () => {
+    const unlockWithPasskey = useCallback(async (shouldContinue?: () => boolean) => {
         try {
             if (!supportsWebAuthn) {
                 return { success: false, error: 'Passkeys are not supported in this browser.' };
@@ -305,6 +311,10 @@ export const StatusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             const optionsResp = await fetch('/api/vault/passkey/login-options');
             if (!optionsResp.ok) throw new Error('Failed to get login options');
             const options = await optionsResp.json();
+
+            // The user may have given up while the options were loading; a
+            // prompt that has not started yet cannot be cancelled.
+            if (shouldContinue && !shouldContinue()) return { success: false };
 
             // 2. Start authentication in browser
             const authResponse = await startAuthentication({ optionsJSON: options });

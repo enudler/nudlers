@@ -19,11 +19,12 @@ const DEFAULT_PROVIDERS = [whatsappProvider, telegramProvider];
  * @param {Object} args
  * @param {string} args.body
  * @param {'daily_summary'|'restart_notify'|'test'} args.purpose
+ * @param {import('./types.js').MessageAction[]} [args.actions]  Links offered with the message, primary first.
  * @param {Object} [args.deps]                Test override for getDB.
  * @param {Array} [args.providers]            Test override for the provider list.
  * @returns {Promise<{ success: boolean, attempted: number, succeeded: number, results: Array }>}
  */
-export async function sendNotification({ body, purpose, deps, providers }) {
+export async function sendNotification({ body, purpose, actions, deps, providers }) {
     if (!body || typeof body !== 'string') {
         throw new Error('sendNotification requires a non-empty body');
     }
@@ -42,8 +43,9 @@ export async function sendNotification({ body, purpose, deps, providers }) {
         return { success: false, attempted: 0, succeeded: 0, results: [], reason: 'no_providers_enabled' };
     }
 
+    const message = actions?.length ? { body, purpose, actions } : { body, purpose };
     const settled = await Promise.allSettled(
-        active.map((p) => p.send({ body, purpose }, settings))
+        active.map((p) => p.send(message, settings))
     );
 
     const results = settled.map((r, i) => {

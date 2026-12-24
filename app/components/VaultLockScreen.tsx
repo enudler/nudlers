@@ -67,6 +67,10 @@ const VaultLockScreen: React.FC = () => {
     // Prevent auto-trigger loop
     const hasAutoTriggered = useRef(false);
 
+    // Bumped on every passkey attempt and when the user gives up on one, so a
+    // late failure cannot disturb the passphrase screen.
+    const passkeyAttempt = useRef(0);
+
     // Reset the auto-trigger guard whenever the modal closes (any path: success,
     // cancel, skip) so the passkey auto-prompt works again on reopen.
     useEffect(() => {
@@ -88,34 +92,51 @@ const VaultLockScreen: React.FC = () => {
     };
 
     const handlePasskeyUnlock = useCallback(async () => {
+        const attempt = ++passkeyAttempt.current;
+        const isCurrent = () => attempt === passkeyAttempt.current;
         setLoading(true);
         setError(null);
-        const result = await unlockWithPasskey();
-        if (!result.success) {
-            // Check for user cancellation or timeout
-            const errorMessage = result.error || '';
-            const isCancelled = errorMessage.includes('NotAllowedError') ||
-                errorMessage.includes('not allowed') ||
-                errorMessage.includes('timed out') ||
-                errorMessage.includes('User cancelled') ||
-                errorMessage.includes('AbortError') ||
-                errorMessage.includes('aborted');
-
-            if (isCancelled) {
-                // Determine if we should fallback to passphrase
-                // If it was a cancellation, we likely want to show the passphrase screen
-                setAuthModeOverride('passphrase');
-                // Don't show an error for explicit cancellation, it's annoying
-                setError(null);
-            } else {
-                setError(result.error || t('errors.passkeyAuthFailed'));
-            }
-        } else {
+        const result = await unlockWithPasskey(isCurrent);
+        if (result.success) {
+            // Even an abandoned attempt did unlock the vault.
             setIsVaultModalOpen(false);
             setPassphrase('');
+            if (isCurrent()) setLoading(false);
+            return;
         }
+        if (!isCurrent()) return;
+
+        // Any failure offers the passphrase at once: passkeys may not work at
+        // all here (e.g. inside an app's built-in browser).
+        setAuthModeOverride('passphrase');
+        // Check for user cancellation or timeout
+        const errorMessage = result.error || '';
+        const isCancelled = errorMessage.includes('NotAllowedError') ||
+            errorMessage.includes('not allowed') ||
+            errorMessage.includes('timed out') ||
+            errorMessage.includes('User cancelled') ||
+            errorMessage.includes('AbortError') ||
+            errorMessage.includes('aborted');
+        // Don't show an error for explicit cancellation, it's annoying
+        setError(isCancelled ? null : result.error || t('errors.passkeyAuthFailed'));
         setLoading(false);
     }, [unlockWithPasskey, setIsVaultModalOpen, t]);
+
+    // Stays available while the passkey prompt is pending, because a prompt
+    // may never settle.
+    const handleUsePassphrase = async () => {
+        passkeyAttempt.current += 1;
+        setAuthModeOverride('passphrase');
+        hasAutoTriggered.current = true; // Also treat manual switch as "already triggered" to prevent flip-flop
+        setError(null);
+        setLoading(false);
+        try {
+            const { WebAuthnAbortService } = await import('@simplewebauthn/browser');
+            WebAuthnAbortService.cancelCeremony();
+        } catch {
+            // The library did not load, so there is no prompt to cancel.
+        }
+    };
 
     // Auto-trigger passkey when modal opens and passkeys are available.
     useEffect(() => {
@@ -324,12 +345,7 @@ const VaultLockScreen: React.FC = () => {
                             <Button
                                 fullWidth
                                 variant="text"
-                                onClick={() => {
-                                    setAuthModeOverride('passphrase');
-                                    hasAutoTriggered.current = true; // Also treat manual switch as "already triggered" to prevent flip-flop
-                                    setError(null);
-                                }}
-                                disabled={loading}
+                                onClick={handleUsePassphrase}
                                 startIcon={<KeyIcon />}
                                 sx={{
                                     mt: 2,
@@ -469,7 +485,7 @@ const VaultLockScreen: React.FC = () => {
                                     {loading ? <CircularProgress size={24} color="inherit" /> : (isMigrate ? t('passphrase.submitMigrate') : isInit ? t('passphrase.submitInit') : t('passphrase.submitUnlock'))}
                                 </Button>
 
-                                {isUnlock && hasPasskeys && (
+                                {isUnlock && hasPasskeys && supportsWebAuthn && (
                                     <Button
                                         fullWidth
                                         variant="text"

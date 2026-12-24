@@ -3,6 +3,12 @@
  *
  * @typedef {'daily_summary' | 'restart_notify' | 'test'} MessagePurpose
  *
+ * @typedef {Object} MessageAction
+ *  A link offered with a message. Providers show it as they can; it must never
+ *  carry a secret.
+ * @property {string} label
+ * @property {string} url
+ *
  * @typedef {Object} MessagingSettings
  *  Snapshot of all messaging-relevant rows from app_settings, parsed to JS
  *  values. The dispatcher loads this once per send and hands it to every
@@ -19,7 +25,7 @@
  * @property {(purpose: MessagePurpose, s: MessagingSettings) => boolean} isEnabled
  *   Returns true iff this provider is fully configured AND the user has
  *   opted in for `purpose`. Cheap, synchronous, no I/O.
- * @property {(args: { body: string, purpose: MessagePurpose }, s: MessagingSettings) => Promise<ProviderSendResult>} send
+ * @property {(args: { body: string, purpose: MessagePurpose, actions?: MessageAction[] }, s: MessagingSettings) => Promise<ProviderSendResult>} send
  *   Throws iff the message could not be delivered to any recipient.
  *   Per-recipient partial failures should be reported in `results`, not thrown.
  */

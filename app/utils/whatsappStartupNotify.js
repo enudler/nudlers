@@ -1,5 +1,6 @@
 import logger from './logger.js';
 import { unwrapSettingValue } from './settingsValue.js';
+import { buildUnlockUrl, getPublicAppUrl } from './unlockLink.js';
 
 /**
  * Send a notification at app startup if the vault is initialized but locked
@@ -87,9 +88,17 @@ export async function notifyAppStartedWithLockedVault(opts = {}) {
     });
     const body = `🔒 Nudlers — האפליקציה הופעלה מחדש\nהכספת נעולה ומחכה לפתיחה\n${time}`;
 
+    // Links need the public https address; without it the message is text only.
+    const appUrl = getPublicAppUrl(process.env.WEBAUTHN_ORIGIN);
+    const actions = appUrl && [
+        { label: '🔓 פתיחת הכספת', url: buildUnlockUrl(appUrl) },
+        { label: 'פתיחת Nudlers', url: appUrl },
+    ];
+
     const dispatch = await sendNotification({
         body,
         purpose: 'restart_notify',
+        ...(actions && { actions }),
     });
 
     if (dispatch.succeeded > 0) {
