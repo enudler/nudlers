@@ -306,7 +306,7 @@ Supports both `linux/amd64` and `linux/arm64` architectures.
 # Clone and install
 git clone https://github.com/enudler/nudlers.git
 cd nudlers/app
-npm install
+npm ci
 
 # Configure PostgreSQL and .env file
 # See Environment Variables section below
