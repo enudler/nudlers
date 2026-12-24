@@ -133,16 +133,17 @@ function similarAmount(a, b) {
 
 const samePayment = (a, b) => nameKey(a) === nameKey(b) && similarAmount(Number(a.price), Number(b.price));
 
-const isFinalInstallment = row =>
-    row.installments_total > 1 && row.installments_number >= row.installments_total;
+// A plan seen `periodsBack` periods ago has no payment left for the current period
+const isEndedInstallment = (row, periodsBack) =>
+    row.installments_total > 1 && row.installments_number + periodsBack > row.installments_total;
 
 // Rows of one history period that are expected to happen again later in the current period
-function remainderRows(rows, currentRows, start, day, daysTotal) {
+function remainderRows(rows, currentRows, start, day, daysTotal, periodsBack) {
     if (day >= daysTotal) return [];
 
     return rows.filter(row => {
         if (diffDays(start, row.date) + 1 <= day) return false;
-        if (isFinalInstallment(row)) return false;
+        if (isEndedInstallment(row, periodsBack)) return false;
 
         // A once-a-period charge that was already paid in the current period
         const alreadyPaid = currentRows.some(current => samePayment(row, current))
@@ -154,13 +155,13 @@ function remainderRows(rows, currentRows, start, day, daysTotal) {
 const spend = rows => Math.max(0, rows.reduce((sum, row) => sum - Number(row.price), 0));
 
 /**
- * @param historyRowsByPeriod [{ start, rows }] for each history period
+ * @param historyRowsByPeriod [{ start, rows }] for each history period, newest first
  * @returns medians of the remaining spend: per category, for the whole period,
  *          and over the budgeted categories only
  */
 export function remainderMedians({ currentRows, historyRowsByPeriod, day, daysTotal, budgetedCategories = new Set() }) {
-    const remainders = historyRowsByPeriod.map(({ start, rows }) =>
-        remainderRows(rows, currentRows, start, day, daysTotal));
+    const remainders = historyRowsByPeriod.map(({ start, rows }, index) =>
+        remainderRows(rows, currentRows, start, day, daysTotal, index + 1));
 
     const categories = new Set(remainders.flat().map(row => row.category));
     const byCategory = new Map();

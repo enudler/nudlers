@@ -154,6 +154,23 @@ describe('remainderMedians', () => {
         expect(medians([], data).total).toBe(0);
     });
 
+    // `numbers` are the installment numbers charged in Nov, Oct and Sep
+    const plan = (numbers: number[]) => history((month, i) => [
+        row(`${month}-15`, 'Sofa', 400, 'Home', { installments_number: numbers[i], installments_total: 3 })
+    ]);
+
+    it('drops a plan that ended in the previous period', () => {
+        const result = medians([], plan([3, 2, 1])); // 1/3 Sep, 2/3 Oct, 3/3 Nov
+        expect(result.total).toBe(0);
+        expect(result.byCategory.get('Home') ?? 0).toBe(0);
+    });
+
+    it('keeps a final payment still due later in this period', () => {
+        const data = plan([2, 1, 0]);
+        data[2].rows = []; // 1/3 Oct, 2/3 Nov, 3/3 due in December
+        expect(medians([], data).total).toBe(400);
+    });
+
     it('keeps a frequent merchant', () => {
         const data = history(month => [
             row(`${month}-12`, 'Bakery', 50),
