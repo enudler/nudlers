@@ -449,7 +449,7 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
     // Replaying an existing issuer ID may encounter the old UTC date.
     // Keep the original row without widening the business-key search.
     const legacyDate = isIsracard && identifier && accountNumber && existingTx.account_number === accountNumber &&
-      normalizedDbName === normalizedNewName && Number(existingTx.price) === Number(chargedAmount || originalAmount || 0) &&
+      Number(existingTx.price) === Number(chargedAmount || originalAmount || 0) &&
       dbDateStr === new Date(purchase).toISOString().slice(0, 10);
 
     const isCollision = (normalizedDbName !== normalizedNewName && !normalizedDbName.includes(normalizedNewName) && !normalizedNewName.includes(normalizedDbName)) ||
@@ -1410,7 +1410,7 @@ async function fetchHistoryCache(client, vendor) {
     const nameToCategory = new Map(); // name -> category (most recent)
 
     for (const row of result.rows) {
-      const dateStr = row.date instanceof Date ? row.date.toISOString().split('T')[0] : String(row.date).split('T')[0];
+      const dateStr = row.date instanceof Date ? formatLocalDate(row.date) : String(row.date).split('T')[0];
       const name = (row.name || '').trim().toLowerCase();
       const priceVal = Math.abs(row.price || 0);
       const priceStr = priceVal.toFixed(2);
