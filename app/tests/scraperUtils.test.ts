@@ -488,7 +488,8 @@ describe('ScraperUtils', () => {
             // No settings query for bank
             mockClient.query
                 .mockResolvedValueOnce({ rows: [] })
-                .mockResolvedValueOnce({ rows: [] });
+                .mockResolvedValueOnce({ rows: [] })
+                .mockResolvedValueOnce({ rows: [], rowCount: 1 }); // INSERT
 
             await insertTransaction(
                 mockClient,

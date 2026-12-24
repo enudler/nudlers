@@ -23,6 +23,7 @@ import {
   HISTORY_CACHE_LIMIT
 } from '../../../utils/constants.js';
 import { generateTransactionIdentifier } from './transactionUtils.js';
+import { isTrustedVendor, getProviderId, direction, isOppositeDirection, pickBusinessMatch } from './providerIdentity.js';
 import { createScraper } from 'israeli-bank-scrapers';
 import { handleHapoalimOtp, isOtpPage } from '../../../scrapers/hapoalimOtp.js';
 import { clearPendingOtp, waitForOtp } from '../scrapers/otp.js';
@@ -333,6 +334,29 @@ function isracardDate(value) {
 }
 
 /**
+ * Record the issuer reference on a row stored without one, so that no second
+ * purchase can also be taken for it. Never touches rows where provider_id is NULL.
+ * False if the row cannot stand for this reference.
+ */
+async function claimRow(client, identifier, vendor, providerId, historyCache) {
+  const result = await client.query(
+    `UPDATE transactions AS t SET provider_id = $1 WHERE t.identifier = $2 AND t.vendor = $3 AND t.provider_id = ''
+     AND NOT EXISTS (SELECT 1 FROM transactions o WHERE o.vendor = t.vendor AND o.date = t.date
+       AND LOWER(TRIM(o.name)) = LOWER(TRIM(t.name)) AND o.price = t.price
+       AND COALESCE(o.account_number, '') = COALESCE(t.account_number, '') AND o.provider_id = $1)`,
+    [providerId, identifier, vendor]
+  );
+  if (result.rowCount === 0) {
+    // Another sync may have claimed it for this same purchase.
+    const current = await client.query('SELECT provider_id FROM transactions WHERE identifier = $1 AND vendor = $2', [identifier, vendor]);
+    return current.rows[0]?.provider_id === providerId;
+  }
+  const cached = historyCache?.idMap.get(identifier);
+  if (cached) cached.provider_id = providerId;
+  return true;
+}
+
+/**
  * Insert a transaction into the database
  * @param {boolean} isBank - Whether this is a bank transaction (true) or credit card (false)
  */
@@ -412,6 +436,10 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
   }
 
   // 2. Identifier & Collision Check
+  // The issuer's own reference, never the fallback hash used after a collision.
+  const providerIdentifier = 'providerIdentifier' in transaction ? transaction.providerIdentifier : (identifier || null);
+  const providerId = getProviderId(vendor, status, providerIdentifier);
+  const incomingDirection = direction(originalAmount, chargedAmount);
   const txId = identifier || generateTransactionIdentifier(transaction, vendor, accountNumber);
   const newDateStr = isIsracard ? date : formatLocalDate(new Date(date));
 
@@ -428,12 +456,14 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
       category: cachedTx.category,
       category_source: cachedTx.category_source,
       installments_number: cachedTx.installments_number,
-      installments_total: cachedTx.installments_total
+      installments_total: cachedTx.installments_total,
+      provider_id: cachedTx.provider_id,
+      original_amount: cachedTx.original_amount
     };
   } else {
     // Cache miss or too old - hit database
     const existing = await client.query(
-      'SELECT identifier, name, price, date, category, category_source, installments_number, installments_total, account_number FROM transactions WHERE identifier = $1 AND vendor = $2',
+      'SELECT identifier, name, price, date, category, category_source, installments_number, installments_total, account_number, provider_id, original_amount FROM transactions WHERE identifier = $1 AND vendor = $2',
       [txId, vendor]
     );
     if (existing.rows.length > 0) existingTx = existing.rows[0];
@@ -454,12 +484,20 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
 
     const isCollision = (normalizedDbName !== normalizedNewName && !normalizedDbName.includes(normalizedNewName) && !normalizedNewName.includes(normalizedDbName)) ||
       (Math.abs(dbPrice - newPrice) > 0.01) ||
-      (dbDateStr !== newDateStr && !legacyDate);
+      (dbDateStr !== newDateStr && !legacyDate) ||
+      // A refund that reuses the purchase's reference.
+      (providerId !== null && existingTx.provider_id != null && isOppositeDirection(existingTx, incomingDirection)) ||
+      // A pending row with this identifier that another purchase has since claimed.
+      (providerId !== null && !!existingTx.provider_id && existingTx.provider_id !== providerId);
 
     if (isCollision) {
       logger.warn({ txId, vendor, dbName: existingTx.name, newName: description }, '[Scraper] Identifier collision! Fallback ID.');
       const fallbackId = generateTransactionIdentifier(transaction, vendor, accountNumber);
-      return insertTransaction(client, { ...transaction, identifier: fallbackId }, vendor, accountNumber, defaultCurrency, categorizationRules, updateCategoryOnRescrape, categoryMappings, isBank, billingCycleStartDay, historyCache);
+      return insertTransaction(client, { ...transaction, identifier: fallbackId, providerIdentifier }, vendor, accountNumber, defaultCurrency, categorizationRules, updateCategoryOnRescrape, categoryMappings, isBank, billingCycleStartDay, historyCache);
+    }
+
+    if (providerId !== null && existingTx.provider_id === '') {
+      await claimRow(client, txId, vendor, providerId, historyCache);
     }
 
     // Check if we need to update category or installments
@@ -507,7 +545,8 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
 
   // 3. Business Key Check
   let businessMatch = null;
-  if (historyCache?.businessKeys.has(currentKey)) {
+  // The cache holds one row per key, which cannot tell references apart.
+  if (providerId === null && historyCache?.businessKeys.has(currentKey)) {
     const cachedInfo = historyCache.businessKeys.get(currentKey);
     // Cached info doesn't have identifier/total, so we might still need a DB hit if we want to update
     if (finalInstallmentsTotal && (!cachedInfo.installments_total || cachedInfo.installments_total <= 1)) {
@@ -517,12 +556,25 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
     }
   }
 
-  const businessKeyCheck = await client.query(
-    `SELECT identifier, category, category_source, installments_total FROM transactions WHERE vendor = $1 AND date = $2 AND LOWER(TRIM(name)) = $3 AND ABS(price) = $4 AND COALESCE(account_number, '') = $5`,
-    [vendor, date, normalizedName, normalizedPrice, accountNumber || '']
-  );
-  if (businessKeyCheck.rows.length > 0) {
-    const match = businessKeyCheck.rows[0];
+  const findBusinessMatch = async () => {
+    const result = await client.query(
+      `SELECT identifier, category, category_source, installments_total, provider_id, original_amount, price FROM transactions WHERE vendor = $1 AND date = $2 AND LOWER(TRIM(name)) = $3 AND ABS(price) = $4 AND COALESCE(account_number, '') = $5`,
+      [vendor, date, normalizedName, normalizedPrice, accountNumber || '']
+    );
+    return pickBusinessMatch(result.rows, providerId, incomingDirection);
+  };
+
+  // False if the row could not be claimed for this transaction.
+  const claim = async (row) => providerId === null || row.provider_id !== '' ||
+    claimRow(client, row.identifier, vendor, providerId, historyCache);
+
+  let match = await findBusinessMatch();
+  if (match && !await claim(match)) {
+    // It went to another purchase since it was read.
+    match = await findBusinessMatch();
+    if (match) await claim(match);
+  }
+  if (match) {
     if (finalInstallmentsTotal && (!match.installments_total || match.installments_total <= 1)) {
       await client.query(
         `UPDATE transactions SET installments_number = $1, installments_total = $2 WHERE identifier = $3 AND vendor = $4`,
@@ -536,11 +588,12 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
   // 4. Installment Logic (Still DB-based as it is rarer and location-sensitive)
   if (finalInstallmentsTotal > 1) {
     const totalMatchCheck = await client.query(
-      `SELECT identifier, category, category_source FROM transactions WHERE vendor = $1 AND ABS(date - $2) <= 1 AND LOWER(TRIM(name)) = $3 AND (ABS(price) = $4 OR ABS(original_amount) = $4) AND (installments_total IS NULL OR installments_total <= 1)`,
+      `SELECT identifier, category, category_source, provider_id, original_amount, price FROM transactions WHERE vendor = $1 AND ABS(date - $2) <= 1 AND LOWER(TRIM(name)) = $3 AND (ABS(price) = $4 OR ABS(original_amount) = $4) AND (installments_total IS NULL OR installments_total <= 1)`,
       [vendor, date, normalizedName, Math.abs(originalAmount || chargedAmount)]
     );
-    if (totalMatchCheck.rows.length > 0) {
-      const match = totalMatchCheck.rows[0];
+    const match = pickBusinessMatch(totalMatchCheck.rows, providerId, incomingDirection);
+    // An unclaimable row has gone to another purchase, so insert this one.
+    if (match && await claim(match)) {
       // Update installments if missing
       await client.query(
         `UPDATE transactions SET installments_number = $1, installments_total = $2 WHERE identifier = $3 AND vendor = $4`,
@@ -562,11 +615,14 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
 
   // 6. Final Insert
   const transactionType = isBank ? 'bank' : 'credit_card';
+  const storedProviderId = providerId ?? (isTrustedVendor(vendor) ? '' : null);
   try {
-    await client.query(
-      `INSERT INTO transactions (identifier, vendor, date, name, price, category, type, processed_date, original_amount, original_currency, charged_currency, memo, status, installments_number, installments_total, account_number, category_source, rule_matched, transaction_type) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) ON CONFLICT (identifier, vendor) DO NOTHING`,
-      [txId, vendor, date, description || '', finalPrice, finalCategory, type, finalProcessedDate, originalAmount, originalCurrency, defaultCurrency, memo, status || 'completed', finalInstallmentsNumber, finalInstallmentsTotal, accountNumber, categorySource, ruleDetails, transactionType]
+    const inserted = await client.query(
+      `INSERT INTO transactions (identifier, vendor, date, name, price, category, type, processed_date, original_amount, original_currency, charged_currency, memo, status, installments_number, installments_total, account_number, category_source, rule_matched, transaction_type, provider_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) ON CONFLICT DO NOTHING`,
+      [txId, vendor, date, description || '', finalPrice, finalCategory, type, finalProcessedDate, originalAmount, originalCurrency, defaultCurrency, memo, status || 'completed', finalInstallmentsNumber, finalInstallmentsTotal, accountNumber, categorySource, ruleDetails, transactionType, storedProviderId]
     );
+    // No conflict target: a unique violation would abort the whole sync transaction.
+    if (inserted.rowCount === 0) return { success: true, duplicated: true };
     if (historyCache) {
       historyCache.idMap.set(txId, {
         account_number: accountNumber,
@@ -576,7 +632,9 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
         category: finalCategory,
         category_source: categorySource,
         installments_number: finalInstallmentsNumber,
-        installments_total: finalInstallmentsTotal
+        installments_total: finalInstallmentsTotal,
+        provider_id: storedProviderId,
+        original_amount: originalAmount
       });
       historyCache.businessKeys.set(currentKey, { category: finalCategory, category_source: categorySource });
     }
@@ -1397,7 +1455,7 @@ export async function getScrapeRetries(client) {
 async function fetchHistoryCache(client, vendor) {
   try {
     const result = await client.query(
-      `SELECT identifier, name, price, date, category, category_source, account_number, installments_number, installments_total
+      `SELECT identifier, name, price, date, category, category_source, account_number, installments_number, installments_total, provider_id, original_amount
        FROM transactions
        WHERE vendor = $1
        AND date >= CURRENT_DATE - INTERVAL '120 days'
@@ -1429,6 +1487,8 @@ async function fetchHistoryCache(client, vendor) {
           name,
           price: row.price,
           date: dateStr,
+          provider_id: row.provider_id,
+          original_amount: row.original_amount,
           ...installmentInfo
         });
       }
