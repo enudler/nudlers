@@ -68,6 +68,11 @@ describe('formatPlainSummary', () => {
         expect(text).toContain('₪50 · Store (X) (זיכוי)');
     });
 
+    it('shows a net refund in the month so far as a credit', () => {
+        const text = formatPlainSummary({ ...base, totalBudget: null, totalActual: -50 });
+        expect(text).toContain('*מתחילת החודש:* זיכוי ₪50');
+    });
+
     it('hides account numbers in merchant names', () => {
         const yesterday = [{ name: 'העברה 123456789', category: null, price: -5 }];
         expect(formatPlainSummary({ ...base, yesterday })).not.toContain('123456789');

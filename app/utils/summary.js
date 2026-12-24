@@ -248,14 +248,19 @@ ${categoryBudgets.map(c => {
             if (aiFailed) {
                 logger.warn({ err: aiError.message }, 'AI summary failed; sending the plain version');
             }
+            const yesterday = await getYesterdayTransactions(client, now);
+            // The plain month figures count uncategorized spending too, so they
+            // agree with the yesterday list. The prompt's figures do not.
+            const uncategorized = await getUncategorizedSpent(client, whereClause, queryParams);
+            const plainTotal = uncategorized === null ? null : totalActual + uncategorized;
             body = formatPlainSummary({
-                yesterday: await getYesterdayTransactions(client, now),
+                yesterday,
                 categoryBudgets,
-                totalActual,
+                totalActual: plainTotal,
                 totalBudget,
                 daysPassed,
                 totalDays,
-                burnRate,
+                burnRate: plainTotal === null ? null : plainTotal / daysPassed,
                 budgetRate,
                 summaryMode,
                 aiFailed
@@ -291,6 +296,26 @@ async function getYesterdayTransactions(client, now) {
         return result.rows;
     } catch (error) {
         logger.warn({ err: error.message }, "Failed to load yesterday's transactions; leaving them out");
+        return null;
+    }
+}
+
+/**
+ * Net spending without a category in the period; refunds lower it.
+ * @returns {Promise<number|null>} null when it could not be loaded
+ */
+async function getUncategorizedSpent(client, whereClause, queryParams) {
+    try {
+        const result = await client.query(
+            `SELECT SUM(price) AS total FROM transactions
+       WHERE ${whereClause}
+         AND (category IS NULL OR category = '')
+         AND vendor != ALL($${queryParams.length + 1})`,
+            [...queryParams, BANK_VENDORS]
+        );
+        return 0 - (parseFloat(result.rows[0]?.total) || 0);
+    } catch (error) {
+        logger.warn({ err: error.message }, 'Failed to load uncategorized spending; leaving out the month figures');
         return null;
     }
 }

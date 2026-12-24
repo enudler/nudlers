@@ -123,6 +123,7 @@ describe('Summary Generation', () => {
         (generateText as any).mockRejectedValueOnce(missingKeyError());
         setupEmptyCore();
         mockClient.query.mockResolvedValueOnce({ rows: [{ name: 'Example Cafe', category: 'Food', price: -60 }] });
+        mockClient.query.mockResolvedValueOnce({ rows: [{ total: null }] }); // uncategorized
 
         const result = await generateDailySummary();
 
@@ -141,6 +142,7 @@ describe('Summary Generation', () => {
         setupEmptyCore();
         mockClient.query.mockResolvedValueOnce({ rows: [] }); // AI settings
         mockClient.query.mockResolvedValueOnce({ rows: [] }); // yesterday
+        mockClient.query.mockResolvedValueOnce({ rows: [{ total: null }] }); // uncategorized
 
         const result = await generateDailySummary();
         vi.unstubAllEnvs();
@@ -159,6 +161,7 @@ describe('Summary Generation', () => {
         (generateText as any).mockRejectedValueOnce(error);
         setupEmptyCore();
         mockClient.query.mockResolvedValueOnce({ rows: [] });
+        mockClient.query.mockResolvedValueOnce({ rows: [{ total: null }] });
 
         const result = await generateDailySummary();
 
@@ -226,11 +229,54 @@ describe('Summary Generation', () => {
         (generateText as any).mockRejectedValueOnce(missingKeyError());
         setupEmptyCore();
         mockClient.query.mockRejectedValueOnce(new Error('query failed'));
+        mockClient.query.mockResolvedValueOnce({ rows: [{ total: null }] });
 
         const result = await generateDailySummary();
 
         expect(result).toContain('מתחילת החודש');
         expect(result).not.toContain('אתמול');
+        expect(result).not.toContain('query failed');
+    });
+
+    it('should count an uncategorized purchase in both yesterday and the month so far', async () => {
+        (generateText as any).mockRejectedValueOnce(missingKeyError());
+        const purchase = { name: 'Example Cafe', category: null, price: -180 };
+        // Answer by query, as the database would for this single purchase.
+        mockClient.query.mockImplementation(async (sql: string) => {
+            if (sql.includes('FROM total_budget')) return { rows: [{ budget_limit: 1800 }] };
+            if (sql.includes('SUM(price) AS total')) return { rows: [{ total: '-180' }] };
+            if (sql.includes('SELECT name, category, price')) return { rows: [purchase] };
+            return { rows: [] };
+        });
+
+        const result = await generateDailySummary();
+
+        expect(result).toContain('*אתמול:* ₪180');
+        expect(result).toContain('*מתחילת החודש:* ₪180 מתוך ₪1800 (10%)');
+        expect(result).toContain(`*קצב:* ₪${Math.round(180 / new Date().getDate())}/יום`);
+
+        const [sql, params] = mockClient.query.mock.calls.find(([q]: [string]) => q.includes('SUM(price) AS total'));
+        expect(sql).toContain("category IS NULL OR category = ''");
+        expect(sql).toContain('vendor != ALL($3)'); // bank rows stay out
+        expect(params).toHaveLength(3);
+    });
+
+    it('should leave the uncategorized spending out of the AI prompt', async () => {
+        setupEmptyCore();
+        await generateDailySummary();
+        expect(mockClient.query.mock.calls.some(([q]: [string]) => q.includes('SUM(price) AS total'))).toBe(false);
+    });
+
+    it('should leave out the month figures when the uncategorized query fails', async () => {
+        (generateText as any).mockRejectedValueOnce(missingKeyError());
+        setupEmptyCore();
+        mockClient.query.mockResolvedValueOnce({ rows: [] });
+        mockClient.query.mockRejectedValueOnce(new Error('query failed'));
+
+        const result = await generateDailySummary();
+
+        expect(result).toContain('לא נרשמו הוצאות אתמול');
+        expect(result).not.toContain('מתחילת החודש');
         expect(result).not.toContain('query failed');
     });
 
