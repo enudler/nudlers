@@ -544,5 +544,37 @@
       "recurringCosts": "🔄 Recurring costs",
       "recurringCostsPrompt": "Show all my recurring subscriptions and installment plans with monthly costs"
     }
+  },
+  "feeReport": {
+    "title": "What the bank and the cards cost",
+    "paidLabel": "Fees and interest paid, last 12 months",
+    "receivedLabel": "Interest received (not included)",
+    "byAccount": "By bank or card",
+    "byMonth": "By month",
+    "account": "Bank or card",
+    "allAccounts": "All banks and cards",
+    "month": "Month",
+    "columns": {
+      "card_fee": "Card fee",
+      "account_fee": "Account fee",
+      "fx_fee": "Currency fee",
+      "interest": "Interest",
+      "total": "Total",
+      "interestReceived": "Interest received"
+    },
+    "showAll": "Show all rows",
+    "allRows": "All fee and interest rows",
+    "signNote": "Costs and received interest are positive; discounts and refunds are negative.",
+    "countedSum": "Counted sum",
+    "date": "Date",
+    "description": "Description",
+    "amount": "Amount",
+    "duplicate": "Counted once, on the card",
+    "noRows": "No rows behind this amount.",
+    "close": "Close",
+    "loading": "Loading fees",
+    "loadFailed": "Couldn't load the fees report",
+    "empty": "No fees found in the last 12 months.",
+    "hiddenNote": "Rows left out because their account is hidden: {{number}}"
   }
 }
