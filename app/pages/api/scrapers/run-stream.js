@@ -232,7 +232,7 @@ async function handler(req, res) {
 
     // Insert audit row
     const triggeredBy = credentials?.username || credentials?.id || credentials?.nickname || 'unknown';
-    auditId = await insertScrapeAudit(client, triggeredBy, options.companyId, new Date(options.startDate));
+    auditId = await insertScrapeAudit(client, triggeredBy, options.companyId, new Date(options.startDate), undefined, credentialId);
 
     sendSSE(res, 'progress', {
       step: 'scraping',
@@ -260,6 +260,7 @@ async function handler(req, res) {
       ruleCategories: 0,
       scraperCategories: 0,
       skippedCards: 0,
+      changedOwnerCards: 0,
       processedTransactions: []
     };
 

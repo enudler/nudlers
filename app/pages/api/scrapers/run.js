@@ -5,8 +5,6 @@ import {
   loadCategoryCache,
   lookupCachedCategory,
   insertTransaction,
-  checkCardOwnership,
-  claimCardOwnership,
   prepareCredentials,
   validateCredentials,
   getScraperOptions,
@@ -99,7 +97,7 @@ async function handler(req, res) {
 
     // Insert audit row
     const triggeredBy = credentials?.username || credentials?.id || credentials?.nickname || 'unknown';
-    auditId = await insertScrapeAudit(client, triggeredBy, options.companyId, new Date(options.startDate));
+    auditId = await insertScrapeAudit(client, triggeredBy, options.companyId, new Date(options.startDate), undefined, credentialId);
 
     // Get retry settings
     const maxRetries = await getScrapeRetries(client);
@@ -235,7 +233,8 @@ async function handler(req, res) {
       message: `Scraping completed successfully in ${durationFormatted}`,
       accounts: result.accounts,
       duration: durationFormatted,
-      durationSeconds
+      durationSeconds,
+      changedOwnerCards: stats.changedOwnerCards
     });
   } catch (error) {
     logger.error({
