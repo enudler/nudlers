@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { logger } from '../utils/client-logger';
+import { useUnlockLink } from './useUnlockLink';
 
 interface SyncStatus {
     syncHealth: string;
@@ -89,6 +90,8 @@ export const StatusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const [dbError, setDbError] = useState(false);
     const [isVaultLocked, setIsVaultLocked] = useState(false);
     const [isVaultInitialized, setIsVaultInitialized] = useState(false);
+    // The vault flags above mean nothing until the first status response.
+    const [vaultStatusLoaded, setVaultStatusLoaded] = useState(false);
     const [needsMigration, setNeedsMigration] = useState(false);
     const [hasPasskeys, setHasPasskeys] = useState(false);
     const [passkeysCount, setPasskeysCount] = useState(0);
@@ -99,6 +102,8 @@ export const StatusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const isRefreshing = useRef(false);
     const isCheckingDb = useRef(false);
+
+    useUnlockLink(vaultStatusLoaded, isVaultLocked, isVaultInitialized, setIsVaultModalOpen);
 
     // Detect WebAuthn support once on mount
     useEffect(() => {
@@ -154,6 +159,7 @@ export const StatusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 setNeedsMigration(vaultData.needsMigration || false);
                 setHasPasskeys(vaultData.hasPasskeys || false);
                 setPasskeysCount(vaultData.passkeysCount || 0);
+                setVaultStatusLoaded(true);
             }
 
             // 2. Refresh Sync Status
