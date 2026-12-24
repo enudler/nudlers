@@ -60,7 +60,7 @@ async function createInProcess(): Promise<TestDatabase> {
         let buffer = Buffer.alloc(0);
         let started = false;
         let queue = Promise.resolve();
-        socket.on('data', chunk => {
+        socket.on('data', (chunk: Buffer) => {
             buffer = Buffer.concat([buffer, chunk]);
             for (;;) {
                 // Only the startup message has no leading type byte.
