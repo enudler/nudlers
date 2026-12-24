@@ -141,4 +141,26 @@ describe('sendNotification (dispatcher)', () => {
         expect(s.whatsapp_to).toBe('972500000000');
         expect(s.telegram_enabled).toBe(false);
     });
+
+    it('passes actions to providers, and adds no key when there are none', async () => {
+        const actions = [{ label: 'Open', url: 'https://nudlers.example.com/' }];
+        const a = mkProvider('a');
+        const send = (extra: { actions?: typeof actions }) => sendNotification({
+            body: 'hi',
+            purpose: 'restart_notify',
+            deps: makeDeps([]),
+            providers: [a],
+            ...extra,
+        });
+
+        await send({ actions });
+        await send({ actions: [] });
+        await send({});
+
+        expect(a.send.mock.calls.map((call: unknown[]) => call[0])).toStrictEqual([
+            { body: 'hi', purpose: 'restart_notify', actions },
+            { body: 'hi', purpose: 'restart_notify' },
+            { body: 'hi', purpose: 'restart_notify' },
+        ]);
+    });
 });

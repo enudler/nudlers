@@ -41,6 +41,24 @@ async function postJson(url, body, { timeoutMs = SEND_TIMEOUT_MS } = {}) {
 }
 
 /**
+ * Send one message. Telegram rejects the whole request with a 400 when it does
+ * not like a button URL, so such a request is repeated once without buttons.
+ * Nothing else is retried, to avoid delivering a message twice.
+ */
+async function sendMessage(url, message, replyMarkup) {
+    if (!replyMarkup) return postJson(url, message);
+
+    const first = await postJson(url, { ...message, reply_markup: replyMarkup });
+    if (first.res.status !== 400) return first;
+
+    logger.warn(
+        { chatId: message.chat_id, description: first.data?.description },
+        '[telegram] message with buttons rejected — sending without them'
+    );
+    return postJson(url, message);
+}
+
+/**
  * Verify a bot token by hitting `/getMe`. Used by the test endpoint to give
  * users an immediate "yes/no, your token is valid" signal before they try
  * to send anything real.
@@ -75,7 +93,7 @@ export const telegramProvider = {
     },
 
     async send(args, s) {
-        const { body } = args;
+        const { body, actions } = args;
         const token = s.telegram_bot_token;
         const recipients = splitRecipients(s.telegram_to);
 
@@ -84,15 +102,19 @@ export const telegramProvider = {
         }
 
         const url = `${TELEGRAM_API_BASE}/bot${encodeURIComponent(token)}/sendMessage`;
+        // One button per row, so right-to-left layout cannot swap their order.
+        const replyMarkup = actions?.length
+            ? { inline_keyboard: actions.map(({ label, url }) => [{ text: label, url }]) }
+            : undefined;
         const results = [];
 
         for (const chatId of recipients) {
             try {
-                const { res, data } = await postJson(url, {
+                const { res, data } = await sendMessage(url, {
                     chat_id: chatId,
                     text: body,
                     disable_web_page_preview: true,
-                });
+                }, replyMarkup);
 
                 if (!res.ok || !data?.ok) {
                     const msg = data?.description || `HTTP ${res.status}`;

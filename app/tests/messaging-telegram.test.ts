@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { telegramProvider, verifyTelegramToken } from '../utils/messaging/telegramProvider.js';
+import logger from '../utils/logger.js';
 
 vi.mock('../utils/logger.js', () => ({
     default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
@@ -130,6 +131,104 @@ describe('telegramProvider.send', () => {
         await expect(
             telegramProvider.send({ body: 'hi', purpose: 'daily_summary' }, baseSettings)
         ).rejects.toThrow();
+    });
+});
+
+describe('telegramProvider.send with actions', () => {
+    let fetchMock: ReturnType<typeof vi.fn>;
+    const origFetch = globalThis.fetch;
+
+    const actions = [
+        { label: 'Unlock', url: 'https://nudlers.example.com/?unlock=1' },
+        { label: 'Open', url: 'https://nudlers.example.com/' },
+    ];
+    const message = { body: 'hello', purpose: 'restart_notify' as const, actions };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        fetchMock = vi.fn();
+        globalThis.fetch = fetchMock as unknown as typeof fetch;
+    });
+    afterEach(() => {
+        globalThis.fetch = origFetch;
+    });
+
+    const response = (status: number) => ({
+        ok: status === 200,
+        status,
+        json: async () => status === 200
+            ? { ok: true, result: { message_id: 7 } }
+            : { ok: false, description: `error ${status}` },
+    }) as unknown as Response;
+
+    const payload = (call: number) => JSON.parse(fetchMock.mock.calls[call][1].body);
+
+    it('adds one URL button per row', async () => {
+        fetchMock.mockResolvedValueOnce(response(200));
+
+        await telegramProvider.send(message, baseSettings);
+
+        expect(payload(0)).toEqual({
+            chat_id: '12345',
+            text: 'hello',
+            disable_web_page_preview: true,
+            reply_markup: {
+                inline_keyboard: [
+                    [{ text: 'Unlock', url: 'https://nudlers.example.com/?unlock=1' }],
+                    [{ text: 'Open', url: 'https://nudlers.example.com/' }],
+                ],
+            },
+        });
+    });
+
+    it.each([undefined, []])('sends no reply_markup when actions are %j', async (none) => {
+        fetchMock.mockResolvedValueOnce(response(200));
+
+        await telegramProvider.send({ ...message, actions: none }, baseSettings);
+
+        expect(payload(0)).not.toHaveProperty('reply_markup');
+    });
+
+    it('repeats a 400 once without the buttons', async () => {
+        fetchMock.mockResolvedValueOnce(response(400)).mockResolvedValueOnce(response(200));
+
+        const result = await telegramProvider.send(message, baseSettings);
+
+        expect(result.sent).toBe(1);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(payload(1)).toEqual({ chat_id: '12345', text: 'hello', disable_web_page_preview: true });
+        expect(logger.warn).toHaveBeenCalledTimes(1);
+        expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain('TEST_TOKEN');
+    });
+
+    it('fails the recipient after exactly two calls when both are rejected', async () => {
+        fetchMock.mockResolvedValue(response(400));
+
+        await expect(telegramProvider.send(message, baseSettings)).rejects.toThrow(/Telegram failed for all/);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([403, 500])('does not retry a %i', async (status) => {
+        fetchMock.mockResolvedValue(response(status));
+
+        await expect(telegramProvider.send(message, baseSettings)).rejects.toThrow();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not retry a network error', async () => {
+        fetchMock.mockRejectedValue(new Error('network down'));
+
+        await expect(telegramProvider.send(message, baseSettings)).rejects.toThrow();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps going to the next recipient when one fails', async () => {
+        fetchMock.mockResolvedValueOnce(response(403)).mockResolvedValueOnce(response(200));
+
+        const result = await telegramProvider.send(message, { ...baseSettings, telegram_to: '1, 2' });
+
+        expect(result.sent).toBe(1);
+        expect(result.total).toBe(2);
     });
 });
 

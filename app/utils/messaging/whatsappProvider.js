@@ -20,13 +20,16 @@ export const whatsappProvider = {
     },
 
     async send(args, s) {
-        const { body } = args;
+        const { body, actions } = args;
         // Lazy import: pulls Baileys into the bundle. Anyone who hits the
         // dispatcher with no WA settings configured shouldn't pay that cost.
         const { sendWhatsAppMessage } = await import('../whatsapp.js');
         const to = String(s.whatsapp_to || '').replace(/"/g, '');
         if (!to) throw new Error('WhatsApp has no recipients configured');
-        const result = await sendWhatsAppMessage({ to, body });
+        // No buttons here: add the primary link as a line of text.
+        const primary = actions?.[0];
+        const text = primary ? `${body}\n${primary.label}: ${primary.url}` : body;
+        const result = await sendWhatsAppMessage({ to, body: text });
         logger.info({ sent: result.sent, total: result.total }, '[whatsapp] dispatched');
         return result;
     },
