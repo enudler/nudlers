@@ -22,6 +22,9 @@ describe('find-zero-charges report', () => {
             vendor: 'isracard', date: '2025-03-05', identifier: 'carried', name: CARRIED_CHARGE_NAME, price: -50
         });
         await seed(c, { ...fee, identifier: 'partial', date: '2025-03-06', memo: 'הנחה 5.00 ש"ח' });
+        await seed(c, {
+            ...fee, identifier: 'half', date: '2025-03-06', price: -10, original_amount: -20, memo: 'הנחה 10.00 ש"ח'
+        });
         await seed(c, { ...fee, identifier: 'no-memo', date: '2025-03-07' });
         await seed(c, { ...fee, identifier: 'already-zero', date: '2025-03-08', price: 0, memo: 'הנחה 100%' });
         await seed(c, { ...fee, identifier: 'purchase', name: 'Book Store', memo: 'הנחה 20.00' });

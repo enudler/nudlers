@@ -17,10 +17,12 @@ function statesFullDiscount(memo, price) {
   return numbers.some(n => Math.abs(Number(n.replace(/,/g, '')) - Math.abs(price)) <= 0.01);
 }
 
-function kindOf({ vendor, name, price, memo }) {
+function kindOf({ vendor, name, price, original_amount, memo }) {
   if (isCarriedCharge(vendor, name)) return 'carried charge';
   const isFee = CREDIT_CARD_VENDORS.includes(vendor) && /דמי|עמל/.test(name);
-  return isFee && statesFullDiscount(memo || '', Number(price)) ? 'waived fee' : null;
+  // A waived fee was saved at its full amount. A lower price means a partial discount that was paid.
+  const atFullAmount = Math.abs(Number(price) - Number(original_amount)) < 0.005;
+  return isFee && atFullAmount && statesFullDiscount(memo || '', Number(price)) ? 'waived fee' : null;
 }
 
 /** @param {any} client */
@@ -28,7 +30,7 @@ export async function findAffected(client) {
   await client.query('BEGIN READ ONLY');
   try {
     const result = await client.query(
-      `SELECT identifier, vendor, date::text AS date, name, price, account_number, memo
+      `SELECT identifier, vendor, date::text AS date, name, price, original_amount, account_number, memo
        FROM transactions
        WHERE vendor = ANY($1) AND price <> 0
        ORDER BY date, vendor, identifier`,
