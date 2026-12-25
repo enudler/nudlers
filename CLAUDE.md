@@ -255,6 +255,10 @@ Vendors are categorized into:
 - **Standard Banks**: `hapoalim`, `leumi`, `mizrahi`, `discount`, etc.
 - **Beinleumi Group**: `otsarHahayal`, `beinleumi`, `massad`, `pagi`
 
+### Card spending
+
+Every spending figure uses `app/utils/cardSpend.js`: rows from card companies only, minus the price as signed, so refunds lower it (a negative total is a net refund). Use `cardSpend`, `cardRowSql` or `categorySpendSql`; do not sum `price` or filter by category `Bank`/`Income` yourself. Purchases without a category are `Uncategorized`.
+
 ### Billing Cycle
 
 Transactions are grouped by billing cycle (configurable start day, default: 10th) rather than calendar month for credit card charges.
