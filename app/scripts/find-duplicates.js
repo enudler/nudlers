@@ -1,0 +1,102 @@
+/**
+ * Lists card purchases that were probably saved twice. Read only: it changes
+ * nothing, and you decide what to delete in the app.
+ *
+ *   node scripts/find-duplicates.js   (uses the NUDLERS_DB_* variables)
+ */
+import pg from 'pg';
+import { CREDIT_CARD_VENDORS } from '../utils/constants.js';
+import { generateTransactionIdentifier } from '../pages/api/utils/transactionUtils.js';
+import { PENDING_MAX_DAYS, canReplacePending } from '../pages/api/utils/purchaseUpdates.js';
+
+const COLUMNS = `identifier, vendor, date::text AS date, name, price, original_amount, original_currency,
+  installments_number, installments_total, account_number, status`;
+
+const sameCardAndName = `a.vendor = b.vendor AND COALESCE(a.account_number, '') = COALESCE(b.account_number, '')
+  AND LOWER(TRIM(a.name)) = LOWER(TRIM(b.name))`;
+
+/** Row B is stored under the hash that row A's reference gives at B's date. */
+function isHashOf(b, a) {
+  const days = [b.date];
+  // Isracard hashes the instant it sends, which is the previous day in UTC.
+  if (b.vendor === 'isracard') days.push(new Date(Date.parse(b.date) - 86400000).toISOString().slice(0, 10));
+  return days.some(date => generateTransactionIdentifier(
+    { identifier: a.identifier, date, description: b.name, chargedAmount: Number(b.price) },
+    b.vendor, b.account_number
+  ) === b.identifier);
+}
+
+/** @param {any} client */
+export async function findDuplicates(client) {
+  const found = [];
+  await client.query('BEGIN READ ONLY');
+  try {
+    const nextDay = await client.query(
+      `SELECT row_to_json(a) AS a, row_to_json(b) AS b
+       FROM (SELECT ${COLUMNS} FROM transactions WHERE vendor = ANY($1)) a
+       JOIN (SELECT ${COLUMNS} FROM transactions WHERE vendor = ANY($1)) b
+         ON ${sameCardAndName} AND a.price = b.price AND ABS(a.date::date - b.date::date) = 1
+       ORDER BY a.date, a.identifier, b.identifier`,
+      [CREDIT_CARD_VENDORS]
+    );
+    for (const { a, b } of nextDay.rows) {
+      if (isHashOf(b, a)) found.push({ kind: 'same reference, new date', keep: a, double: b });
+    }
+
+    const pending = await client.query(
+      `SELECT row_to_json(a) AS a, row_to_json(b) AS b
+       FROM (SELECT ${COLUMNS} FROM transactions WHERE vendor = ANY($1) AND status = 'pending') a
+       JOIN (SELECT ${COLUMNS} FROM transactions WHERE vendor = ANY($1) AND status = 'completed') b
+         ON ${sameCardAndName} AND ABS(a.date::date - b.date::date) <= ${PENDING_MAX_DAYS}
+       ORDER BY a.date, a.identifier, ABS(a.date::date - b.date::date), b.identifier`,
+      [CREDIT_CARD_VENDORS]
+    );
+    const listed = new Set();
+    for (const { a, b } of pending.rows) {
+      const key = `${a.vendor}|${a.identifier}`;
+      const completed = {
+        price: b.price, originalAmount: b.original_amount, originalCurrency: b.original_currency,
+        installmentsNumber: b.installments_number, installmentsTotal: b.installments_total
+      };
+      if (listed.has(key) || !canReplacePending(a, completed)) continue;
+      listed.add(key);
+      found.push({ kind: 'pending left over', keep: b, double: a });
+    }
+  } finally {
+    await client.query('ROLLBACK');
+  }
+  return found;
+}
+
+export function describeDouble({ kind, keep, double }) {
+  return `${kind}: ${double.date}  ${double.name}  ${double.price}  card ${double.account_number || '-'} (${double.vendor})\n` +
+    `  probable double: ${double.identifier}\n` +
+    `  kept purchase:   ${keep.identifier} (${keep.date})`;
+}
+
+async function main() {
+  const client = new pg.Client({
+    user: process.env.NUDLERS_DB_USER,
+    host: process.env.NUDLERS_DB_HOST,
+    database: process.env.NUDLERS_DB_NAME,
+    password: process.env.NUDLERS_DB_PASSWORD,
+    port: process.env.NUDLERS_DB_PORT ? parseInt(process.env.NUDLERS_DB_PORT, 10) : 5432,
+    ssl: false,
+  });
+  await client.connect();
+  try {
+    const found = await findDuplicates(client);
+    for (const item of found) console.log(describeDouble(item));
+    console.log(`${found.length} likely double(s). Nothing was changed.`);
+  } finally {
+    await client.end();
+  }
+}
+
+// Run if called directly
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch(err => {
+    console.error(err.message);
+    process.exitCode = 1;
+  });
+}
