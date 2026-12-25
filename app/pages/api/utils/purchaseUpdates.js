@@ -3,17 +3,28 @@
  * date one day away, or completed after it was pending. The stored row is then
  * updated, so that what the user set on it survives.
  *
- * Credit cards only: banks do not have these cases.
+ * Banks have pending copies too: a completed movement can arrive a day later or
+ * under another name. Their references are not trusted and their names say
+ * little, so a pending row is taken only when exactly one fits. Moving a
+ * completed row to another date (redating) is for credit cards only.
  */
-import { CREDIT_CARD_VENDORS } from '../../../utils/constants.js';
+import { BANK_VENDORS, CREDIT_CARD_VENDORS } from '../../../utils/constants.js';
 import { generateTransactionIdentifier } from './transactionUtils.js';
 import { direction } from './providerIdentity.js';
 
 /** How far a completed purchase may be dated from its pending row. */
 export const PENDING_MAX_DAYS = 3;
 
+/** How far a completed bank movement may be dated from its pending row. */
+export const BANK_PENDING_MAX_DAYS = 5;
+
 export function updatesPurchases(vendor) {
   return CREDIT_CARD_VENDORS.includes(vendor);
+}
+
+/** Whether a completed transaction of this vendor can take the place of a pending row. */
+export function completesPendingRows(vendor) {
+  return updatesPurchases(vendor) || BANK_VENDORS.includes(vendor);
 }
 
 export function normalizeName(name) {
@@ -62,6 +73,62 @@ function isOtherDirection(row, purchase) {
   return direction(row.original_amount, row.price) * direction(purchase.originalAmount, purchase.price) < 0;
 }
 
+const movementKey = (date, name, price) => `${date}|${normalizeName(name)}|${Number(price).toFixed(2)}`;
+
+/** Whether the company still sends this stored pending row as pending. */
+function isStillSent(row, context) {
+  return !!context && (context.stillPending.has(row.identifier) ||
+    context.stillSent.has(movementKey(row.date, row.name, row.price)));
+}
+
+/**
+ * Whether a pending bank row and a completed movement of the same account are
+ * one and the same: equal date, name and signed amount, and no longer sent as
+ * pending. `row.date` is the calendar day as text.
+ */
+export function isSameBankMovement(row, purchase, context) {
+  return String(row.account_number || '') === String(purchase.accountNumber || '') &&
+    row.date === purchase.date && normalizeName(row.name) === purchase.name &&
+    Math.abs(Number(row.price) - Number(purchase.price)) < 0.005 && !isStillSent(row, context);
+}
+
+/**
+ * The pending rows that a completed bank movement could be, whatever their name:
+ * same account and signed amount, at most BANK_PENDING_MAX_DAYS away.
+ */
+export async function findBankPendingRows(client, purchase) {
+  const result = await client.query(
+    `SELECT identifier, name, price, date::text AS date, category, category_source, original_amount, original_currency, installments_total, provider_id, account_number
+     FROM transactions
+     WHERE vendor = $1 AND COALESCE(account_number, '') = $2 AND status = 'pending'
+       AND ABS(price - $3::float) < 0.005
+       AND (original_currency IS NULL OR $4::text IS NULL OR original_currency = $4::text)
+       AND ABS(date - $5::date) <= ${BANK_PENDING_MAX_DAYS}
+     ORDER BY ABS(date - $5::date), date, identifier`,
+    [purchase.vendor, purchase.accountNumber || '', purchase.price, purchase.originalCurrency || null, purchase.date]
+  );
+  return result.rows;
+}
+
+/**
+ * Pair completed bank movements with pending rows only where nothing else fits:
+ * the movement has one candidate, no other movement wants that row, and the bank
+ * no longer sends the row as pending.
+ * @param {{ purchase: any, candidates: any[] }[]} waiting
+ * @returns {{ item: any, row: any }[]} every item, those with a row first
+ */
+export function pairBankPending(waiting, context) {
+  const wanted = new Map(); // row identifier -> number of movements that could be it
+  for (const { candidates } of waiting) {
+    for (const row of candidates) wanted.set(row.identifier, (wanted.get(row.identifier) || 0) + 1);
+  }
+  return waiting.map(item => {
+    const [row, ...others] = item.candidates;
+    const clear = !!row && others.length === 0 && wanted.get(row.identifier) === 1 && !isStillSent(row, context);
+    return { item, row: clear ? row : null };
+  }).sort((a, b) => Number(!a.row) - Number(!b.row));
+}
+
 /**
  * What the company sent for one account in this sync.
  * @param {any[]} txns
@@ -70,8 +137,8 @@ function isOtherDirection(row, purchase) {
  * @param {(value: any) => string} dayOf - the calendar day a row is stored under
  */
 export function buildSyncContext(txns, vendor, accountNumber, dayOf) {
-  const context = { references: [], stillPending: new Set() };
-  if (!updatesPurchases(vendor) || !Array.isArray(txns)) return context;
+  const context = { references: [], stillPending: new Set(), stillSent: new Set() };
+  if (!completesPendingRows(vendor) || !Array.isArray(txns)) return context;
 
   for (const txn of txns) {
     if (!txn?.date) continue;
@@ -85,6 +152,7 @@ export function buildSyncContext(txns, vendor, accountNumber, dayOf) {
       // A pending row is stored under its reference, or under the hash if it has none.
       if (txn.identifier) context.stillPending.add(String(txn.identifier));
       context.stillPending.add(generateTransactionIdentifier(txn, vendor, accountNumber));
+      context.stillSent.add(movementKey(entry.date, entry.name, entry.price));
     }
   }
   return context;
@@ -234,7 +302,8 @@ export async function promotePending(client, row, purchase) {
       purchase.installmentsNumber, purchase.installmentsTotal, purchase.providerId,
       purchase.category, purchase.categorySource, purchase.ruleMatched, name || '']
   );
-  let name = keptName(row.name, purchase.description);
+  // A bank row is found again by its name, so it takes the one that was sent.
+  let name = updatesPurchases(purchase.vendor) ? keptName(row.name, purchase.description) : purchase.description;
   let stored = (await update(name)).rows?.[0];
   // The longer name may be the key of a twin that is still pending.
   if (!stored && name !== purchase.description) {

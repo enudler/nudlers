@@ -26,7 +26,8 @@ import { generateTransactionIdentifier } from './transactionUtils.js';
 import { isTrustedVendor, getProviderId, direction, isOppositeDirection, pickBusinessMatch } from './providerIdentity.js';
 import {
   PENDING_MAX_DAYS, updatesPurchases, normalizeName, daysApart, buildSyncContext, isRedated, canReplacePending,
-  sameName, isPendingOpposite, findPendingRows, pairPending, promotePending, redate, moveCachedRow
+  sameName, isPendingOpposite, findPendingRows, pairPending, promotePending, redate, moveCachedRow,
+  completesPendingRows, isSameBankMovement, findBankPendingRows, pairBankPending
 } from './purchaseUpdates.js';
 import { createScraper } from 'israeli-bank-scrapers';
 import { handleHapoalimOtp, isOtpPage } from '../../../scrapers/hapoalimOtp.js';
@@ -475,7 +476,9 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
     installmentsNumber: finalInstallmentsNumber, installmentsTotal: finalInstallmentsTotal, providerId,
     category: finalCategory, categorySource, ruleMatched: ruleDetails
   };
-  const completesPending = updatesPurchases(vendor) && status !== 'pending';
+  const completesPending = completesPendingRows(vendor) && status !== 'pending';
+  // Banks match pending rows by stricter rules than cards.
+  const completesBankPending = completesPending && !updatesPurchases(vendor);
   // A later installment is a charge of its own, never what a pending row became.
   const firstPayment = (finalInstallmentsNumber || 1) <= 1;
 
@@ -563,7 +566,7 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
     }
 
     // The pending row has this identifier and the purchase is now completed.
-    if (completesPending && existingTx.status === 'pending' && !otherPurchase &&
+    if (completesPending && !completesBankPending && existingTx.status === 'pending' && !otherPurchase &&
       sameName(existingTx.name, description) && String(existingTx.account_number || '') === String(accountNumber || '') &&
       daysApart(dbDateStr, newDateStr) <= PENDING_MAX_DAYS && canReplacePending(storedRow, incoming)) {
       if (dbDateStr !== newDateStr && await heldByAnother(storedRow, providerId ?? existingTx.provider_id)) {
@@ -583,6 +586,17 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
       (Math.abs(dbPrice - newPrice) > 0.01) ||
       (dbDateStr !== newDateStr && !legacyDate) ||
       otherPurchase;
+
+    if (completesBankPending && existingTx.status === 'pending') {
+      if (isSameBankMovement(storedRow, incoming, syncContext)) {
+        const promoted = await promote(storedRow);
+        if (promoted) return promoted;
+      } else if (!isCollision && syncContext?.collect) {
+        // The same reference with a longer or shorter name: paired like any other.
+        const candidates = await findBankPendingRows(client, incoming);
+        if (candidates.length > 0) return { success: true, waiting: { purchase: incoming, candidates } };
+      }
+    }
 
     // The same purchase sent again, dated a day earlier or later. Only on the
     // issuer's own reference, never on the fallback hash.
@@ -690,11 +704,16 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
 
   let match = await findBusinessMatch();
   const takesPending = completesPending && firstPayment;
-  const pendingMatch = takesPending && match?.status === 'pending' && !isOppositeDirection(match, incomingDirection)
+  const pendingMatch = takesPending && match?.status === 'pending' && !isOppositeDirection(match, incomingDirection) &&
+    (!completesBankPending || isSameBankMovement(match, incoming, syncContext))
     ? match : null;
 
   // A new purchase that pending rows could become waits for the rest of the account.
-  if (syncContext?.collect && takesPending && (!match || pendingMatch)) {
+  if (syncContext?.collect && completesBankPending && !match) {
+    const candidates = await findBankPendingRows(client, incoming);
+    if (candidates.length > 0) return { success: true, waiting: { purchase: incoming, candidates } };
+  }
+  if (syncContext?.collect && takesPending && !completesBankPending && (!match || pendingMatch)) {
     const candidates = await findPendingRows(client, incoming, syncContext);
     if (pendingMatch && !candidates.some(row => row.identifier === pendingMatch.identifier)) candidates.push(pendingMatch);
     if (candidates.length > 0) return { success: true, waiting: { purchase: incoming, candidates } };
@@ -722,7 +741,8 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
   }
 
   // 4. A completed purchase replaces its pending row, dated or priced differently.
-  if (completesPending && firstPayment) {
+  // Never for banks: only the pairing sees enough to tell that one row fits.
+  if (completesPending && !completesBankPending && firstPayment) {
     const [pendingRow] = await findPendingRows(client, incoming, syncContext);
     if (pendingRow) {
       const promoted = await promote(pendingRow);
@@ -1820,15 +1840,21 @@ export async function processScrapedAccounts({
       }
 
       if (waiting.length > 0) {
-        // A row may have been completed by its own reference since it was listed.
-        const stillThere = await client.query(
-          `SELECT identifier FROM transactions WHERE vendor = $1 AND status = 'pending' AND identifier = ANY($2)`,
-          [companyId, waiting.flatMap(item => item.candidates.map(row => row.identifier))]
-        );
-        const free = new Set(stillThere.rows.map(row => row.identifier));
-        for (const item of waiting) item.candidates = item.candidates.filter(row => free.has(row.identifier));
+        const bank = !updatesPurchases(companyId);
+        if (bank) {
+          // Read again after the whole batch, so that its order does not matter.
+          for (const item of waiting) item.candidates = await findBankPendingRows(client, item.purchase);
+        } else {
+          // A row may have been completed by its own reference since it was listed.
+          const stillThere = await client.query(
+            `SELECT identifier FROM transactions WHERE vendor = $1 AND status = 'pending' AND identifier = ANY($2)`,
+            [companyId, waiting.flatMap(item => item.candidates.map(row => row.identifier))]
+          );
+          const free = new Set(stillThere.rows.map(row => row.identifier));
+          for (const item of waiting) item.candidates = item.candidates.filter(row => free.has(row.identifier));
+        }
 
-        const paired = pairPending(waiting);
+        const paired = bank ? pairBankPending(waiting, syncContext) : pairPending(waiting);
         // One row may hold the identifier or business key another is moving to,
         // so apply what is free and repeat while that frees more.
         let pairs = paired.filter(({ row }) => row);
