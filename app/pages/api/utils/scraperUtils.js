@@ -26,7 +26,7 @@ import { generateTransactionIdentifier } from './transactionUtils.js';
 import { isTrustedVendor, getProviderId, direction, isOppositeDirection, pickBusinessMatch } from './providerIdentity.js';
 import {
   PENDING_MAX_DAYS, updatesPurchases, normalizeName, daysApart, buildSyncContext, isRedated, canReplacePending,
-  findPendingRows, pairPending, promotePending, redate, moveCachedRow
+  sameName, findPendingRows, pairPending, promotePending, redate, moveCachedRow
 } from './purchaseUpdates.js';
 import { createScraper } from 'israeli-bank-scrapers';
 import { handleHapoalimOtp, isOtpPage } from '../../../scrapers/hapoalimOtp.js';
@@ -469,30 +469,35 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
   // This transaction, as it would be stored.
   const incoming = {
     vendor, accountNumber, identifier: txId, reference: String(identifier), rawDate: date, date: newDateStr,
+    description,
     processedDate: finalProcessedDate, name: normalizedName, price: finalPrice, originalAmount, originalCurrency,
     chargedCurrency: defaultCurrency, type, memo, status: status || 'completed',
     installmentsNumber: finalInstallmentsNumber, installmentsTotal: finalInstallmentsTotal, providerId,
     category: finalCategory, categorySource, ruleMatched: ruleDetails
   };
   const completesPending = updatesPurchases(vendor) && status !== 'pending';
+  // A later installment is a charge of its own, never what a pending row became.
+  const firstPayment = (finalInstallmentsNumber || 1) <= 1;
 
   // Null if the pending row could not be taken.
   const promote = async (row) => {
-    const stored = await promotePending(client, row.identifier, incoming);
+    const stored = await promotePending(client, row, incoming);
     if (!stored) return null;
-    moveCachedRow(historyCache, row, txId, incoming, stored.category, stored.category_source);
+    moveCachedRow(historyCache, row, txId, { ...incoming, name: stored.name }, stored.category, stored.category_source);
     return { success: true, duplicated: true, updated: true, category: stored.category, categorySource: stored.category_source };
   };
 
   // Whether another row already stands for this purchase at its new date, typically an old double.
-  const heldByAnother = async (ownIdentifier, ownProviderId) => {
+  const heldByAnother = async (own, ownProviderId) => {
     const result = await client.query(
-      `SELECT identifier, provider_id, original_amount, price FROM transactions WHERE vendor = $1 AND date = $2 AND LOWER(TRIM(name)) = $3 AND ABS(price) = $4 AND COALESCE(account_number, '') = $5 AND identifier <> $6`,
-      [vendor, date, normalizedName, normalizedPrice, accountNumber || '', ownIdentifier]
+      `SELECT identifier, provider_id, original_amount, price, status FROM transactions WHERE vendor = $1 AND date = $2 AND LOWER(TRIM(name)) = ANY($3) AND ABS(price) = $4 AND COALESCE(account_number, '') = $5 AND identifier <> $6`,
+      [vendor, date, [normalizedName, normalizeName(own.name)], normalizedPrice, accountNumber || '', own.identifier]
     );
-    return !!pickBusinessMatch(result.rows, providerId, incomingDirection) ||
+    // While pairing, a pending row there may still move to another completion.
+    const rows = syncContext?.collect ? result.rows.filter(row => row.status !== 'pending') : result.rows;
+    return !!pickBusinessMatch(rows, providerId, incomingDirection) ||
       // The row that would break the unique index.
-      result.rows.some(row => Number(row.price) === Number(finalPrice) && (row.provider_id || '') === (ownProviderId || ''));
+      rows.some(row => Number(row.price) === Number(finalPrice) && (row.provider_id || '') === (ownProviderId || ''));
   };
 
   let existingTx = null;
@@ -544,12 +549,28 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
 
     const storedRow = { ...existingTx, identifier: txId, date: dbDateStr };
 
+    // A row under this identifier is pending, and the pairing has chosen a row.
+    if (syncContext?.pendingRow && completesPending && existingTx.status === 'pending') {
+      if (syncContext.pendingRow.identifier === txId) {
+        const promoted = await promote(syncContext.pendingRow);
+        if (promoted) return promoted;
+      }
+      // Otherwise it waits for that row's own completion to free the identifier.
+      if (syncContext.onlyPromote) return { success: true, blocked: true };
+    }
+
     // The pending row has this identifier and the purchase is now completed.
     if (completesPending && existingTx.status === 'pending' && !otherPurchase &&
-      normalizedDbName === normalizedNewName && String(existingTx.account_number || '') === String(accountNumber || '') &&
+      sameName(existingTx.name, description) && String(existingTx.account_number || '') === String(accountNumber || '') &&
       daysApart(dbDateStr, newDateStr) <= PENDING_MAX_DAYS && canReplacePending(storedRow, incoming)) {
-      if (dbDateStr !== newDateStr && await heldByAnother(txId, providerId ?? existingTx.provider_id)) {
+      if (dbDateStr !== newDateStr && await heldByAnother(storedRow, providerId ?? existingTx.provider_id)) {
         return { success: true, duplicated: true, category: existingTx.category, categorySource: existingTx.category_source };
+      }
+      // This row may be another completion's, so it is paired with the rest.
+      if (syncContext?.collect) {
+        const candidates = await findPendingRows(client, incoming, syncContext);
+        if (!candidates.some(row => row.identifier === txId)) candidates.push(storedRow);
+        return { success: true, waiting: { purchase: incoming, candidates } };
       }
       const promoted = await promote(storedRow);
       if (promoted) return promoted;
@@ -568,7 +589,7 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
       isRedated(storedRow, incoming, syncContext);
 
     if (redated) {
-      if (await heldByAnother(txId, existingTx.provider_id)) {
+      if (await heldByAnother(storedRow, existingTx.provider_id)) {
         return { success: true, duplicated: true, category: existingTx.category, categorySource: existingTx.category_source };
       }
       await redate(client, txId, incoming);
@@ -629,6 +650,7 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
   if (syncContext?.pendingRow) {
     const promoted = await promote(syncContext.pendingRow);
     if (promoted) return promoted;
+    if (syncContext.onlyPromote) return { success: true, blocked: true };
   }
 
   // 3. Business Key Check
@@ -648,10 +670,13 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
 
   const findBusinessMatch = async () => {
     const result = await client.query(
-      `SELECT identifier, category, category_source, installments_total, provider_id, original_amount, price, status, name, date::text AS date, account_number FROM transactions WHERE vendor = $1 AND date = $2 AND LOWER(TRIM(name)) = $3 AND ABS(price) = $4 AND COALESCE(account_number, '') = $5`,
-      [vendor, date, normalizedName, normalizedPrice, accountNumber || '']
+      `SELECT identifier, category, category_source, installments_total, provider_id, original_amount, price, status, name, date::text AS date, account_number FROM transactions WHERE vendor = $1 AND date = $2 AND (LOWER(TRIM(name)) = $3 OR provider_id = $6) AND ABS(price) = $4 AND COALESCE(account_number, '') = $5`,
+      [vendor, date, normalizedName, normalizedPrice, accountNumber || '', providerId]
     );
-    return pickBusinessMatch(result.rows, providerId, incomingDirection);
+    // A row with this reference may carry the longer name it had while pending.
+    const rows = result.rows.filter(row => providerId === null || row.provider_id !== providerId ||
+      row.name == null || sameName(row.name, normalizedName));
+    return pickBusinessMatch(rows, providerId, incomingDirection);
   };
 
   // False if the row could not be claimed for this transaction.
@@ -659,8 +684,6 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
     claimRow(client, row.identifier, vendor, providerId, historyCache);
 
   let match = await findBusinessMatch();
-  // A later installment is a charge of its own, never what a pending row became.
-  const firstPayment = (finalInstallmentsNumber || 1) <= 1;
   const takesPending = completesPending && firstPayment;
   const pendingMatch = takesPending && match?.status === 'pending' && !isOppositeDirection(match, incomingDirection)
     ? match : null;
@@ -1800,7 +1823,26 @@ export async function processScrapedAccounts({
         const free = new Set(stillThere.rows.map(row => row.identifier));
         for (const item of waiting) item.candidates = item.candidates.filter(row => free.has(row.identifier));
 
-        for (const { item, row } of pairPending(waiting)) {
+        const paired = pairPending(waiting);
+        // One row may hold the identifier or business key another is moving to,
+        // so apply what is free and repeat while that frees more.
+        let pairs = paired.filter(({ row }) => row);
+        for (let progressed = true; progressed;) {
+          progressed = false;
+          const stuck = [];
+          for (const pair of pairs) {
+            const result = await save(pair.item.txn, { ...syncContext, pendingRow: pair.row, onlyPromote: true });
+            if (result.blocked) {
+              stuck.push(pair);
+            } else {
+              record(pair.item.txn, result);
+              progressed = true;
+            }
+          }
+          pairs = stuck;
+        }
+        // The rest take the normal path.
+        for (const { item, row } of [...pairs, ...paired.filter(({ row }) => !row)]) {
           record(item.txn, await save(item.txn, { ...syncContext, pendingRow: row }));
         }
       }

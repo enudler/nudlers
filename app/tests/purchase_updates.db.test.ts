@@ -10,6 +10,7 @@ vi.mock('../scrapers/core.js', () => ({
 }));
 
 import { processScrapedAccounts, formatLocalDate } from '../pages/api/utils/scraperUtils.js';
+import { sameName } from '../pages/api/utils/purchaseUpdates.js';
 import { createTestDatabase, applyMigrations, type TestDatabase } from './helpers/postgres';
 import {
     daysAgo, addDays, israeliMidnight, txn, createCredential, sync, importDirect, allRows, seed
@@ -344,6 +345,105 @@ describe('pending, then completed', () => {
         await run([done('111')]);
         await run([done('111', { day: day(1) }), done(undefined)]);
         expect((await rows()).map(r => r.day)).toEqual([DAY, day(1)]);
+    });
+});
+
+describe('names cut short', () => {
+    const FULL = 'Northern Lights Garden Supplies';
+    const CUT = 'Northern Lights Garden Su';
+
+    it('completes a max row whose completed name is cut, dated a day earlier', async () => {
+        await run([pending({ description: FULL })], 'max');
+        await edit();
+        const completed = [done('abc111', { day: day(-1), description: CUT })];
+        const stats = await run(completed, 'max');
+        expect(stats.updatedTransactions).toBe(1);
+        const [row, ...others] = await rows();
+        expect(others).toEqual([]);
+        expect(row).toMatchObject({ name: FULL, day: day(-1), status: 'completed', provider_id: 'abc111' });
+        expectEdited(row);
+        await stable(completed, 'max');
+    });
+
+    it.each([
+        ['the pending one is cut', CUT, FULL, FULL],
+        ['the pending one is longer', 'ABC >some city ISR', 'ABC', 'ABC >some city ISR']
+    ])('completes a visaCal row when %s', async (_label, before, after, name) => {
+        await run([pending({ description: before })]);
+        await edit();
+        const completed = [done('111', { description: after })];
+        await run(completed);
+        const [row, ...others] = await rows();
+        expect(others).toEqual([]);
+        expect(row).toMatchObject({ name, identifier: '111', status: 'completed' });
+        expectEdited(row);
+        await stable(completed);
+    });
+
+    it('adds nothing when a kept name comes back under a changed max reference', async () => {
+        await run([pending({ description: FULL })], 'max');
+        await run([done('abc111', { description: CUT })], 'max');
+        await stable([done('abc111_1', { description: CUT })], 'max');
+        expect(await rows()).toHaveLength(1);
+    });
+
+    it('updates the date of a row with a kept name', async () => {
+        await run([pending({ description: FULL })], 'max');
+        await run([done('abc111', { description: CUT })], 'max');
+        await run([done('abc111', { day: day(1), description: CUT })], 'max');
+        expect((await rows()).map(r => [r.name, r.day])).toEqual([[FULL, day(1)]]);
+    });
+
+    it.each([
+        ['two different shops', 'Coffee Shop', 'Book Store'],
+        ['a short name that ends inside a word', 'ABC', 'ABCDE Market'],
+        ['names that only start alike', 'Northern Lights Cafe', 'Northern Lights Garden']
+    ])('keeps %s as two rows', async (_label, before, after) => {
+        await run([pending({ description: before })]);
+        await run([done('111', { description: after })]);
+        expect((await rows()).map(r => r.status).sort()).toEqual(['completed', 'pending']);
+    });
+
+    it('never matches an empty name', () => {
+        expect(sameName('', 'Coffee Shop')).toBe(false);
+        expect(sameName(' ', '')).toBe(false);
+    });
+
+    it.each([false, true])('keeps two equal purchases with cut names as two (reversed: %s)', async (reversed) => {
+        await run([pending({ description: FULL }), pending({ description: FULL, day: day(2) })], 'max');
+        const completed = [
+            done('abc111', { day: day(-1), description: CUT }),
+            done('abc222', { day: day(1), description: CUT })
+        ];
+        if (reversed) completed.reverse();
+        await run(completed, 'max');
+        expect((await rows()).map(r => [r.day, r.name, r.status]))
+            .toEqual([[day(-1), FULL, 'completed'], [day(1), FULL, 'completed']]);
+        await stable(completed, 'max');
+    });
+
+    it('prefers an equal name over a nearer cut one', async () => {
+        await run([pending({ description: 'ABC >some city ISR' }), pending({ day: day(2), description: 'ABC' })]);
+        await run([done('111', { description: 'ABC' })]);
+        expect((await rows()).map(r => [r.name, r.status]))
+            .toEqual([['ABC', 'completed'], ['ABC >some city ISR', 'pending']]);
+    });
+});
+
+describe('completions without a usable reference', () => {
+    it.each([
+        ['max, no reference', 'max', undefined],
+        ['isracard, no reference', 'isracard', undefined],
+        ['isracard, placeholder reference', 'isracard', '0']
+    ])('ends with two completed rows (%s)', async (_label, vendor, reference) => {
+        for (const order of [[2, 4], [4, 2]]) {
+            await client.query('DELETE FROM transactions');
+            await run([pending(), pending({ day: day(2) })], vendor);
+            const completed = order.map(n => done(reference, { day: day(n) }));
+            await run(completed, vendor);
+            expect(await summary()).toEqual([[day(2), -25, 'completed'], [day(4), -25, 'completed']]);
+            await stable(completed, vendor);
+        }
     });
 });
 

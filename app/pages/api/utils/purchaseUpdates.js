@@ -20,6 +20,24 @@ export function normalizeName(name) {
   return (name || '').trim().toLowerCase();
 }
 
+/** The shortest cut name that may stop in the middle of a word. */
+const CUT_NAME_MIN_LENGTH = 10;
+
+/**
+ * Whether two names can be of one purchase. The company cuts some names short, in
+ * either the pending or the completed copy.
+ */
+export function sameName(a, b) {
+  const [short, long] = [normalizeName(a), normalizeName(b)].sort((x, y) => x.length - y.length);
+  if (!short || !long.startsWith(short)) return false;
+  return short === long || short.length >= CUT_NAME_MIN_LENGTH || !/[\p{L}\p{N}]/u.test(long[short.length]);
+}
+
+/** The name of a completed row: the stored one, unless the company now sends a longer one. */
+function keptName(stored, sent) {
+  return sameName(stored, sent) && normalizeName(stored).length >= normalizeName(sent).length ? stored : sent;
+}
+
 export function daysApart(a, b) {
   return Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
 }
@@ -71,14 +89,15 @@ export function buildSyncContext(txns, vendor, accountNumber, dayOf) {
 export function isRedated(row, purchase, context) {
   if (daysApart(row.date, purchase.date) !== 1) return false;
   if (String(row.account_number || '') !== String(purchase.accountNumber || '')) return false;
-  if (normalizeName(row.name) !== purchase.name) return false;
+  // The stored name may be the longer one, kept when the row was completed.
+  if (!sameName(row.name, purchase.name) || normalizeName(row.name).length < purchase.name.length) return false;
   // Signed, so that a refund does not qualify.
   if (!samePrice(row.price, purchase.price)) return false;
   if ((row.installments_number || 1) !== (purchase.installmentsNumber || 1)) return false;
   // Still sent with the stored date too: two purchases share the reference.
   return !context?.references.some(sent =>
     sent.reference === purchase.reference && sent.date === row.date &&
-    sent.name === purchase.name && samePrice(sent.price, row.price));
+    sameName(sent.name, purchase.name) && samePrice(sent.price, row.price));
 }
 
 /** Whether the amounts allow `purchase`, a completed one, to be what a pending row became. */
@@ -100,29 +119,35 @@ export function canReplacePending(row, purchase) {
 }
 
 /**
- * The pending rows that a completed purchase could replace. Nearest date first.
+ * The pending rows that a completed purchase could replace. Equal names first,
+ * then the nearest date.
  */
 export async function findPendingRows(client, purchase, context) {
   const result = await client.query(
     `SELECT identifier, name, price, date::text AS date, category, category_source, original_amount, original_currency, installments_total, provider_id, account_number
      FROM transactions
      WHERE vendor = $1 AND COALESCE(account_number, '') = $2 AND status = 'pending'
-       AND LOWER(TRIM(name)) = $3 AND ABS(date - $4::date) <= ${PENDING_MAX_DAYS}
-     ORDER BY ABS(date - $4::date), date, identifier`,
-    [purchase.vendor, purchase.accountNumber || '', purchase.name, purchase.date]
+       AND ABS(date - $3::date) <= ${PENDING_MAX_DAYS}
+     ORDER BY ABS(date - $3::date), date, identifier`,
+    [purchase.vendor, purchase.accountNumber || '', purchase.date]
   );
 
+  const isCut = row => normalizeName(row.name) !== purchase.name;
   return result.rows.filter(row =>
+    sameName(row.name, purchase.name) &&
     // Not claimed by another purchase's reference.
     (!row.provider_id || row.provider_id === purchase.providerId) &&
     canReplacePending(row, purchase) &&
-    !context?.stillPending.has(row.identifier));
+    !context?.stillPending.has(row.identifier)
+  // Stable, so the nearest date stays first among equals.
+  ).sort((a, b) => Number(isCut(a)) - Number(isCut(b)));
 }
 
 /**
  * Share an account's pending rows among its new completed purchases: as many
- * pairs as possible, then the smallest total distance in days. Ties are settled
- * by date and reference, never by the order the company sent.
+ * pairs as possible, then as many equal names as possible, then the smallest
+ * total distance in days. Ties are settled by date and reference, never by the
+ * order the company sent.
  * @param {{ purchase: any, candidates: any[] }[]} waiting
  * @returns {{ item: any, row: any }[]} every item, those with a row first
  */
@@ -134,7 +159,9 @@ export function pairPending(waiting) {
 
   const rowOf = new Map(); // item index -> row
   const holder = new Map(); // row identifier -> item index
-  const distance = (i, row) => daysApart(items[i].purchase.date, row.date);
+  // A cut name weighs more than any total distance.
+  const distance = (i, row) => daysApart(items[i].purchase.date, row.date) +
+    (normalizeName(row.name) === items[i].purchase.name ? 0 : 1e6);
 
   // Each round adds one pair along the cheapest path, which may move earlier pairs.
   for (;;) {
@@ -176,29 +203,32 @@ export function pairPending(waiting) {
  * category stay; an empty category is filled.
  * False if the row is no longer pending, or another row holds the new key.
  */
-export async function promotePending(client, oldIdentifier, purchase) {
+export async function promotePending(client, row, purchase) {
+  const name = keptName(row.name, purchase.description);
   const result = await client.query(
     `UPDATE transactions AS t SET
        identifier = $3, date = $4, processed_date = $5, price = $6, original_amount = $7,
        original_currency = $8, charged_currency = $9, type = $10, memo = $11, status = 'completed',
        installments_number = $12, installments_total = $13,
        provider_id = COALESCE($14, t.provider_id),
+       name = $18::text,
        category = CASE WHEN COALESCE(LOWER(t.category), '') IN ('', 'n/a', 'uncategorized') THEN $15 ELSE t.category END,
        category_source = CASE WHEN COALESCE(LOWER(t.category), '') IN ('', 'n/a', 'uncategorized') THEN $16 ELSE t.category_source END,
        rule_matched = CASE WHEN COALESCE(LOWER(t.category), '') IN ('', 'n/a', 'uncategorized') THEN $17 ELSE t.rule_matched END
      WHERE t.identifier = $1 AND t.vendor = $2 AND t.status = 'pending'
        -- A unique violation would abort the whole sync.
        AND NOT EXISTS (SELECT 1 FROM transactions o WHERE o.vendor = t.vendor AND o.identifier <> t.identifier
-         AND (o.identifier = $3 OR (o.date = $4::date AND LOWER(TRIM(o.name)) = LOWER(TRIM(t.name)) AND o.price = $6::numeric
+         AND (o.identifier = $3 OR (o.date = $4::date AND LOWER(TRIM(o.name)) = LOWER(TRIM($18::text)) AND o.price = $6::numeric
            AND COALESCE(o.account_number, '') = COALESCE(t.account_number, '')
            AND COALESCE(o.provider_id, '') = COALESCE($14, t.provider_id, ''))))
      RETURNING category, category_source`,
-    [oldIdentifier, purchase.vendor, purchase.identifier, purchase.rawDate, purchase.processedDate, purchase.price,
+    [row.identifier, purchase.vendor, purchase.identifier, purchase.rawDate, purchase.processedDate, purchase.price,
       purchase.originalAmount, purchase.originalCurrency, purchase.chargedCurrency, purchase.type, purchase.memo,
       purchase.installmentsNumber, purchase.installmentsTotal, purchase.providerId,
-      purchase.category, purchase.categorySource, purchase.ruleMatched]
+      purchase.category, purchase.categorySource, purchase.ruleMatched, name || '']
   );
-  return result.rows?.[0] ?? null;
+  const stored = result.rows?.[0];
+  return stored ? { ...stored, name: normalizeName(name) } : null;
 }
 
 /**
