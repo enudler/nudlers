@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { logger } from '../utils/client-logger';
 import IconButton from '@mui/material/IconButton';
 import Box from '@mui/material/Box';
@@ -29,6 +29,7 @@ import { useDateSelection, DateRangeMode } from '../context/DateSelectionContext
 import { useLocale } from '../context/LocaleContext';
 import { useTranslation } from 'react-i18next';
 import BudgetRow from './BudgetDashboard/BudgetRow';
+import OutlookLine, { Outlook } from './BudgetDashboard/OutlookLine';
 
 // Helper function removed (handled by context)
 
@@ -56,7 +57,12 @@ interface TotalSpendBudget {
   is_over_budget: boolean;
 }
 
-
+// Left per day and expected end, for the period currently on screen
+interface PeriodOutlook {
+  byCategory: Map<string, Outlook>;
+  totalSpend: Outlook | null;
+  budgetedOnly: Outlook | null;
+}
 
 
 
@@ -118,6 +124,9 @@ const BudgetDashboard: React.FC = () => {
   const [newTotalBudgetLimit, setNewTotalBudgetLimit] = useState('');
   const [savingTotalBudget, setSavingTotalBudget] = useState(false);
 
+  const [outlook, setOutlook] = useState<PeriodOutlook | null>(null);
+  const latestRequest = useRef(0);
+
   const { showNotification } = useNotification();
 
   const fetchBudgets = useCallback(async () => {
@@ -135,7 +144,10 @@ const BudgetDashboard: React.FC = () => {
   }, [showNotification, t]);
 
   const fetchSpendingData = useCallback(async (year: string, month: string, mode: DateRangeMode, budgetList: Budget[]) => {
+    const request = ++latestRequest.current;
     setLoading(true);
+    // Never leave another period's forecast on screen
+    setOutlook(null);
     try {
       const url = new URL('/api/reports/budget-vs-actual', window.location.origin);
 
@@ -149,6 +161,8 @@ const BudgetDashboard: React.FC = () => {
       const response = await fetch(url.toString());
       if (!response.ok) throw new Error('Failed to fetch spending data');
       const data = await response.json();
+      // A newer request (another period or mode) replaces this one
+      if (request !== latestRequest.current) return;
 
       const budgetsWithData: BudgetWithSpending[] = budgetList.map(budget => {
         const spendingData = data.categories.find((c: { category: string; actual_spent?: number }) => c.category === budget.category);
@@ -167,6 +181,11 @@ const BudgetDashboard: React.FC = () => {
 
       budgetsWithData.sort((a, b) => b.percent_used - a.percent_used);
       setBudgetsWithSpending(budgetsWithData);
+      setOutlook({
+        byCategory: new Map(data.categories.map((c: Outlook & { category: string }) => [c.category, c])),
+        totalSpend: data.total_spend_budget ?? null,
+        budgetedOnly: data.totals?.budgeted_only ?? null
+      });
 
       if (data.total_spend_budget) {
         setTotalSpendBudget(data.total_spend_budget);
@@ -174,7 +193,7 @@ const BudgetDashboard: React.FC = () => {
     } catch (error) {
       logger.error('Error fetching spending data', error as Error);
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   }, [startDate, endDate]);
 
@@ -544,6 +563,15 @@ const BudgetDashboard: React.FC = () => {
                         }
                       }}
                     />
+
+                    <OutlookLine
+                      leftPerDay={outlook?.totalSpend?.left_per_day}
+                      expectedEnd={outlook?.totalSpend?.expected_end}
+                      expectedOver={outlook?.totalSpend?.expected_over}
+                      budget={totalSpendBudget.budget_limit || 0}
+                      isOverBudget={totalSpendBudget.is_over_budget}
+                      formatCurrency={formatCurrency}
+                    />
                   </Box>
 
                   <Box sx={{ display: 'flex', gap: 1 }}>
@@ -600,7 +628,17 @@ const BudgetDashboard: React.FC = () => {
                   value: totalBudget,
                   icon: <SavingsIcon />,
                   color: 'var(--n-primary)',
-                  subValue: t('budget.spentSummary', { amount: formatCurrency(totalSpent), percent: Math.round(totalPercentUsed) })
+                  subValue: t('budget.spentSummary', { amount: formatCurrency(totalSpent), percent: Math.round(totalPercentUsed) }),
+                  footer: budgets.length > 0 && (
+                    <OutlookLine
+                      leftPerDay={outlook?.budgetedOnly?.left_per_day}
+                      expectedEnd={outlook?.budgetedOnly?.expected_end}
+                      expectedOver={outlook?.budgetedOnly?.expected_over}
+                      budget={totalBudget}
+                      isOverBudget={totalRemaining < 0}
+                      formatCurrency={formatCurrency}
+                    />
+                  )
                 },
                 {
                   label: t('budget.remainingThisMonth'),
@@ -653,6 +691,7 @@ const BudgetDashboard: React.FC = () => {
                     <Typography variant="caption" sx={{ color: 'var(--n-text-muted)', fontWeight: 600 }}>
                       {item.subValue}
                     </Typography>
+                    {item.footer}
                   </Box>
                 </Box>
               ))}
@@ -702,6 +741,9 @@ const BudgetDashboard: React.FC = () => {
                       onEdit={() => handleEditBudget(budget)}
                       onDelete={() => handleDeleteBudget(budget.id)}
                       formatCurrency={formatCurrency}
+                      leftPerDay={outlook?.byCategory.get(budget.category)?.left_per_day}
+                      expectedEnd={outlook?.byCategory.get(budget.category)?.expected_end}
+                      expectedOver={outlook?.byCategory.get(budget.category)?.expected_over}
                     />
                   ))}
                 </Box>
