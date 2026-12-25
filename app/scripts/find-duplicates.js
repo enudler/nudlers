@@ -7,13 +7,12 @@
 import pg from 'pg';
 import { CREDIT_CARD_VENDORS } from '../utils/constants.js';
 import { generateTransactionIdentifier } from '../pages/api/utils/transactionUtils.js';
-import { PENDING_MAX_DAYS, canReplacePending } from '../pages/api/utils/purchaseUpdates.js';
+import { PENDING_MAX_DAYS, canReplacePending, normalizeName, sameName } from '../pages/api/utils/purchaseUpdates.js';
 
 const COLUMNS = `identifier, vendor, date::text AS date, name, price, original_amount, original_currency,
   installments_number, installments_total, account_number, status`;
 
-const sameCardAndName = `a.vendor = b.vendor AND COALESCE(a.account_number, '') = COALESCE(b.account_number, '')
-  AND LOWER(TRIM(a.name)) = LOWER(TRIM(b.name))`;
+const sameCard = `a.vendor = b.vendor AND COALESCE(a.account_number, '') = COALESCE(b.account_number, '')`;
 
 /** Row B is stored under the hash that row A's reference gives at B's date. */
 function isHashOf(b, a) {
@@ -35,7 +34,7 @@ export async function findDuplicates(client) {
       `SELECT row_to_json(a) AS a, row_to_json(b) AS b
        FROM (SELECT ${COLUMNS} FROM transactions WHERE vendor = ANY($1)) a
        JOIN (SELECT ${COLUMNS} FROM transactions WHERE vendor = ANY($1)) b
-         ON ${sameCardAndName} AND a.price = b.price AND ABS(a.date::date - b.date::date) = 1
+         ON ${sameCard} AND LOWER(TRIM(a.name)) = LOWER(TRIM(b.name)) AND a.price = b.price AND ABS(a.date::date - b.date::date) = 1
        ORDER BY a.date, a.identifier, b.identifier`,
       [CREDIT_CARD_VENDORS]
     );
@@ -47,14 +46,18 @@ export async function findDuplicates(client) {
       `SELECT row_to_json(a) AS a, row_to_json(b) AS b
        FROM (SELECT ${COLUMNS} FROM transactions WHERE vendor = ANY($1) AND status = 'pending') a
        JOIN (SELECT ${COLUMNS} FROM transactions WHERE vendor = ANY($1) AND status = 'completed') b
-         ON ${sameCardAndName} AND ABS(a.date::date - b.date::date) <= ${PENDING_MAX_DAYS}
+         ON ${sameCard} AND ABS(a.date::date - b.date::date) <= ${PENDING_MAX_DAYS}
        ORDER BY ABS(a.date::date - b.date::date), a.date, a.identifier, b.identifier`,
       [CREDIT_CARD_VENDORS]
     );
-    // One completion replaces one pending row, so each side is listed once. Nearest pairs come first.
-    const listed = new Set();
-    const kept = new Set();
-    for (const { a, b } of pending.rows) {
+    // One completion replaces one pending row, so each side is listed once. Equal
+    // names come first, then the nearest pairs. A proven double is neither.
+    const listed = new Set(found.map(({ double }) => `${double.vendor}|${double.identifier}`));
+    const kept = new Set(listed);
+    const isCut = ({ a, b }) => Number(normalizeName(a.name) !== normalizeName(b.name));
+    const candidates = pending.rows.filter(({ a, b }) => sameName(a.name, b.name))
+      .sort((x, y) => isCut(x) - isCut(y));
+    for (const { a, b } of candidates) {
       const key = `${a.vendor}|${a.identifier}`;
       const keptKey = `${b.vendor}|${b.identifier}`;
       const completed = {
@@ -78,6 +81,18 @@ export function describeDouble({ kind, keep, double }) {
     `  kept purchase:   ${keep.identifier} (${keep.date})`;
 }
 
+/** How many doubles each company has, and what they add up to. */
+export function summarize(found) {
+  const companies = new Map();
+  for (const { double } of found) {
+    const { count, sum } = companies.get(double.vendor) ?? { count: 0, sum: 0 };
+    // In agorot, so that the sum does not drift.
+    companies.set(double.vendor, { count: count + 1, sum: sum + Math.round(Number(double.price) * 100) });
+  }
+  return [...companies].sort(([a], [b]) => a.localeCompare(b))
+    .map(([vendor, { count, sum }]) => `${vendor}: ${count} likely double(s), sum ${(sum / 100).toFixed(2)}`);
+}
+
 async function main() {
   const client = new pg.Client({
     user: process.env.NUDLERS_DB_USER,
@@ -91,6 +106,7 @@ async function main() {
   try {
     const found = await findDuplicates(client);
     for (const item of found) console.log(describeDouble(item));
+    for (const line of summarize(found)) console.log(line);
     console.log(`${found.length} likely double(s). Nothing was changed.`);
   } finally {
     await client.end();

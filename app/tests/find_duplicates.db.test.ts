@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { findDuplicates, describeDouble } from '../scripts/find-duplicates.js';
+import { findDuplicates, describeDouble, summarize } from '../scripts/find-duplicates.js';
 import { generateTransactionIdentifier } from '../pages/api/utils/transactionUtils.js';
 import { createTestDatabase, applyMigrations, type TestDatabase } from './helpers/postgres';
 import { seed, allRows } from './helpers/dedup';
@@ -34,6 +34,7 @@ describe('find-duplicates report', () => {
             ['same reference, new date', hash, '111'],
             ['pending left over', 'left-over', '222']
         ]);
+        expect(summarize(found)).toEqual(['visaCal: 2 likely double(s), sum -105.00']);
         expect(describeDouble(found[0])).toContain('2025-03-05  Coffee Shop  -25');
         expect(await allRows(c)).toEqual(before);
     });
@@ -49,5 +50,29 @@ describe('find-duplicates report', () => {
         const found = await findDuplicates(c);
 
         expect(found.map(f => [f.double.identifier, f.keep.identifier])).toEqual([['p4', '111']]);
+    });
+
+    it('matches names cut short, and sums each company', async () => {
+        const c = db.client;
+        await c.query('DELETE FROM transactions');
+        const full = 'Northern Lights Garden Supplies';
+        const cut = 'Northern Lights Garden Su';
+        const at = { date: '2025-03-04' };
+        await seed(c, { ...at, vendor: 'max', identifier: 'p1', name: full, price: -10.1, status: 'pending' });
+        await seed(c, { ...at, vendor: 'max', identifier: 'c1', name: cut, price: -10.1, date: '2025-03-03' });
+        await seed(c, { ...at, vendor: 'visaCal', identifier: 'p2', name: 'ABC >some city ISR', price: -20.2, status: 'pending' });
+        await seed(c, { ...at, vendor: 'visaCal', identifier: 'c2', name: 'ABC', price: -20.2 });
+        await seed(c, { ...at, vendor: 'visaCal', identifier: 'p3', name: 'XYZ', price: -30, status: 'pending' });
+        await seed(c, { ...at, vendor: 'visaCal', identifier: 'c3', name: 'XYZAB Market', price: -30 });
+        const before = await allRows(c);
+
+        const found = await findDuplicates(c);
+
+        expect(found.map(f => [f.double.identifier, f.keep.identifier]).sort()).toEqual([['p1', 'c1'], ['p2', 'c2']]);
+        expect(summarize(found)).toEqual([
+            'max: 1 likely double(s), sum -10.10',
+            'visaCal: 1 likely double(s), sum -20.20'
+        ]);
+        expect(await allRows(c)).toEqual(before);
     });
 });
