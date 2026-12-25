@@ -522,7 +522,7 @@ const TransactionRow = React.memo(({
         fontWeight: 600
       }}>
         {editingTransaction?.identifier === transaction.identifier && !hideActions ? (
-          <TextField value={editPrice} onChange={(e) => setEditPrice(e.target.value)} error={!isValidPrice(editPrice)} size="small" type="number" sx={{ width: '80px' }} slotProps={{ htmlInput: { min: 0, 'aria-label': t('tx:table.price') } }} />
+          <TextField value={editPrice} onChange={(e) => setEditPrice(e.target.value)} error={!isValidPrice(editPrice)} size="small" type="number" sx={{ width: '80px' }} slotProps={{ htmlInput: { min: 0, 'aria-label': t('tx:table.columnAmount') } }} />
         ) : (
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
             <span>{isBankView && transaction.price >= 0 ? '+' : ''}₪{formatNumber(Math.abs(transaction.price))}</span>
