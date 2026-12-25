@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { logger } from '../utils/client-logger';
 import {
   Dialog,
@@ -35,7 +35,9 @@ import ScreenshotViewer from './ScreenshotViewer';
 import ImageIcon from '@mui/icons-material/Image';
 import BugReportIcon from '@mui/icons-material/BugReport';
 import CloseIcon from '@mui/icons-material/Close';
-import { msToSeconds, secondsToMs } from '../utils/settings-utils';
+import { NUMBER_RULES, NumberKey, parseNumberField, toForm } from '../utils/settings-form';
+import { useSettingsAutoSave } from './hooks/useSettingsAutoSave';
+import { useNotification } from './NotificationContext';
 import { QRCodeSVG as QRCode } from 'qrcode.react';
 import FingerprintIcon from '@mui/icons-material/Fingerprint';
 import LockIcon from '@mui/icons-material/Lock';
@@ -48,35 +50,6 @@ import type { Locale } from '../i18n/config';
 interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
-}
-
-interface Settings {
-  sync_enabled: boolean;
-  sync_hour: number;
-  sync_days_back: number;
-  default_currency: string;
-  date_format: string;
-  billing_cycle_start_day: number;
-  // fetch_categories_from_scrapers removed - forced to true/smart for capable vendors
-  scraper_timeout: number;
-  scraper_log_http_requests: boolean;
-  update_category_on_rescrape: boolean;
-
-  scrape_retries: number;
-  ai_base_url: string;
-  ai_api_key: string;
-  ai_model: string;
-  isracard_scrape_categories: boolean;
-  whatsapp_enabled: boolean;
-  whatsapp_hour: number;
-  whatsapp_to: string;
-  whatsapp_summary_mode: 'calendar' | 'cycle';
-  whatsapp_notify_on_restart: boolean;
-
-  telegram_enabled: boolean;
-  telegram_bot_token: string;
-  telegram_to: string;
-  telegram_notify_on_restart: boolean;
 }
 
 const StyledDialog = styled(Dialog)(({ theme }) => ({
@@ -219,37 +192,13 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
   const { t } = useTranslation(['settings', 'common']);
   const { locale, setLocale } = useLocale();
   const { isVaultLocked, startPasskeyRegistration, clearPasskeys, deletePasskey, fetchPasskeys, changePassphrase, passkeysCount, supportsWebAuthn } = useStatus();
-  const [settings, setSettings] = useState<Settings>({
-    sync_enabled: false,
-    sync_hour: 3,
-    sync_days_back: 30,
-    default_currency: 'ILS',
-    date_format: 'DD/MM/YYYY',
-    billing_cycle_start_day: 10,
-    // fetch_categories_from_scrapers removed
-    scraper_timeout: 90000,
-    scraper_log_http_requests: false,
-    update_category_on_rescrape: false,
-    scrape_retries: 3,
-    ai_base_url: 'https://openrouter.ai/api/v1',
-    ai_api_key: '',
-    ai_model: 'google/gemini-2.5-flash',
-    isracard_scrape_categories: true,
-    whatsapp_enabled: false,
-    whatsapp_hour: 8,
-    whatsapp_to: '',
-    whatsapp_summary_mode: 'calendar',
-    whatsapp_notify_on_restart: false,
-
-    telegram_enabled: false,
-    telegram_bot_token: '',
-    telegram_to: '',
-    telegram_notify_on_restart: false,
-  });
+  const { showNotification } = useNotification();
+  const { draft: settings, saved, status, invalid, load, update, flush, discard, hasUnsaved, getInvalid } = useSettingsAutoSave();
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [result, setResult] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-  const [originalSettings, setOriginalSettings] = useState<Settings | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+  const loadCountRef = useRef(0);
 
   // WhatsApp test state
   const [testingWhatsApp, setTestingWhatsApp] = useState(false);
@@ -345,108 +294,104 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
   const [showPasskeyRegister, setShowPasskeyRegister] = useState(false);
   const [passkeyRegPass, setPasskeyRegPass] = useState('');
   const [registeringPasskey, setRegisteringPasskey] = useState(false);
-  const [hasInitialLoad, setHasInitialLoad] = useState(false);
 
   const fetchSettings = useCallback(async () => {
+    const loadCount = ++loadCountRef.current;
+    setLoading(true);
+    setLoadFailed(false);
     try {
+      // an unfinished save must land before the stored values are read
+      await flush();
       const response = await fetch('/api/settings');
-      if (response.ok) {
-        const data = await response.json();
-        const parseBool = (val: unknown) => val === true || val === 'true' || val === '"true"';
-        const newSettings = {
-          sync_enabled: parseBool(data.settings.sync_enabled),
-          sync_hour: Number.isFinite(parseInt(data.settings.sync_hour)) ? parseInt(data.settings.sync_hour) : 3,
-          sync_days_back: parseInt(data.settings.sync_days_back) || 30,
-          default_currency: (data.settings.default_currency || 'ILS').replace(/"/g, ''),
-          date_format: (data.settings.date_format || 'DD/MM/YYYY').replace(/"/g, ''),
-          billing_cycle_start_day: parseInt(data.settings.billing_cycle_start_day) || 10,
-          // fetch_categories_from_scrapers removed
-          scraper_timeout: msToSeconds(data.settings.scraper_timeout || data.settings.scraper_timeout_standard || 90000),
-          scraper_log_http_requests: data.settings.scraper_log_http_requests === undefined
-            ? false // Default to false if not set (matches backend behavior)
-            : parseBool(data.settings.scraper_log_http_requests),
-          update_category_on_rescrape: parseBool(data.settings.update_category_on_rescrape),
-          scrape_retries: parseInt(data.settings.scrape_retries) || 3,
-          ai_base_url: (data.settings.ai_base_url || 'https://openrouter.ai/api/v1').replace(/"/g, ''),
-          ai_api_key: (data.settings.ai_api_key || data.settings.gemini_api_key || '').replace(/"/g, ''),
-          ai_model: (data.settings.ai_model || 'google/gemini-2.5-flash').replace(/"/g, ''),
-          isracard_scrape_categories: data.settings.isracard_scrape_categories === undefined
-            ? true // Default to true
-            : parseBool(data.settings.isracard_scrape_categories),
-          whatsapp_enabled: parseBool(data.settings.whatsapp_enabled),
-          whatsapp_hour: parseInt(data.settings.whatsapp_hour) || 8,
-          whatsapp_to: (data.settings.whatsapp_to || '').replace(/"/g, ''),
-          whatsapp_summary_mode: (data.settings.whatsapp_summary_mode || 'calendar').replace(/"/g, '') as 'calendar' | 'cycle',
-          whatsapp_notify_on_restart: parseBool(data.settings.whatsapp_notify_on_restart),
-
-          telegram_enabled: parseBool(data.settings.telegram_enabled),
-          telegram_bot_token: (data.settings.telegram_bot_token || '').replace(/^"(.*)"$/, '$1'),
-          telegram_to: (data.settings.telegram_to || '').replace(/^"(.*)"$/, '$1'),
-          telegram_notify_on_restart: parseBool(data.settings.telegram_notify_on_restart),
-        };
-        setSettings(newSettings);
-        setOriginalSettings(newSettings);
-        setHasInitialLoad(true);
-      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      if (loadCount === loadCountRef.current) load(toForm(data.settings));
     } catch (error) {
       logger.error('Failed to fetch settings', error as Error);
+      if (loadCount === loadCountRef.current) setLoadFailed(true);
     } finally {
-      setLoading(false);
+      if (loadCount === loadCountRef.current) setLoading(false);
     }
-  }, []);
+  }, [flush, load]);
 
   useEffect(() => {
     if (!open) return;
     queueMicrotask(() => {
-      setLoading(true);
       fetchSettings();
     });
   }, [open, fetchSettings]);
 
-  const handleSave = useCallback(async () => {
-    setSaving(true);
-    // Silent save, only show errors if they happen
-    try {
-      const response = await fetch('/api/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          settings: {
-            ...settings,
-            scraper_timeout: secondsToMs(settings.scraper_timeout)
-          }
-        })
-      });
-
-      if (response.ok) {
-        setOriginalSettings(settings); // This might need care if settings changed during save, but for auto-save it's okay-ish
-      }
-    } catch (error) {
-      logger.error('Auto-save error', error as Error);
-      setResult({ type: 'error', message: t('settings:errors.autoSaveFailed') });
-    } finally {
-      setSaving(false);
+  const handleClose = async () => {
+    if (closingRef.current) return;
+    if (loadFailed) {
+      onClose();
+      return;
     }
-  }, [settings, t]);
+    // commits text still being typed in a recipient field (Esc does not blur it)
+    (document.activeElement as HTMLElement | null)?.blur();
 
-  // Auto-save effect
-  useEffect(() => {
-    if (!hasInitialLoad || !originalSettings) return;
+    closingRef.current = true;
+    setClosing(true);
+    const hadUnsaved = hasUnsaved();
+    const ok = await flush();
+    closingRef.current = false;
+    setClosing(false);
 
-    const changed = JSON.stringify(settings) !== JSON.stringify(originalSettings);
-    if (!changed) return;
+    // otherwise stay open: the alert says what was not saved
+    if (ok && getInvalid().length === 0) {
+      if (hadUnsaved) showNotification(t('settings:save.saved'), 'success');
+      onClose();
+    }
+  };
 
-    const handler = setTimeout(() => {
-      handleSave();
-    }, 1000); // 1s debounce
-
-    return () => clearTimeout(handler);
-  }, [settings, originalSettings, hasInitialLoad, handleSave]);
-
-
-
-  const handleClose = () => {
+  const handleCloseWithoutSaving = () => {
+    discard();
     onClose();
+  };
+
+  const rangeMessage = (key: NumberKey) => {
+    const { min, max } = NUMBER_RULES[key];
+    return max === undefined
+      ? t('settings:validation.min', { min })
+      : t('settings:validation.range', { min, max });
+  };
+
+  const numberFieldProps = (key: NumberKey) => {
+    const value = settings?.[key] ?? '';
+    const isInvalid = parseNumberField(key, value) === null;
+    const { min, max } = NUMBER_RULES[key];
+    return {
+      type: 'number',
+      value,
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) => update({ [key]: e.target.value }),
+      error: isInvalid,
+      helperText: isInvalid ? rangeMessage(key) : undefined,
+      slotProps: { htmlInput: { min, max, step: 1, 'data-setting': key } },
+    };
+  };
+
+  const billingDay = settings && saved
+    ? parseNumberField('billing_cycle_start_day', settings.billing_cycle_start_day) ?? saved.billing_cycle_start_day
+    : '';
+
+  const renderSaveStatus = () => {
+    const caption = (color: string, content: React.ReactNode) => (
+      <Typography variant="caption" role="status" sx={{ color, ml: 1, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        {content}
+      </Typography>
+    );
+    if (status === 'saving') return caption(theme.palette.text.secondary, t('common:status.saving'));
+    if (status === 'error') {
+      return caption(theme.palette.error.main, <><ErrorIcon sx={{ fontSize: '14px' }} /> {t('settings:save.notSaved')}</>);
+    }
+    if (invalid.length > 0) {
+      return caption(theme.palette.warning.main, <><WarningAmberIcon sx={{ fontSize: '14px' }} /> {t('settings:save.checkValues')}</>);
+    }
+    if (status === 'pending') return caption(theme.palette.text.secondary, t('settings:save.unsaved'));
+    if (status === 'saved') {
+      return caption('#22c55e', <><CheckCircleIcon sx={{ fontSize: '14px' }} /> {t('common:status.saved')}</>);
+    }
+    return null;
   };
 
   const handleTestWhatsApp = async () => {
@@ -531,36 +476,51 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
           <Typography variant="h6" sx={{ fontWeight: 600 }}>
             {t('settings:title')}
           </Typography>
-          {saving && (
-            <Typography variant="caption" sx={{ color: theme.palette.text.secondary, ml: 1, fontStyle: 'italic' }}>
-              {t('common:status.saving')}
-            </Typography>
-          )}
-          {!saving && originalSettings && JSON.stringify(settings) === JSON.stringify(originalSettings) && (
-            <Typography variant="caption" sx={{ color: '#22c55e', ml: 1, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <CheckCircleIcon sx={{ fontSize: '14px' }} /> {t('common:status.saved')}
-            </Typography>
-          )}
+          {renderSaveStatus()}
         </Box>
       </DialogTitle>
 
+      {!loadFailed && (status === 'error' || invalid.length > 0) && (
+        <Alert
+          severity={status === 'error' ? 'error' : 'warning'}
+          sx={{ borderRadius: 0, flexShrink: 0 }}
+          action={
+            <Box sx={{ display: 'flex', gap: 1 }}>
+              {status === 'error' && (
+                <Button color="inherit" size="small" onClick={() => { flush(); }}>
+                  {t('settings:save.retry')}
+                </Button>
+              )}
+              <Button color="inherit" size="small" onClick={handleCloseWithoutSaving} disabled={closing}>
+                {t('settings:save.closeWithout')}
+              </Button>
+            </Box>
+          }
+        >
+          {status === 'error' && <div>{t('settings:save.failed')}</div>}
+          {invalid.length > 0 && <div>{t('settings:save.invalid')}</div>}
+        </Alert>
+      )}
+
       <DialogContent sx={{ pt: 3 }}>
-        {loading ? (
+        {loadFailed ? (
+          <Alert
+            severity="error"
+            sx={{ mt: 3 }}
+            action={
+              <Button color="inherit" size="small" onClick={() => { fetchSettings(); }}>
+                {t('settings:save.retry')}
+              </Button>
+            }
+          >
+            {t('settings:errors.loadFailed')}
+          </Alert>
+        ) : loading || !settings ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
             <CircularProgress sx={{ color: '#60a5fa' }} />
           </Box>
         ) : (
           <>
-            {result && result.type === 'error' && (
-              <Alert
-                severity="error"
-                sx={{ mb: 3 }}
-                icon={<ErrorIcon />}
-              >
-                {result.message}
-              </Alert>
-            )}
-
             {/* Language & Region */}
             <SettingSection>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
@@ -609,7 +569,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                 </Box>
                 <Switch
                   checked={settings.sync_enabled}
-                  onChange={(e) => setSettings({ ...settings, sync_enabled: e.target.checked })}
+                  onChange={(e) => update({ sync_enabled: e.target.checked })}
                   sx={{
                     '& .MuiSwitch-switchBase.Mui-checked': {
                       color: '#22c55e',
@@ -631,12 +591,9 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                   </Typography>
                 </Box>
                 <StyledTextField
-                  type="number"
-                  value={settings.sync_hour}
-                  onChange={(e) => setSettings({ ...settings, sync_hour: parseInt(e.target.value) || 0 })}
+                  {...numberFieldProps('sync_hour')}
                   size="small"
                   sx={{ width: '100px' }}
-                  slotProps={{ htmlInput: { min: 0, max: 23 }}}
                 />
               </SettingRow>
 
@@ -650,12 +607,9 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                   </Typography>
                 </Box>
                 <StyledTextField
-                  type="number"
-                  value={settings.sync_days_back}
-                  onChange={(e) => setSettings({ ...settings, sync_days_back: parseInt(e.target.value) || 30 })}
+                  {...numberFieldProps('sync_days_back')}
                   size="small"
                   sx={{ width: '100px' }}
-                  slotProps={{ htmlInput: { min: 1, max: 365 }}}
                 />
               </SettingRow>
             </SettingSection>
@@ -680,7 +634,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                 </Box>
                 <StyledTextField
                   value={settings.default_currency}
-                  onChange={(e) => setSettings({ ...settings, default_currency: e.target.value.toUpperCase() })}
+                  onChange={(e) => update({ default_currency: e.target.value.toUpperCase() })}
                   size="small"
                   sx={{ width: '100px' }}
                   slotProps={{ htmlInput: { maxLength: 3 }}}
@@ -698,7 +652,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                 </Box>
                 <StyledTextField
                   value={settings.date_format}
-                  onChange={(e) => setSettings({ ...settings, date_format: e.target.value })}
+                  onChange={(e) => update({ date_format: e.target.value })}
                   size="small"
                   sx={{ width: '150px' }}
                 />
@@ -714,12 +668,9 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                   </Typography>
                 </Box>
                 <StyledTextField
-                  type="number"
-                  value={settings.billing_cycle_start_day}
-                  onChange={(e) => setSettings({ ...settings, billing_cycle_start_day: parseInt(e.target.value) || 10 })}
+                  {...numberFieldProps('billing_cycle_start_day')}
                   size="small"
                   sx={{ width: '100px' }}
-                  slotProps={{ htmlInput: { min: 1, max: 28 }}}
                 />
               </SettingRow>
             </SettingSection>
@@ -753,7 +704,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                 </Box>
                 <Switch
                   checked={settings.update_category_on_rescrape}
-                  onChange={(e) => setSettings({ ...settings, update_category_on_rescrape: e.target.checked })}
+                  onChange={(e) => update({ update_category_on_rescrape: e.target.checked })}
                   sx={{
                     '& .MuiSwitch-switchBase.Mui-checked': {
                       color: '#60a5fa',
@@ -775,12 +726,9 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                   </Typography>
                 </Box>
                 <StyledTextField
-                  type="number"
-                  value={settings.scrape_retries}
-                  onChange={(e) => setSettings({ ...settings, scrape_retries: parseInt(e.target.value) || 0 })}
+                  {...numberFieldProps('scrape_retries')}
                   size="small"
                   sx={{ width: '100px' }}
-                  slotProps={{ htmlInput: { min: 0, max: 10 }}}
                 />
               </SettingRow>
 
@@ -794,12 +742,9 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                   </Typography>
                 </Box>
                 <StyledTextField
-                  type="number"
-                  value={settings.scraper_timeout}
-                  onChange={(e) => setSettings({ ...settings, scraper_timeout: parseInt(e.target.value) || 90 })}
+                  {...numberFieldProps('scraper_timeout')}
                   size="small"
                   sx={{ width: '120px' }}
-                  slotProps={{ htmlInput: { min: 1, step: 1 }}}
                 />
               </SettingRow>
 
@@ -812,7 +757,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                 </Box>
                 <Switch
                   checked={settings.scraper_log_http_requests}
-                  onChange={(e) => setSettings({ ...settings, scraper_log_http_requests: e.target.checked })}
+                  onChange={(e) => update({ scraper_log_http_requests: e.target.checked })}
                   sx={{
                     '& .MuiSwitch-switchBase.Mui-checked': {
                       color: '#60a5fa',
@@ -839,7 +784,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                 </Box>
                 <Switch
                   checked={settings.isracard_scrape_categories}
-                  onChange={(e) => setSettings({ ...settings, isracard_scrape_categories: e.target.checked })}
+                  onChange={(e) => update({ isracard_scrape_categories: e.target.checked })}
                   sx={{
                     '& .MuiSwitch-switchBase.Mui-checked': {
                       color: 'var(--n-warning)',
@@ -921,7 +866,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                       gemini: 'https://generativelanguage.googleapis.com/v1beta/openai',
                     };
                     if (preset !== 'custom' && urls[preset]) {
-                      setSettings({ ...settings, ai_base_url: urls[preset] });
+                      update({ ai_base_url: urls[preset] });
                     }
                   }}
                   size="small"
@@ -945,7 +890,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                 </Box>
                 <StyledTextField
                   value={settings.ai_base_url}
-                  onChange={(e) => setSettings({ ...settings, ai_base_url: e.target.value })}
+                  onChange={(e) => update({ ai_base_url: e.target.value })}
                   placeholder="https://openrouter.ai/api/v1"
                   size="small"
                   sx={{ width: '350px' }}
@@ -962,7 +907,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                 <StyledTextField
                   type="password"
                   value={settings.ai_api_key}
-                  onChange={(e) => setSettings({ ...settings, ai_api_key: e.target.value })}
+                  onChange={(e) => update({ ai_api_key: e.target.value })}
                   placeholder={settings.ai_api_key ? '••••••••••••••••' : t('settings:ai.apiKeyPlaceholder')}
                   size="small"
                   sx={{ width: '350px' }}
@@ -979,7 +924,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                 </Box>
                 <StyledTextField
                   value={settings.ai_model}
-                  onChange={(e) => setSettings({ ...settings, ai_model: e.target.value })}
+                  onChange={(e) => update({ ai_model: e.target.value })}
                   placeholder="google/gemini-2.5-flash"
                   size="small"
                   sx={{ width: '350px' }}
@@ -1107,7 +1052,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                 </Box>
                 <Switch
                   checked={settings.whatsapp_enabled}
-                  onChange={(e) => setSettings({ ...settings, whatsapp_enabled: e.target.checked })}
+                  onChange={(e) => update({ whatsapp_enabled: e.target.checked })}
                   sx={{
                     '& .MuiSwitch-switchBase.Mui-checked': {
                       color: 'var(--n-success)',
@@ -1128,7 +1073,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                 </Box>
                 <Switch
                   checked={settings.whatsapp_notify_on_restart}
-                  onChange={(e) => setSettings({ ...settings, whatsapp_notify_on_restart: e.target.checked })}
+                  onChange={(e) => update({ whatsapp_notify_on_restart: e.target.checked })}
                   sx={{
                     '& .MuiSwitch-switchBase.Mui-checked': {
                       color: 'var(--n-success)',
@@ -1150,12 +1095,12 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                 </Box>
                 <StyledSelect
                   value={settings.whatsapp_summary_mode}
-                  onChange={(e) => setSettings({ ...settings, whatsapp_summary_mode: e.target.value as 'calendar' | 'cycle' })}
+                  onChange={(e) => update({ whatsapp_summary_mode: e.target.value as 'calendar' | 'cycle' })}
                   size="small"
                   sx={{ width: 220 }}
                 >
                   <MenuItem value="calendar">{t('settings:whatsapp.modeCalendar')}</MenuItem>
-                  <MenuItem value="cycle">{t('settings:whatsapp.modeCycle', { day: settings.billing_cycle_start_day })}</MenuItem>
+                  <MenuItem value="cycle">{t('settings:whatsapp.modeCycle', { day: billingDay })}</MenuItem>
                 </StyledSelect>
               </SettingRow>
 
@@ -1169,12 +1114,9 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                   </Typography>
                 </Box>
                 <StyledTextField
-                  type="number"
-                  value={settings.whatsapp_hour}
-                  onChange={(e) => setSettings({ ...settings, whatsapp_hour: parseInt(e.target.value) || 8 })}
+                  {...numberFieldProps('whatsapp_hour')}
                   size="small"
                   sx={{ width: '100px' }}
-                  slotProps={{ htmlInput: { min: 0, max: 23 }}}
                 />
               </SettingRow>
 
@@ -1197,11 +1139,12 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                   <StyledAutocomplete
                     multiple
                     freeSolo
+                    autoSelect
                     options={[] as string[]} // No pre-defined options
                     value={(settings.whatsapp_to || '').split(',').map(s => s.trim()).filter(Boolean)}
                     onChange={(_, newValue) => {
                       const tags = newValue as string[];
-                      setSettings({ ...settings, whatsapp_to: tags.join(',') });
+                      update({ whatsapp_to: tags.join(',') });
                     }}
                     renderValue={(value, getItemProps) =>
                       value.map((option: string, index: number) => {
@@ -1314,7 +1257,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                 </Box>
                 <Switch
                   checked={settings.telegram_enabled}
-                  onChange={(e) => setSettings({ ...settings, telegram_enabled: e.target.checked })}
+                  onChange={(e) => update({ telegram_enabled: e.target.checked })}
                   sx={{
                     '& .MuiSwitch-switchBase.Mui-checked': { color: '#0088cc' },
                     '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: '#0088cc' },
@@ -1331,7 +1274,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                 </Box>
                 <Switch
                   checked={settings.telegram_notify_on_restart}
-                  onChange={(e) => setSettings({ ...settings, telegram_notify_on_restart: e.target.checked })}
+                  onChange={(e) => update({ telegram_notify_on_restart: e.target.checked })}
                   sx={{
                     '& .MuiSwitch-switchBase.Mui-checked': { color: '#0088cc' },
                     '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: '#0088cc' },
@@ -1352,7 +1295,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                     type="password"
                     autoComplete="new-password"
                     value={settings.telegram_bot_token}
-                    onChange={(e) => setSettings({ ...settings, telegram_bot_token: e.target.value })}
+                    onChange={(e) => update({ telegram_bot_token: e.target.value })}
                     placeholder={t('settings:telegram.tokenPlaceholder')}
                     size="small"
                   />
@@ -1373,11 +1316,12 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                   <StyledAutocomplete
                     multiple
                     freeSolo
+                    autoSelect
                     options={[] as string[]}
                     value={(settings.telegram_to || '').split(',').map(s => s.trim()).filter(Boolean)}
                     onChange={(_, newValue) => {
                       const tags = newValue as string[];
-                      setSettings({ ...settings, telegram_to: tags.join(',') });
+                      update({ telegram_to: tags.join(',') });
                     }}
                     renderValue={(value, getItemProps) =>
                       value.map((option: string, index: number) => {
@@ -1858,6 +1802,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
         </Typography>
         <Button
           onClick={handleClose}
+          disabled={closing}
           variant="outlined"
           sx={{ borderColor: theme.palette.divider, color: theme.palette.text.secondary }}
         >
@@ -1869,7 +1814,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
         open={deleteDialogOpen}
         onClose={() => setDeleteDialogOpen(false)}
         onSuccess={() => {
-          setResult({ type: 'success', message: t('settings:danger.deletedOk') });
+          showNotification(t('settings:danger.deletedOk'), 'success');
           window.dispatchEvent(new CustomEvent('dataRefresh'));
         }}
       />

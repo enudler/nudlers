@@ -157,6 +157,20 @@
     "deletedOk": "All transactions deleted successfully"
   },
   "errors": {
-    "autoSaveFailed": "Failed to auto-save settings"
+    "loadFailed": "Failed to load settings"
+  },
+  "save": {
+    "unsaved": "Unsaved changes",
+    "saved": "Settings saved",
+    "notSaved": "Not saved",
+    "checkValues": "Check the marked fields",
+    "failed": "Your changes could not be saved. They are still here.",
+    "invalid": "A marked field has an empty or invalid value, which will not be saved.",
+    "retry": "Retry",
+    "closeWithout": "Close without saving"
+  },
+  "validation": {
+    "range": "Enter a whole number from {{min}} to {{max}}",
+    "min": "Enter a whole number, {{min}} or more"
   }
 }
