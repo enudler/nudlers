@@ -26,7 +26,7 @@ import {
   checkScraperConcurrency,
 } from '../utils/scraperUtils';
 import { classifyScrapeError } from '../utils/scraperErrors';
-import { formatFailureMessage, isRefusedLogin } from '../utils/loginRefusal';
+import { formatFailureMessage, getCredentialVersion, isRefusedLogin, recordRefusedLogin } from '../utils/loginRefusal';
 
 const CompanyTypes = {
   hapoalim: 'hapoalim',
@@ -107,6 +107,7 @@ async function handler(req, res) {
 
     let result;
     let lastError = null;
+    const credentialVersion = await getCredentialVersion(client, credentialId);
 
     // Retry loop
     for (attempt = 0; attempt <= maxRetries; attempt++) {
@@ -167,6 +168,7 @@ async function handler(req, res) {
 
         // The outer catch writes this message to the history
         if (isRefusedLogin(classified.type)) {
+          await recordRefusedLogin(client, credentialId, classified.type, credentialVersion);
           throw new Error(formatFailureMessage(classified));
         }
 

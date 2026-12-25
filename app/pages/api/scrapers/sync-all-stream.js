@@ -22,7 +22,7 @@ import {
 } from '../utils/scraperUtils';
 import { BANK_VENDORS } from '../../../utils/constants';
 import { classifyScrapeError } from '../utils/scraperErrors';
-import { formatFailureMessage } from '../utils/loginRefusal';
+import { formatFailureMessage, recordRefusedLogin } from '../utils/loginRefusal';
 import { lookbackDays } from '../../../utils/syncWindow.js';
 import { VaultLockedError } from '../utils/encryption';
 
@@ -87,7 +87,8 @@ export default async function handler(req, res) {
 
         // 1. Get all active accounts
         const accountsResult = await client.query(`
-      SELECT id, vendor, username, password, id_number, card6_digits, nickname, bank_account_number
+      SELECT id, vendor, username, password, id_number, card6_digits, nickname, bank_account_number,
+             updated_at::text AS version
       FROM vendor_credentials
       WHERE is_active = true
       ORDER BY last_synced_at ASC NULLS FIRST, id ASC
@@ -102,6 +103,7 @@ export default async function handler(req, res) {
             id: row.id,
             vendor: row.vendor,
             nickname: row.nickname || row.vendor,
+            version: row.version,
             credentials: {
                 username: row.username ? decrypt(row.username) : null,
                 password: row.password ? decrypt(row.password) : null,
@@ -271,6 +273,7 @@ export default async function handler(req, res) {
                         classifiedType: classified.type
                     }, '[Sync All Stream] Account sync failed');
                     await updateScrapeAudit(client, auditId, 'failed', formatFailureMessage(classified), null, attempt);
+                    await recordRefusedLogin(client, account.id, classified.type, account.version);
                     sendSSE(res, 'account_error', {
                         id: account.id,
                         message: classified.userMessage,

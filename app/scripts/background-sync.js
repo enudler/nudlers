@@ -21,7 +21,7 @@ import {
 import { APP_SETTINGS_KEYS, FETCH_SETTING_SQL, BANK_VENDORS } from '../utils/constants.js';
 import { lookbackDays } from '../utils/syncWindow.js';
 import { classifyScrapeError } from '../pages/api/utils/scraperErrors.js';
-import { formatFailureMessage } from '../pages/api/utils/loginRefusal.js';
+import { formatFailureMessage, recordRefusedLogin } from '../pages/api/utils/loginRefusal.js';
 
 
 // Standalone DB connection for the script
@@ -66,7 +66,8 @@ async function runBackgroundSync() {
 
         // Get all active accounts
         const accountsResult = await client.query(`
-      SELECT id, vendor, username, password, id_number, card6_digits, nickname, bank_account_number
+      SELECT id, vendor, username, password, id_number, card6_digits, nickname, bank_account_number,
+             updated_at::text AS version
       FROM vendor_credentials
       WHERE is_active = true
       ORDER BY last_synced_at ASC NULLS FIRST, id ASC
@@ -154,6 +155,7 @@ async function runBackgroundSync() {
                 });
                 logger.error({ vendor: companyId, error: err.message, classifiedType: classified.type }, '[Background Sync] Account sync failed');
                 await updateScrapeAudit(client, auditId, 'failed', formatFailureMessage(classified));
+                await recordRefusedLogin(client, row.id, classified.type, row.version);
             }
         }
 

@@ -912,12 +912,14 @@ export async function updateScrapeAudit(client, auditId, status, message, report
 }
 
 /**
- * Update last_synced_at on a credential
+ * Update last_synced_at on a credential. A login that worked is no longer refused.
  */
 export async function updateCredentialLastSynced(client, credentialId) {
   if (!credentialId) return;
   await client.query(
-    `UPDATE vendor_credentials SET last_synced_at = CURRENT_TIMESTAMP WHERE id = $1`,
+    `UPDATE vendor_credentials
+     SET last_synced_at = CURRENT_TIMESTAMP, login_refused_type = NULL, login_refused_at = NULL
+     WHERE id = $1`,
     [credentialId]
   );
 }
