@@ -74,7 +74,9 @@ describe('Projection API', () => {
             // 3. Manual Recurring
             .mockResolvedValueOnce({ rows: [] })
             // 4. Future CC Payments
-            .mockResolvedValueOnce({ rows: [] });
+            .mockResolvedValueOnce({ rows: [] })
+            // 5-7. Own transfers and card bills
+            .mockResolvedValue({ rows: [] });
 
         await handler(mockReq, mockRes);
 

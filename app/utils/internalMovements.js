@@ -1,0 +1,169 @@
+/**
+ * Which bank rows are not money in or out of the household, for the forecast and
+ * the recurring payments: transfers between its own accounts, and card bills
+ * whose purchases are stored already. Computed on read; nothing is changed.
+ */
+import { classifyFee } from './bankFees';
+
+/** How far apart the two legs of an own transfer may be dated. */
+const TRANSFER_MAX_DAYS = 3;
+/** How far a card's billing date may be from the bank debit that pays it. */
+const BILL_MAX_DAYS = 5;
+/** Amounts below are in agorot. */
+const EXACT_BILL_TOLERANCE = 100;
+/** A bill named by card brand may differ by 10% of the debit, or by this. */
+const BRAND_MIN_TOLERANCE = 30000;
+
+const TRANSFER_NAME = /העבר|העב['׳]|הע['׳.]|transfer/i;
+const TRANSFER_CATEGORIES = ['Bank', 'העברות'];
+
+const words = list => new RegExp(`(?<!\\p{L})(?:${list})(?!\\p{L})`, 'iu');
+
+const ISSUERS = {
+  isracard: words('ישראכרט|isracard'),
+  amex: words('אמריקן אקספרס|american express'),
+  visaCal: words('כאל|cal'),
+  max: words('מקס איט|לאומי קארד|max it')
+};
+const CARD_BRAND = words('ויזה|visa|מאסטרקרד|מאסטרקארד|מסטרקרד|מסטרקארד|mastercard|דיינרס|diners');
+/** Wording of a fee that `classifyFee` may not know. */
+const FEE_WORD = /(?<!\p{L})(?:דמי(?!\p{L})|עמל)/u;
+
+const agorot = value => Math.round(Number(value) * 100);
+const daysApart = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
+const keyOf = row => `${row.identifier}|${row.vendor}`;
+const accountOf = row => `${row.vendor}|${row.account_number ?? ''}`;
+const last4 = row => String(row.account_number ?? '').slice(-4);
+const compare = (a, b) => String(a ?? '').localeCompare(String(b ?? ''));
+const byDate = (a, b) => compare(a.date, b.date) || compare(a.identifier, b.identifier) || compare(a.vendor, b.vendor);
+
+/** Rule A: opposite amounts in two accounts, paired one to one, nearest first. */
+function ownTransfers(bankRows) {
+  const looksLikeTransfer = row => TRANSFER_NAME.test(row.name || '') || TRANSFER_CATEGORIES.includes(row.category);
+  const credits = new Map(); // amount in agorot -> rows
+  for (const row of bankRows) {
+    const amount = agorot(row.price);
+    if (amount <= 0) continue;
+    if (!credits.has(amount)) credits.set(amount, []);
+    credits.get(amount).push(row);
+  }
+
+  const pairs = [];
+  for (const debit of bankRows) {
+    for (const credit of credits.get(-agorot(debit.price)) ?? []) {
+      const distance = daysApart(debit.date, credit.date);
+      if (distance <= TRANSFER_MAX_DAYS && accountOf(debit) !== accountOf(credit) &&
+        (looksLikeTransfer(debit) || looksLikeTransfer(credit))) pairs.push({ debit, credit, distance });
+    }
+  }
+  pairs.sort((a, b) => a.distance - b.distance || byDate(a.debit, b.debit) || byDate(a.credit, b.credit));
+
+  const skip = new Set();
+  for (const { debit, credit } of pairs) {
+    if (skip.has(keyOf(debit)) || skip.has(keyOf(credit))) continue;
+    skip.add(keyOf(debit)).add(keyOf(credit));
+  }
+  return skip;
+}
+
+/** Each debit takes one total and each total serves one debit, closest amounts first. */
+function assign(pairs, taken, onMatch) {
+  pairs.sort((a, b) => a.difference - b.difference || a.distance - b.distance || byDate(a.debit, b.debit) ||
+    compare(a.total.vendor, b.total.vendor) || compare(a.total.account_number, b.total.account_number) ||
+    compare(a.total.processed_date, b.total.processed_date));
+  const done = new Set();
+  for (const { debit, total } of pairs) {
+    if (done.has(keyOf(debit)) || taken.has(total)) continue;
+    done.add(keyOf(debit));
+    taken.add(total);
+    onMatch(debit, total);
+  }
+}
+
+/** Rule B: debits that pay for stored card purchases. */
+function cardBills({ debits, cardTotals, cards, linkedCredentialIds }) {
+  const skip = new Set();
+  const taken = new Set(); // card totals that already stand for a debit
+  const matched = new Set(); // debits that matched, skipped or not
+
+  const linked = linkedCredentialIds && new Set(linkedCredentialIds);
+  const isLinked = total => cards.some(card => card.vendor === total.vendor && last4(card) === last4(total) &&
+    linked.has(card.linked_bank_account_id));
+  // With `linked` set, a bill stays unless the forecast counts every card behind it.
+  const match = (debit, totals) => {
+    matched.add(keyOf(debit));
+    if (!linked || totals.every(isLinked)) skip.add(keyOf(debit));
+  };
+
+  const pairsFor = (rows, fits) => rows.flatMap(debit => cardTotals.map(total => ({
+    debit,
+    total,
+    difference: Math.abs(agorot(total.total) - agorot(debit.price)),
+    distance: daysApart(debit.date, total.processed_date)
+  })).filter(pair => pair.distance <= BILL_MAX_DAYS && !taken.has(pair.total) && fits(pair)));
+  const open = () => debits.filter(debit => !matched.has(keyOf(debit)));
+
+  // 1. The amount of one card's billing day
+  assign(pairsFor(open(), pair => pair.difference <= EXACT_BILL_TOLERANCE), taken,
+    (debit, total) => match(debit, [total]));
+
+  // 2. The name of the issuer
+  for (const debit of open().sort(byDate)) {
+    const near = cardTotals.filter(total => ISSUERS[total.vendor]?.test(debit.name || '') &&
+      daysApart(debit.date, total.processed_date) <= BILL_MAX_DAYS);
+    if (near.length === 0) continue;
+    match(debit, near);
+    // So that a brand debit cannot use it again.
+    assign(pairsFor([debit], pair => near.includes(pair.total)), taken, () => {});
+  }
+
+  // 3. The brand of the card, whoever issued it
+  const branded = open().filter(debit => CARD_BRAND.test(debit.name || '') && !FEE_WORD.test(debit.name || ''));
+  assign(pairsFor(branded, ({ total, difference, debit }) => agorot(total.total) < 0 &&
+    difference <= Math.max(Math.abs(agorot(debit.price)) * 0.1, BRAND_MIN_TOLERANCE)), taken,
+  (debit, total) => match(debit, [total]));
+
+  return skip;
+}
+
+/**
+ * @param {object} data
+ * @param {any[]} data.bankRows - identifier, vendor, account_number, name, category, price, date
+ * @param {any[]} data.cardTotals - vendor, account_number, processed_date, total
+ * @param {any[]} data.cards - vendor, account_number, linked_bank_account_id
+ * @param {number[] | null} [data.linkedCredentialIds] - Count a bill as internal only
+ *   when its cards are linked to one of these bank logins; null for any card.
+ * @returns {Set<string>} `identifier|vendor` of the bank rows to leave out
+ */
+export function findInternalMovements({ bankRows, cardTotals, cards, linkedCredentialIds = null }) {
+  const transfers = ownTransfers(bankRows);
+  const debits = bankRows.filter(row =>
+    Number(row.price) < 0 && !transfers.has(keyOf(row)) && !classifyFee(row.name));
+  return new Set([...transfers, ...cardBills({ debits, cardTotals, cards, linkedCredentialIds })]);
+}
+
+/**
+ * @param {any} client
+ * @param {number} sinceDays - The window of the report
+ * @param {number[] | null} linkedCredentialIds
+ */
+export async function loadInternalMovements(client, sinceDays, linkedCredentialIds) {
+  // Read further back, so that pairs across the start of the window are found.
+  const bank = await client.query(
+    `SELECT identifier, vendor, account_number, name, category, price, date::text AS date
+     FROM transactions
+     WHERE transaction_type = 'bank' AND date >= CURRENT_DATE - $1::int`,
+    [sinceDays + BILL_MAX_DAYS]
+  );
+  const totals = await client.query(
+    `SELECT vendor, account_number, processed_date::date::text AS processed_date, SUM(price) AS total
+     FROM transactions
+     WHERE transaction_type = 'credit_card' AND processed_date >= CURRENT_DATE - $1::int
+     GROUP BY vendor, account_number, processed_date::date`,
+    [sinceDays + 2 * BILL_MAX_DAYS]
+  );
+  const cards = await client.query('SELECT vendor, account_number, linked_bank_account_id FROM card_ownership');
+  return findInternalMovements({
+    bankRows: bank.rows, cardTotals: totals.rows, cards: cards.rows, linkedCredentialIds
+  });
+}

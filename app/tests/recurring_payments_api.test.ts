@@ -32,7 +32,8 @@ describe('Recurring Payments API', () => {
         vi.clearAllMocks();
 
         mockClient = {
-            query: vi.fn(),
+            // Anything not queued below: own transfers and card bills
+            query: vi.fn().mockResolvedValue({ rows: [] }),
             release: vi.fn()
         };
 
@@ -62,7 +63,7 @@ describe('Recurring Payments API', () => {
 
         await handler(mockReq, mockRes);
 
-        expect(mockClient.query).toHaveBeenCalledTimes(2);
+        expect(mockClient.query).toHaveBeenCalledTimes(5);
 
         // Check first query - looking for installments > 1
         const installmentsQuery = mockClient.query.mock.calls[0][0];
@@ -90,7 +91,8 @@ describe('Recurring Payments API', () => {
 
         await handler(mockReq, mockRes);
 
-        expect(mockClient.query).toHaveBeenCalledTimes(1);
+        // The candidates, then the three reads for own transfers and card bills
+        expect(mockClient.query).toHaveBeenCalledTimes(4);
         const query = mockClient.query.mock.calls[0][0];
         expect(query).toContain('t.installments_total IS NULL OR t.installments_total <= 1');
     });
