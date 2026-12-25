@@ -173,8 +173,8 @@ export async function register() {
             const today = guard.today;
 
             // Generate summary
-            const { generateDailySummary } = await import('./utils/summary.js');
-            const summary = await generateDailySummary();
+            const { buildDailySummary } = await import('./utils/summary.js');
+            const { text: summary, markDelivered } = await buildDailySummary();
 
             // Fan out to every enabled provider. One channel failing must
             // never block another — sendNotification is partial-failure
@@ -192,6 +192,8 @@ export async function register() {
                 `UPDATE app_settings SET value = $1, updated_at = CURRENT_TIMESTAMP WHERE key = 'whatsapp_last_sent_date'`,
                 [JSON.stringify(today)]
               );
+              // Only now do the sync alerts in this message count as shown.
+              await markDelivered();
             }
 
             // Log to audit (scrape_events table)

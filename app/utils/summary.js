@@ -1,16 +1,28 @@
 import { getDB } from '../pages/api/db.js';
 import logger from './logger.js';
 import { getBillingCycleSql } from "./transaction_logic.js";
-import { format } from 'date-fns';
+import { format, subDays } from 'date-fns';
 import { generateText } from './aiClient.js';
 import { BANK_VENDORS } from './constants.js';
 import { unwrapSettingValue } from './settingsValue.js';
+import { formatPlainSummary } from './summaryPlain.js';
+
+const AI_TIMEOUT_MS = 90_000;
 
 /**
- * Generates a daily financial summary using AI.
+ * Generates the daily financial summary, using AI when it is available.
+ * Does not record the sync alert as delivered, so it is safe for previews.
  * @returns {Promise<string>} The generated summary text
  */
 export async function generateDailySummary() {
+    return (await buildDailySummary()).text;
+}
+
+/**
+ * Builds the daily message. Call `markDelivered()` once it was sent.
+ * @returns {Promise<{ text: string, markDelivered: () => Promise<void> }>}
+ */
+export async function buildDailySummary() {
     const client = await getDB();
 
     try {
@@ -218,27 +230,112 @@ ${categoryBudgets.map(c => {
 
         const prompt = defaultPrompt;
 
-        // Higher token cap to accommodate thinking models (e.g. Gemini 2.5 Flash via OpenRouter)
-        // which spend part of the budget on hidden reasoning before producing visible output.
-        const { text } = await generateText({
-            prompt,
-            temperature: 0.7,
-            maxTokens: 8000
-        });
+        let body;
+        try {
+            // Higher token cap to accommodate thinking models (e.g. Gemini 2.5 Flash via OpenRouter)
+            // which spend part of the budget on hidden reasoning before producing visible output.
+            ({ text: body } = await generateText({
+                prompt,
+                temperature: 0.7,
+                maxTokens: 8000,
+                timeoutMs: AI_TIMEOUT_MS,
+                maxRetries: 1
+            }));
+        } catch (aiError) {
+            // No key is a normal setup, not a failure worth mentioning. The
+            // error text itself never goes into the message.
+            const aiFailed = aiError.code !== 'AI_API_KEY_MISSING';
+            if (aiFailed) {
+                logger.warn({ err: aiError.message }, 'AI summary failed; sending the plain version');
+            }
+            const yesterday = await getYesterdayTransactions(client, now);
+            // The plain month figures count uncategorized spending too, so they
+            // agree with the yesterday list. The prompt's figures do not.
+            const uncategorized = await getUncategorizedSpent(client, whereClause, queryParams);
+            const plainTotal = uncategorized === null ? null : totalActual + uncategorized;
+            body = formatPlainSummary({
+                yesterday,
+                categoryBudgets,
+                totalActual: plainTotal,
+                totalBudget,
+                daysPassed,
+                totalDays,
+                burnRate: plainTotal === null ? null : plainTotal / daysPassed,
+                budgetRate,
+                summaryMode,
+                aiFailed
+            });
+        }
 
-        // Prepend any anomalies detected in the last 24h. The fragment is
-        // empty when nothing notable fired, so there's no extra noise on
-        // a quiet day. Failures inside the preamble are swallowed there —
-        // the daily summary should never fail because anomalies couldn't be
-        // fetched.
-        const { getAnomalyPreambleForSummary } = await import('./anomaly/summaryFragment.js');
-        const preamble = await getAnomalyPreambleForSummary();
-        return preamble + text;
+        // Each fragment is optional: none of them may stop the daily message.
+        const syncAlert = await loadSyncAlert();
+        const preamble = await loadAnomalyPreamble();
+
+        return {
+            text: syncAlert.text + preamble + body,
+            markDelivered: syncAlert.markDelivered
+        };
 
     } catch (error) {
         logger.error({ error: error.message, stack: error.stack }, 'Error generating daily summary');
         throw error;
     } finally {
         client.release();
+    }
+}
+
+async function getYesterdayTransactions(client, now) {
+    try {
+        const result = await client.query(
+            `SELECT name, category, price FROM transactions
+       WHERE date = $1 AND (installments_number IS NULL OR installments_number = 1)
+         AND vendor != ALL($2) AND (category IS NULL OR category != 'Bank')
+       ORDER BY ABS(price) DESC`,
+            [format(subDays(now, 1), 'yyyy-MM-dd'), BANK_VENDORS]
+        );
+        return result.rows;
+    } catch (error) {
+        logger.warn({ err: error.message }, "Failed to load yesterday's transactions; leaving them out");
+        return null;
+    }
+}
+
+/**
+ * Net spending without a category in the period; refunds lower it.
+ * @returns {Promise<number|null>} null when it could not be loaded
+ */
+async function getUncategorizedSpent(client, whereClause, queryParams) {
+    try {
+        const result = await client.query(
+            `SELECT SUM(price) AS total FROM transactions
+       WHERE ${whereClause}
+         AND (category IS NULL OR category = '')
+         AND vendor != ALL($${queryParams.length + 1})`,
+            [...queryParams, BANK_VENDORS]
+        );
+        return 0 - (parseFloat(result.rows[0]?.total) || 0);
+    } catch (error) {
+        logger.warn({ err: error.message }, 'Failed to load uncategorized spending; leaving out the month figures');
+        return null;
+    }
+}
+
+async function loadSyncAlert() {
+    try {
+        const { getSyncAlertForSummary } = await import('./syncAlertFragment.js');
+        return await getSyncAlertForSummary();
+    } catch (error) {
+        logger.warn({ err: error.message }, 'Failed to load the sync alert; continuing without it');
+        return { text: '', markDelivered: async () => { } };
+    }
+}
+
+async function loadAnomalyPreamble() {
+    try {
+        const { getAnomalyPreambleForSummary } = await import('./anomaly/summaryFragment.js');
+        return await getAnomalyPreambleForSummary();
+    } catch (error) {
+        logger.warn({ err: error.message }, 'Failed to load the anomaly preamble; continuing without it');
+        return '';
     }
 }
