@@ -16,7 +16,8 @@ import {
   Button,
   LinearProgress,
   Switch,
-  useMediaQuery
+  useMediaQuery,
+  Alert
 } from '@mui/material';
 import { logger } from '../utils/client-logger';
 import { styled, keyframes } from '@mui/material/styles';
@@ -317,6 +318,7 @@ const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ open, onClose, width,
   const [sessionReport, setSessionReport] = useState<ProcessedTransaction[]>([]);
   const [sessionSummary, setSessionSummary] = useState<ScrapeReportSummary | null>(null);
   const [showReport, setShowReport] = useState(false);
+  const [batchCounts, setBatchCounts] = useState<{ succeeded: number; failed: number } | null>(null);
   const [isStopping, setIsStopping] = useState(false);
   const [isInitializing, setIsInitializing] = useState(false);
   const [stopStatus, setStopStatus] = useState<string | null>(null);
@@ -627,6 +629,7 @@ const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ open, onClose, width,
     setIsInitializing(false);
     setSessionReport([]);
     setSessionSummary(null);
+    setBatchCounts(null);
     setShowReport(false);
     setOtpRequired(false);
     setOtpCode('');
@@ -765,6 +768,9 @@ const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ open, onClose, width,
                   // Preserve total batch summary if server sends one, or create from eventData
                   const batchSummary = eventData.summary || { durationSeconds: eventData.durationSeconds };
                   setSessionSummary(batchSummary);
+                  if (eventData.summary) {
+                    setBatchCounts({ succeeded: eventData.summary.succeededAccounts, failed: eventData.summary.failedAccounts });
+                  }
                   setSyncProgress(null);
                   setSyncStartTime(null);
                   setShowReport(true);
@@ -844,6 +850,7 @@ const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ open, onClose, width,
     setIsInitializing(false);
     setSessionReport([]);
     setSessionSummary(null);
+    setBatchCounts(null);
     setShowReport(false);
     setOtpRequired(false);
     setOtpCode('');
@@ -1112,6 +1119,7 @@ const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ open, onClose, width,
         const txns = Array.isArray(data) ? data : (data.processedTransactions || []);
         setSessionReport(txns);
         setSessionSummary(data); // Store the full report object as summary
+        setBatchCounts(null);
         setShowReport(true);
       } else {
         logger.error('Failed to fetch report for event', undefined, { eventId: event.id });
@@ -1341,6 +1349,12 @@ const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ open, onClose, width,
                 {t('report.closeReport')}
               </Button>
             </Box>
+
+            {batchCounts && (
+              <Alert severity={batchCounts.failed > 0 ? 'warning' : 'success'} sx={{ mb: 2 }}>
+                {t('report.accountCounts', batchCounts)}
+              </Alert>
+            )}
 
             {sessionReport.length === 0 && !sessionSummary?.changedOwnerCards ? (
               <Typography variant="body2" sx={{ color: '#aaa', fontStyle: 'italic', textAlign: 'center', py: 4 }}>

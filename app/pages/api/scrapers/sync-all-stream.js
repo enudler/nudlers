@@ -138,6 +138,9 @@ export default async function handler(req, res) {
 
         logger.info({ maxRetries }, '[Sync All Stream] Retry settings loaded');
 
+        let succeededAccounts = 0;
+        let failedAccounts = 0;
+
         // 2. Loop through accounts
         for (let i = 0; i < accounts.length; i++) {
             const account = accounts[i];
@@ -165,7 +168,6 @@ export default async function handler(req, res) {
             const auditId = await insertScrapeAudit(client, 'sync-all-stream', account.vendor, startDate, undefined, account.id);
 
             // Retry loop for this account
-            let accountResult = null;
             let lastError = null;
 
             for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -236,7 +238,7 @@ export default async function handler(req, res) {
                     totalStats.ruleCategories += stats.ruleCategories || 0;
                     totalStats.scraperCategories += stats.scraperCategories || 0;
 
-                    accountResult = { success: true, stats };
+                    succeededAccounts++;
                     break; // Success - exit retry loop
 
                 } catch (scrapeError) {
@@ -261,7 +263,7 @@ export default async function handler(req, res) {
                             message: lastError,
                             retriedAttempts: attempt
                         });
-                        accountResult = { success: false, error: lastError };
+                        failedAccounts++;
                         break;
                     }
                 }
@@ -270,10 +272,12 @@ export default async function handler(req, res) {
         }
 
         sendSSE(res, 'complete', {
-            message: '✓ All accounts synced successfully',
+            message: `Sync finished: ${succeededAccounts} succeeded, ${failedAccounts} failed`,
             summary: {
                 ...totalStats,
                 changedOwnerCards: await countChangedOwners(client, ownersBefore),
+                succeededAccounts,
+                failedAccounts,
                 durationSeconds: Math.floor((Date.now() - startTime) / 1000)
             }
         });
