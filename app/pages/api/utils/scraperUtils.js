@@ -26,7 +26,7 @@ import { generateTransactionIdentifier } from './transactionUtils.js';
 import { isTrustedVendor, getProviderId, direction, isOppositeDirection, pickBusinessMatch } from './providerIdentity.js';
 import {
   PENDING_MAX_DAYS, updatesPurchases, normalizeName, daysApart, buildSyncContext, isRedated, canReplacePending,
-  findPendingRow, promotePending, redate, moveCachedRow
+  findPendingRows, pairPending, promotePending, redate, moveCachedRow
 } from './purchaseUpdates.js';
 import { createScraper } from 'israeli-bank-scrapers';
 import { handleHapoalimOtp, isOtpPage } from '../../../scrapers/hapoalimOtp.js';
@@ -625,6 +625,12 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
 
   const currentKey = `${newDateStr}|${normalizedName}|${normalizedPrice.toFixed(2)}|${accountNumber || ''}`;
 
+  // The pending row chosen for this purchase, together with the account's others.
+  if (syncContext?.pendingRow) {
+    const promoted = await promote(syncContext.pendingRow);
+    if (promoted) return promoted;
+  }
+
   // 3. Business Key Check
   let businessMatch = null;
   // The cache holds one row per key, which cannot tell references apart.
@@ -655,8 +661,19 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
   let match = await findBusinessMatch();
   // A later installment is a charge of its own, never what a pending row became.
   const firstPayment = (finalInstallmentsNumber || 1) <= 1;
-  if (match?.status === 'pending' && completesPending && firstPayment && !isOppositeDirection(match, incomingDirection)) {
-    const promoted = await promote(match);
+  const takesPending = completesPending && firstPayment;
+  const pendingMatch = takesPending && match?.status === 'pending' && !isOppositeDirection(match, incomingDirection)
+    ? match : null;
+
+  // A new purchase that pending rows could become waits for the rest of the account.
+  if (syncContext?.collect && takesPending && (!match || pendingMatch)) {
+    const candidates = await findPendingRows(client, incoming, syncContext);
+    if (pendingMatch && !candidates.some(row => row.identifier === pendingMatch.identifier)) candidates.push(pendingMatch);
+    if (candidates.length > 0) return { success: true, waiting: { purchase: incoming, candidates } };
+  }
+
+  if (pendingMatch) {
+    const promoted = await promote(pendingMatch);
     if (promoted) return promoted;
     match = await findBusinessMatch();
   }
@@ -678,7 +695,7 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
 
   // 4. A completed purchase replaces its pending row, dated or priced differently.
   if (completesPending && firstPayment) {
-    const pendingRow = await findPendingRow(client, incoming, syncContext);
+    const [pendingRow] = await findPendingRows(client, incoming, syncContext);
     if (pendingRow) {
       const promoted = await promote(pendingRow);
       if (promoted) return promoted;
@@ -1706,27 +1723,22 @@ export async function processScrapedAccounts({
       const syncContext = buildSyncContext(account.txns, companyId, account.accountNumber,
         value => calendarDay(companyId, value));
 
-      for (const txn of account.txns) {
-        if (onTransactionProcessed && onTransactionProcessed(null, null, txn) === false) break;
-        stats.transactions++;
-        if (isBank) stats.bankTransactions++;
+      const save = (txn, context) => insertTransaction(
+        client,
+        txn,
+        companyId,
+        account.accountNumber,
+        txn.originalCurrency || txn.chargedCurrency || 'ILS',
+        categorizationRules,
+        updateCategoryOnRescrape,
+        categoryMappings,
+        isBank,
+        billingCycleStartDay,
+        historyCache,
+        context
+      );
 
-        const defaultCurrency = txn.originalCurrency || txn.chargedCurrency || 'ILS';
-        const insertResult = await insertTransaction(
-          client,
-          txn,
-          companyId,
-          account.accountNumber,
-          defaultCurrency,
-          categorizationRules,
-          updateCategoryOnRescrape,
-          categoryMappings,
-          isBank,
-          billingCycleStartDay,
-          historyCache,
-          syncContext
-        );
-
+      const record = (txn, insertResult) => {
         const effectiveSource = insertResult.categorySource || 'scraper';
 
         const reportItem = {
@@ -1763,6 +1775,33 @@ export async function processScrapedAccounts({
 
         if (onTransactionProcessed) {
           onTransactionProcessed(reportItem, insertResult);
+        }
+      };
+
+      // Completed purchases that pending rows could become, saved after the rest.
+      const waiting = [];
+
+      for (const txn of account.txns) {
+        if (onTransactionProcessed && onTransactionProcessed(null, null, txn) === false) break;
+        stats.transactions++;
+        if (isBank) stats.bankTransactions++;
+
+        const insertResult = await save(txn, { ...syncContext, collect: true });
+        if (insertResult.waiting) waiting.push({ txn, ...insertResult.waiting });
+        else record(txn, insertResult);
+      }
+
+      if (waiting.length > 0) {
+        // A row may have been completed by its own reference since it was listed.
+        const stillThere = await client.query(
+          `SELECT identifier FROM transactions WHERE vendor = $1 AND status = 'pending' AND identifier = ANY($2)`,
+          [companyId, waiting.flatMap(item => item.candidates.map(row => row.identifier))]
+        );
+        const free = new Set(stillThere.rows.map(row => row.identifier));
+        for (const item of waiting) item.candidates = item.candidates.filter(row => free.has(row.identifier));
+
+        for (const { item, row } of pairPending(waiting)) {
+          record(item.txn, await save(item.txn, { ...syncContext, pendingRow: row }));
         }
       }
     }

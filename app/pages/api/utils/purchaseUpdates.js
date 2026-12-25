@@ -44,7 +44,7 @@ function isOtherDirection(row, purchase) {
  * @param {(value: any) => string} dayOf - the calendar day a row is stored under
  */
 export function buildSyncContext(txns, vendor, accountNumber, dayOf) {
-  const context = { references: [], stillPending: new Set(), completed: [] };
+  const context = { references: [], stillPending: new Set() };
   if (!updatesPurchases(vendor) || !Array.isArray(txns)) return context;
 
   for (const txn of txns) {
@@ -52,16 +52,13 @@ export function buildSyncContext(txns, vendor, accountNumber, dayOf) {
     const entry = {
       date: dayOf(txn.date),
       name: normalizeName(txn.description),
-      price: txn.chargedAmount || txn.originalAmount || 0,
-      originalAmount: txn.originalAmount
+      price: txn.chargedAmount || txn.originalAmount || 0
     };
     if (txn.identifier) context.references.push({ ...entry, reference: String(txn.identifier) });
     if (txn.status === 'pending') {
       // A pending row is stored under its reference, or under the hash if it has none.
       if (txn.identifier) context.stillPending.add(String(txn.identifier));
       context.stillPending.add(generateTransactionIdentifier(txn, vendor, accountNumber));
-    } else {
-      context.completed.push(entry);
     }
   }
   return context;
@@ -103,9 +100,9 @@ export function canReplacePending(row, purchase) {
 }
 
 /**
- * The pending row that a completed purchase replaces, or null. Nearest date first.
+ * The pending rows that a completed purchase could replace. Nearest date first.
  */
-export async function findPendingRow(client, purchase, context) {
+export async function findPendingRows(client, purchase, context) {
   const result = await client.query(
     `SELECT identifier, name, price, date::text AS date, category, category_source, original_amount, original_currency, installments_total, provider_id, account_number
      FROM transactions
@@ -115,17 +112,63 @@ export async function findPendingRow(client, purchase, context) {
     [purchase.vendor, purchase.accountNumber || '', purchase.name, purchase.date]
   );
 
-  return result.rows.find(row => {
-    // Claimed by another purchase's reference.
-    if (row.provider_id && row.provider_id !== purchase.providerId) return false;
-    if (!canReplacePending(row, purchase)) return false;
-    if (context?.stillPending.has(row.identifier)) return false;
-    // Keep the row for a completion that has its exact date and amount.
-    const isOwnKey = row.date === purchase.date && sameAmount(row.price, purchase.price);
-    return isOwnKey || !context?.completed.some(sent =>
-      sent.date === row.date && sent.name === purchase.name && sameAmount(sent.price, row.price) &&
-      !isOtherDirection(row, sent));
-  }) ?? null;
+  return result.rows.filter(row =>
+    // Not claimed by another purchase's reference.
+    (!row.provider_id || row.provider_id === purchase.providerId) &&
+    canReplacePending(row, purchase) &&
+    !context?.stillPending.has(row.identifier));
+}
+
+/**
+ * Share an account's pending rows among its new completed purchases: as many
+ * pairs as possible, then the smallest total distance in days. Ties are settled
+ * by date and reference, never by the order the company sent.
+ * @param {{ purchase: any, candidates: any[] }[]} waiting
+ * @returns {{ item: any, row: any }[]} every item, those with a row first
+ */
+export function pairPending(waiting) {
+  const keyOf = ({ purchase }) => [purchase.date, purchase.identifier, purchase.price, purchase.name].join('|');
+  const sorted = [...waiting].sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
+  // The same purchase listed twice may take one row only.
+  const items = sorted.filter((item, i) => i === 0 || keyOf(item) !== keyOf(sorted[i - 1]));
+
+  const rowOf = new Map(); // item index -> row
+  const holder = new Map(); // row identifier -> item index
+  const distance = (i, row) => daysApart(items[i].purchase.date, row.date);
+
+  // Each round adds one pair along the cheapest path, which may move earlier pairs.
+  for (;;) {
+    const cost = items.map((_, i) => rowOf.has(i) ? Infinity : 0);
+    const previous = [];
+    let best = null;
+    for (let changed = true; changed;) {
+      changed = false;
+      items.forEach(({ candidates }, i) => {
+        if (cost[i] === Infinity) return;
+        for (const row of candidates) {
+          if (rowOf.get(i)?.identifier === row.identifier) continue;
+          const total = cost[i] + distance(i, row);
+          const other = holder.get(row.identifier);
+          if (other === undefined) {
+            if (!best || total < best.total) best = { i, row, total };
+          } else if (total - distance(other, rowOf.get(other)) < cost[other]) {
+            cost[other] = total - distance(other, rowOf.get(other));
+            previous[other] = { i, row };
+            changed = true;
+          }
+        }
+      });
+    }
+    if (!best) break;
+    for (let step = best; step; step = previous[step.i]) {
+      rowOf.set(step.i, step.row);
+      holder.set(step.row.identifier, step.i);
+    }
+  }
+
+  const paired = items.flatMap((item, i) => rowOf.has(i) ? [{ item, row: rowOf.get(i) }] : []);
+  const used = new Set(paired.map(({ item }) => item));
+  return [...paired, ...sorted.filter(item => !used.has(item)).map(item => ({ item, row: null }))];
 }
 
 /**

@@ -152,6 +152,17 @@ describe('same reference, new date', () => {
         await run([done(1001, { date: israeliMidnight(DAY) })], 'isracard');
         expect(await allRows(client)).toEqual(before);
     });
+
+    it.each([
+        ['as Israeli midnight', israeliMidnight(DAY)],
+        ['as that day', `${DAY}T12:00:00.000Z`]
+    ])('keeps one row for an Isracard purchase saved one day early and sent %s', async (_label, date) => {
+        await seed(client, { vendor: 'isracard', identifier: '1001', date: day(-1), provider_id: null });
+        const sent = [done(1001, { date })];
+        await run(sent, 'isracard');
+        expect(await rows()).toHaveLength(1);
+        await stable(sent, 'isracard');
+    });
 });
 
 describe('pending, then completed', () => {
@@ -247,6 +258,54 @@ describe('pending, then completed', () => {
         await stable(completed);
     });
 
+    it.each([false, true])('matches the completions together (reversed: %s)', async (reversed) => {
+        await run([pending(), pending({ day: day(3) })]);
+        // Taken one at a time, day 2 would grab day 3 and leave day 4 nothing in reach.
+        const completed = [done('111', { day: day(2) }), done('222', { day: day(4) })];
+        if (reversed) completed.reverse();
+        await run(completed);
+        expect(await summary()).toEqual([[day(2), -25, 'completed'], [day(4), -25, 'completed']]);
+        await stable(completed);
+    });
+
+    it.each([false, true])('moves an exact-date row to another completion when needed (reversed: %s)', async (reversed) => {
+        await run([pending(), pending({ day: day(2) })]);
+        const completed = [done('111', { day: day(2) }), done('222', { day: day(4) })];
+        if (reversed) completed.reverse();
+        await run(completed);
+        expect(await summary()).toEqual([[day(2), -25, 'completed'], [day(4), -25, 'completed']]);
+        await stable(completed);
+    });
+
+    it('completes the nearest of two pending rows for one completion', async () => {
+        await run([pending(), pending({ day: day(3) })]);
+        const completed = [done('111', { day: day(2) })];
+        await run(completed);
+        expect(await summary()).toEqual([[DAY, -25, 'pending'], [day(2), -25, 'completed']]);
+        await stable(completed);
+    });
+
+    it.each([false, true])('gives one pending row to the nearer of two completions (reversed: %s)', async (reversed) => {
+        await run([pending()]);
+        await edit();
+        const completed = [done('111', { day: day(1) }), done('222', { day: day(2) })];
+        if (reversed) completed.reverse();
+        await run(completed);
+        const [first, second] = await rows();
+        expect([first.identifier, second.identifier]).toEqual(['111', '222']);
+        expect((await rows()).map(r => r.status)).toEqual(['completed', 'completed']);
+        expectEdited(first);
+        expect(second.notes).toBeNull();
+        await stable(completed);
+    });
+
+    it('takes one row for a completion listed twice', async () => {
+        await run([pending(), pending({ day: day(2) })]);
+        const completed = [done('111', { day: day(1) }), done('111', { day: day(1) })];
+        await run(completed);
+        expect(await summary()).toEqual([[day(1), -25, 'completed'], [day(2), -25, 'pending']]);
+    });
+
     it('takes the nearest date', async () => {
         await run([pending({ day: day(-3) }), pending({ day: day(1) })]);
         await run([done('111')]);
@@ -318,7 +377,13 @@ describe('interrupted and competing syncs', () => {
         await run([pending()]);
         const before = await allRows(client);
         const completed = done('111', { day: day(1) });
-        await expect(run([completed, done('222', { description: 'x'.repeat(101) })])).rejects.toThrow();
+        const failing = {
+            query: async (sql: string, params?: any[]) => {
+                if (sql === 'COMMIT') throw new Error('connection lost');
+                return client.query(sql, params);
+            }
+        };
+        await expect(sync(failing, 'visaCal', [completed], credential)).rejects.toThrow('connection lost');
         expect(await allRows(client)).toEqual(before);
         await run([completed]);
         expect(await summary()).toEqual([[day(1), -25, 'completed']]);
