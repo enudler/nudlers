@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { findDuplicates, describeDouble, summarize } from '../scripts/find-duplicates.js';
+import { findDuplicates, findPendingBankRows, describePendingBankRows, describeDouble, summarize } from '../scripts/find-duplicates.js';
 import { generateTransactionIdentifier } from '../pages/api/utils/transactionUtils.js';
 import { createTestDatabase, applyMigrations, type TestDatabase } from './helpers/postgres';
 import { seed, allRows } from './helpers/dedup';
@@ -104,5 +104,34 @@ describe('find-duplicates report', () => {
             'visaCal: 1 likely double(s), sum -20.20'
         ]);
         expect(await allRows(c)).toEqual(before);
+    });
+
+    it('lists pending bank rows with and without a completed copy, and writes nothing', async () => {
+        const c = db.client;
+        await c.query('DELETE FROM transactions');
+        const row = { vendor: 'hapoalim', date: '2025-03-04', price: -500, status: 'pending' };
+        await seed(c, { ...row, identifier: 'p1', name: 'Demo transfer' });
+        await seed(c, { ...row, identifier: 'p2', name: 'Other transfer' });
+        await seed(c, { ...row, identifier: 'c1', name: 'Other transfer', date: '2025-03-09', status: 'completed' });
+        await seed(c, { ...row, identifier: 'p3', name: 'Alone', price: -70 });
+        await seed(c, { ...row, identifier: 'c3', name: 'Alone', price: 70, status: 'completed' });
+        const before = await allRows(c);
+
+        const found = await findPendingBankRows(c);
+
+        expect(found.withCopy.map(f => [f.pending.identifier, f.completed.identifier, f.pending.check]))
+            .toEqual([['p2', 'c1', true]]);
+        expect(found.withoutCopy.map(r => [r.identifier, r.check])).toEqual([['p1', true], ['p3', false]]);
+        expect(describePendingBankRows(found).join('\n')).toContain('CHECK: several candidates');
+        expect(await findDuplicates(c)).toEqual([]);
+        expect(await allRows(c)).toEqual(before);
+    });
+
+    it('prints both groups empty for an empty database', async () => {
+        await db.client.query('DELETE FROM transactions');
+        expect(describePendingBankRows(await findPendingBankRows(db.client))).toEqual([
+            'Pending bank rows with a completed copy',
+            'Pending bank rows with no completed copy'
+        ]);
     });
 });
