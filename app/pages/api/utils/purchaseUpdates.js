@@ -8,6 +8,7 @@
 import { CREDIT_CARD_VENDORS } from '../../../utils/constants.js';
 import { generateTransactionIdentifier } from './transactionUtils.js';
 import { direction } from './providerIdentity.js';
+import { effectiveAmount } from './amounts.js';
 
 /** How far a completed purchase may be dated from its pending row. */
 export const PENDING_MAX_DAYS = 3;
@@ -70,15 +71,24 @@ function isOtherDirection(row, purchase) {
  * @param {(value: any) => string} dayOf - the calendar day a row is stored under
  */
 export function buildSyncContext(txns, vendor, accountNumber, dayOf) {
-  const context = { references: [], stillPending: new Set() };
-  if (!updatesPurchases(vendor) || !Array.isArray(txns)) return context;
+  const context = { references: [], stillPending: new Set(), sent: [] };
+  if (!Array.isArray(txns)) return context;
+
+  // For every company: what it still sends, at the price it would be stored with.
+  context.sent = txns.filter(txn => txn?.date).map(txn => ({
+    date: dayOf(txn.date),
+    name: normalizeName(txn.description),
+    price: effectiveAmount(txn, vendor),
+    reference: txn.identifier ? String(txn.identifier) : null
+  }));
+  if (!updatesPurchases(vendor)) return context;
 
   for (const txn of txns) {
     if (!txn?.date) continue;
     const entry = {
       date: dayOf(txn.date),
       name: normalizeName(txn.description),
-      price: txn.chargedAmount || txn.originalAmount || 0
+      price: effectiveAmount(txn, vendor)
     };
     if (txn.identifier) context.references.push({ ...entry, reference: String(txn.identifier) });
     if (txn.status === 'pending') {
@@ -123,7 +133,9 @@ export function canReplacePending(row, purchase) {
     return (rowTotal <= 1 || rowTotal === purchase.installmentsTotal) &&
       (sameAmount(row.price, purchase.originalAmount) || sameAmount(row.price, purchase.price) || sameForeignAmount);
   }
-  return rowTotal <= 1 && (sameAmount(row.price, purchase.price) || sameForeignAmount);
+  // A fee that was pending at its full amount and was then waived.
+  const waived = Number(purchase.price) === 0 && sameAmount(row.price, purchase.originalAmount);
+  return rowTotal <= 1 && (sameAmount(row.price, purchase.price) || sameForeignAmount || waived);
 }
 
 /**
@@ -256,7 +268,7 @@ export async function redate(client, identifier, purchase) {
   );
 }
 
-const businessKey = (date, name, price, accountNumber) =>
+export const businessKey = (date, name, price, accountNumber) =>
   `${date}|${normalizeName(name)}|${Math.abs(Number(price) || 0).toFixed(2)}|${accountNumber || ''}`;
 
 /**
