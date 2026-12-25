@@ -456,6 +456,7 @@ describe('ScraperUtils', () => {
             mockClient.query
                 .mockResolvedValueOnce({ rows: [] }) // Call 1: identifier
                 .mockResolvedValueOnce({ rows: [] }) // Call 2: businessKeyCheck
+                .mockResolvedValueOnce({ rows: [] }) // pending row lookup
                 .mockResolvedValueOnce({ rows: [] }); // Call 3: INSERT ON CONFLICT
 
             await insertTransaction(
@@ -573,8 +574,9 @@ describe('ScraperUtils', () => {
         it('should insert negative amount correctly (regression test)', async () => {
             mockClient.query
                 .mockResolvedValueOnce({ rows: [] }) // No existing txn
-                .mockResolvedValueOnce({ rows: [] }) // Settings (if any) or bank check
-                .mockResolvedValueOnce({ rows: [] }); // Business key check
+                .mockResolvedValueOnce({ rows: [] }) // Business key check
+                .mockResolvedValueOnce({ rows: [] }) // pending row lookup
+                .mockResolvedValueOnce({ rows: [] }); // INSERT
 
             const negativeTransaction = {
                 ...mockTransaction,
@@ -610,6 +612,7 @@ describe('ScraperUtils', () => {
             mockClient.query
                 .mockResolvedValueOnce({ rows: [] }) // identifier check for tx2
                 .mockResolvedValueOnce({ rows: [] }) // businessKeyCheck for tx2 (date2 != date1)
+                .mockResolvedValueOnce({ rows: [] }) // pending row lookup
                 .mockResolvedValueOnce({ rows: [] }); // INSERT for tx2
 
             const result = await insertTransaction(

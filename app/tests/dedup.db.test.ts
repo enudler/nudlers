@@ -244,10 +244,11 @@ describe('pending, then completed', () => {
         await expectNoChange('onezero', completed);
     });
 
-    it('claims a pending credit whose charged amount had the other sign', async () => {
+    // The charged price decides, whatever the sign of the original amount.
+    it('does not let a purchase take a pending refund with the same original amount', async () => {
         await sync(client, 'visaCal', [pending({ originalAmount: -25, chargedAmount: 25 })], credential);
         await sync(client, 'visaCal', [purchase('111', { originalAmount: -25, chargedAmount: -25 })], credential);
-        expect(await count()).toBe(1);
+        expect(await count()).toBe(2);
     });
 });
 
@@ -273,8 +274,7 @@ describe('installments', () => {
         const completed = purchase('111', { day, installments: { number: 1, total: 3 } });
         await sync(client, 'visaCal', [completed], credential);
         expect(await references()).toEqual(['111']);
-        // No resync here: the merged row keeps the earlier date and no longer matches the
-        // installment check, so the purchase is inserted again. It did so before #146 too.
+        await expectNoChange('visaCal', [completed]);
     });
 });
 

@@ -32,9 +32,12 @@ export function getProviderId(vendor, status, rawIdentifier) {
   return value;
 }
 
-/** 1 for money in one direction, -1 for the other, 0 if unknown. */
+/**
+ * 1 for money in one direction, -1 for the other, 0 if unknown. The charged
+ * price decides: visaCal can send the original amount with the other sign.
+ */
 export function direction(originalAmount, chargedAmount) {
-  return Math.sign(originalAmount || chargedAmount || 0);
+  return Math.sign(chargedAmount || originalAmount || 0);
 }
 
 export function isOppositeDirection(row, incomingDirection) {
