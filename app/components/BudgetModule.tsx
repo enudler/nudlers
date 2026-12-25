@@ -54,7 +54,7 @@ const MinimalBudgetRow: React.FC<{
     const color = getProgressColor(budget.percent_used);
     // Cap visual progress at 100% to keep bar contained.
     // For unbudgeted, show a small static bar or activity indicator
-    const visualProgress = hasBudget ? Math.min(budget.percent_used, 100) : (budget.actual_spent > 0 ? 100 : 0);
+    const visualProgress = hasBudget ? Math.max(0, Math.min(budget.percent_used, 100)) : (budget.actual_spent > 0 ? 100 : 0);
     // For unbudgeted, visual progress 100% but with very low opacity background makes it look like a full filled card distinctively
 
     return (

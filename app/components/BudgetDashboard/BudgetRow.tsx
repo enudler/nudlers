@@ -107,7 +107,7 @@ const BudgetRow: React.FC<BudgetRowProps> = ({
             <Box sx={{ width: '100%', position: 'relative' }}>
                 <LinearProgress
                     variant="determinate"
-                    value={Math.min(percentUsed, 100)}
+                    value={Math.max(0, Math.min(percentUsed, 100))}
                     sx={{
                         height: 6,
                         borderRadius: 3,
