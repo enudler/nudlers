@@ -48,18 +48,22 @@ export async function findDuplicates(client) {
        FROM (SELECT ${COLUMNS} FROM transactions WHERE vendor = ANY($1) AND status = 'pending') a
        JOIN (SELECT ${COLUMNS} FROM transactions WHERE vendor = ANY($1) AND status = 'completed') b
          ON ${sameCardAndName} AND ABS(a.date::date - b.date::date) <= ${PENDING_MAX_DAYS}
-       ORDER BY a.date, a.identifier, ABS(a.date::date - b.date::date), b.identifier`,
+       ORDER BY ABS(a.date::date - b.date::date), a.date, a.identifier, b.identifier`,
       [CREDIT_CARD_VENDORS]
     );
+    // One completion replaces one pending row, so each side is listed once. Nearest pairs come first.
     const listed = new Set();
+    const kept = new Set();
     for (const { a, b } of pending.rows) {
       const key = `${a.vendor}|${a.identifier}`;
+      const keptKey = `${b.vendor}|${b.identifier}`;
       const completed = {
         price: b.price, originalAmount: b.original_amount, originalCurrency: b.original_currency,
         installmentsNumber: b.installments_number, installmentsTotal: b.installments_total
       };
-      if (listed.has(key) || !canReplacePending(a, completed)) continue;
+      if (listed.has(key) || kept.has(keptKey) || !canReplacePending(a, completed)) continue;
       listed.add(key);
+      kept.add(keptKey);
       found.push({ kind: 'pending left over', keep: b, double: a });
     }
   } finally {

@@ -37,4 +37,17 @@ describe('find-duplicates report', () => {
         expect(describeDouble(found[0])).toContain('2025-03-05  Coffee Shop  -25');
         expect(await allRows(c)).toEqual(before);
     });
+
+    it('keeps one completed purchase for one pending row only', async () => {
+        const c = db.client;
+        await c.query('DELETE FROM transactions');
+        const row = { vendor: 'visaCal', status: 'pending' };
+        await seed(c, { ...row, identifier: 'p4', date: '2025-03-04' });
+        await seed(c, { ...row, identifier: 'p6', date: '2025-03-06' });
+        await seed(c, { ...row, identifier: '111', date: '2025-03-05', status: 'completed' });
+
+        const found = await findDuplicates(c);
+
+        expect(found.map(f => [f.double.identifier, f.keep.identifier])).toEqual([['p4', '111']]);
+    });
 });
