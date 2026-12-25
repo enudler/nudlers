@@ -34,12 +34,12 @@ export async function findDuplicates(client) {
       `SELECT row_to_json(a) AS a, row_to_json(b) AS b
        FROM (SELECT ${COLUMNS} FROM transactions WHERE vendor = ANY($1)) a
        JOIN (SELECT ${COLUMNS} FROM transactions WHERE vendor = ANY($1)) b
-         ON ${sameCard} AND LOWER(TRIM(a.name)) = LOWER(TRIM(b.name)) AND a.price = b.price AND ABS(a.date::date - b.date::date) = 1
+         ON ${sameCard} AND a.price = b.price AND ABS(a.date::date - b.date::date) = 1
        ORDER BY a.date, a.identifier, b.identifier`,
       [CREDIT_CARD_VENDORS]
     );
     for (const { a, b } of nextDay.rows) {
-      if (isHashOf(b, a)) found.push({ kind: 'same reference, new date', keep: a, double: b });
+      if (sameName(a.name, b.name) && isHashOf(b, a)) found.push({ kind: 'same reference, new date', keep: a, double: b });
     }
 
     const pending = await client.query(
@@ -76,9 +76,13 @@ export async function findDuplicates(client) {
 }
 
 export function describeDouble({ kind, keep, double }) {
+  // Foreign currency and installment pairs are matched on another amount than the price.
+  const differs = Math.abs(Number(keep.price) - Number(double.price)) > 0.01
+    ? `\n  CHECK, amounts differ: probable double ${double.price}, kept purchase ${keep.price}`
+    : '';
   return `${kind}: ${double.date}  ${double.name}  ${double.price}  card ${double.account_number || '-'} (${double.vendor})\n` +
     `  probable double: ${double.identifier}\n` +
-    `  kept purchase:   ${keep.identifier} (${keep.date})`;
+    `  kept purchase:   ${keep.identifier} (${keep.date})` + differs;
 }
 
 /** How many doubles each company has, and what they add up to. */

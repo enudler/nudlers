@@ -52,6 +52,36 @@ describe('find-duplicates report', () => {
         expect(found.map(f => [f.double.identifier, f.keep.identifier])).toEqual([['p4', '111']]);
     });
 
+    it('never pairs a pending refund with the purchase it refunds', async () => {
+        const c = db.client;
+        await c.query('DELETE FROM transactions');
+        const row = { vendor: 'visaCal', original_amount: -100 };
+        await seed(c, { ...row, identifier: '111', date: '2025-03-01', price: -100 });
+        await seed(c, { ...row, identifier: 'refund', date: '2025-03-03', price: 100, status: 'pending' });
+
+        expect(await findDuplicates(c)).toEqual([]);
+    });
+
+    it('marks a pair whose amounts differ, and finds a next-day double of a longer name', async () => {
+        const c = db.client;
+        await c.query('DELETE FROM transactions');
+        const usd = { vendor: 'visaCal', original_amount: -10, original_currency: 'USD', date: '2025-03-04' };
+        await seed(c, { ...usd, identifier: 'p1', price: -10, status: 'pending' });
+        await seed(c, { ...usd, identifier: '222', price: -37.4 });
+        const at = { vendor: 'visaCal', name: 'Northern Lights Garden Supplies', date: '2025-03-11' };
+        const cut = 'Northern Lights Garden Su';
+        const hash = generateTransactionIdentifier(
+            { identifier: '111', date: '2025-03-12', description: cut, chargedAmount: -25 }, 'visaCal', '1234');
+        await seed(c, { ...at, identifier: '111' });
+        await seed(c, { ...at, identifier: hash, name: cut, date: '2025-03-12' });
+
+        const found = await findDuplicates(c);
+
+        expect(found.map(f => [f.double.identifier, f.keep.identifier])).toEqual([[hash, '111'], ['p1', '222']]);
+        expect(describeDouble(found[0])).not.toContain('amounts differ');
+        expect(describeDouble(found[1])).toContain('CHECK, amounts differ: probable double -10, kept purchase -37.4');
+    });
+
     it('matches names cut short, and sums each company', async () => {
         const c = db.client;
         await c.query('DELETE FROM transactions');
