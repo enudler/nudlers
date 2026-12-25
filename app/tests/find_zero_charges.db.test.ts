@@ -29,7 +29,7 @@ describe('find-zero-charges report', () => {
 
         const found = await findAffected(c);
 
-        expect(found.map(f => [f.kind, f.row.identifier])).toEqual([
+        expect(found.map((f: any) => [f.kind, f.row.identifier])).toEqual([
             ['waived fee', 'waived'],
             ['carried charge', 'carried']
         ]);
@@ -44,6 +44,6 @@ describe('find-zero-charges report', () => {
     it.each([['הנחה 100%', -20], ['הנחה של 1,250.00', -1250]])('reads the memo "%s"', async (memo, price) => {
         await seed(db.client, { identifier: memo, name: 'עמלת כרטיס', date: '2025-04-01', price, memo });
         const found = await findAffected(db.client);
-        expect(found.map(f => f.row.identifier)).toContain(memo);
+        expect(found.map((f: any) => f.row.identifier)).toContain(memo);
     });
 });
