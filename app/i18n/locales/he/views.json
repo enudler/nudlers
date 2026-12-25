@@ -161,7 +161,10 @@
     "snackbarRecurringAdded": "התשלום הקבוע נוסף",
     "snackbarFailedAddRecurring": "הוספת התשלום הקבוע נכשלה",
     "snackbarExcludedFromProjections": "\"{{name}}\" הוחרג מתחזיות התשלומים הקבועים",
-    "snackbarFailedExclude": "החרגת התשלום הקבוע נכשלה"
+    "snackbarFailedExclude": "החרגת התשלום הקבוע נכשלה",
+    "errorName": "הזינו שם",
+    "errorAmount": "הזינו סכום",
+    "errorDay": "הזינו יום שלם בין 1 ל-31"
   },
   "recurring": {
     "title": "תשלומים קבועים",

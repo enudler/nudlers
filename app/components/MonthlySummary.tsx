@@ -250,6 +250,7 @@ const MonthlySummary: React.FC = () => {
   const [budgetLimit, setBudgetLimit] = useState<number | null>(null);
   const [isEditingBudget, setIsEditingBudget] = useState(false);
   const [newBudgetLimit, setNewBudgetLimit] = useState<string>('');
+  const [limitAttempted, setLimitAttempted] = useState(false);
 
   // Category editing
 
@@ -296,6 +297,7 @@ const MonthlySummary: React.FC = () => {
   // Theme-aware styles
 
   const handleSaveBudget = async () => {
+    setLimitAttempted(true);
     const limit = parseFloat(newBudgetLimit);
     if (isNaN(limit) || limit <= 0) {
       showSnackbar(t('summary.snackbarInvalidBudget'), 'error');
@@ -1137,6 +1139,7 @@ const MonthlySummary: React.FC = () => {
                               size="small"
                               placeholder={t('summary.setBudgetPlaceholder')}
                               value={newBudgetLimit}
+                              error={newBudgetLimit === '' ? limitAttempted : !(parseFloat(newBudgetLimit) > 0)}
                               onChange={(e) => setNewBudgetLimit(e.target.value)}
                               autoFocus
                               type="number"
@@ -1185,6 +1188,7 @@ const MonthlySummary: React.FC = () => {
                             onClick={(e) => {
                               e.stopPropagation();
                               setIsEditingBudget(true);
+                              setLimitAttempted(false);
                             }}
                             sx={{ fontSize: '0.65rem', py: 0.25, borderRadius: '12px' }}
                           >

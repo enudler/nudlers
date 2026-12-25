@@ -161,7 +161,10 @@
     "snackbarRecurringAdded": "Recurring payment added",
     "snackbarFailedAddRecurring": "Failed to add recurring payment",
     "snackbarExcludedFromProjections": "\"{{name}}\" excluded from recurring projections",
-    "snackbarFailedExclude": "Failed to exclude recurring payment"
+    "snackbarFailedExclude": "Failed to exclude recurring payment",
+    "errorName": "Enter a name",
+    "errorAmount": "Enter an amount",
+    "errorDay": "Enter a whole day from 1 to 31"
   },
   "recurring": {
     "title": "Recurring Payments",
