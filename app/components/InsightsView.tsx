@@ -22,6 +22,7 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 
 import { logger } from '../utils/client-logger';
 import { useLocale } from '../context/LocaleContext';
+import BankCostsCard from './BankCostsCard';
 
 type AnomalyType = 'price_hike' | 'new_recurring' | 'category_spike';
 type Severity = 'low' | 'medium' | 'high';
@@ -164,6 +165,7 @@ const InsightsView: React.FC = () => {
                     {evaluating ? t('views:insights.evaluating') : t('views:insights.evaluateNow')}
                 </Button>
             </Stack>
+            <BankCostsCard />
             <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1, mb: 3 }}>
                 <FilterChip
                     label={`${t('views:insights.filterAll')} · ${items.length}`}
