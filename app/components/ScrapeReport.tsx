@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { TableVirtuoso } from 'react-virtuoso';
+import Alert from '@mui/material/Alert';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import Chip from '@mui/material/Chip';
@@ -42,6 +43,7 @@ export interface ScrapeReportSummary {
     cachedCategories?: number;
     ruleCategories?: number;
     scraperCategories?: number;
+    changedOwnerCards?: number;
 }
 
 interface ScrapeReportProps {
@@ -126,6 +128,12 @@ export default function ScrapeReport({ report, summary }: ScrapeReportProps) {
         scraperCategories: summary?.scraperCategories ?? reportStats.scraperCategories,
     };
 
+    const ownerChangedNotice = !!summary?.changedOwnerCards && (
+        <Alert severity="info" sx={{ mb: 3 }}>
+            {t('scrape:report.ownerChanged', { count: summary.changedOwnerCards })}
+        </Alert>
+    );
+
     const formatDuration = (seconds: number) => {
         if (seconds === undefined || seconds === null) return '--';
         const min = Math.floor(seconds / 60);
@@ -136,6 +144,7 @@ export default function ScrapeReport({ report, summary }: ScrapeReportProps) {
     if (reportData.length === 0) {
         return (
             <Box sx={{ width: '100%' }}>
+                {ownerChangedNotice}
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2, mb: 3 }}>
                     <Paper elevation={0} sx={{ p: 2, bgcolor: theme.palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.15)' : '#f0fdf4', border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.3)' : '#bbf7d0'}`, borderRadius: 3, textAlign: 'center' }}>
                         <Typography variant="h4" sx={{ color: theme.palette.mode === 'dark' ? '#4ade80' : '#166534', fontWeight: 700, mb: 0.5 }}>0</Typography>
@@ -307,6 +316,7 @@ export default function ScrapeReport({ report, summary }: ScrapeReportProps) {
 
     return (
         <Box sx={{ width: '100%', ...virtuosoStyles }}>
+            {ownerChangedNotice}
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 2, mb: 3 }}>
                 <Paper elevation={0} sx={{ p: 2, bgcolor: theme.palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.15)' : '#f0fdf4', border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.3)' : '#bbf7d0'}`, borderRadius: 3, textAlign: 'center' }}>
                     <Typography variant="h4" sx={{ color: theme.palette.mode === 'dark' ? '#4ade80' : '#166534', fontWeight: 700, mb: 0.5 }}>{stats.savedTransactions || 0}</Typography>

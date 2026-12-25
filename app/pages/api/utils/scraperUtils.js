@@ -655,7 +655,7 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
  */
 export async function checkCardOwnership(client, accountNumber, vendor, currentCredentialId) {
   const result = await client.query(
-    `SELECT co.id, vc.nickname, co.account_number 
+    `SELECT co.id, co.credential_id, vc.nickname, co.account_number 
      FROM card_ownership co 
      JOIN vendor_credentials vc ON co.credential_id = vc.id 
      WHERE co.account_number = $1 AND co.vendor = $2 AND co.credential_id != $3`,
@@ -694,13 +694,41 @@ export async function claimCardOwnership(client, accountNumber, vendor, credenti
 }
 
 /**
- * Insert a scrape audit row
+ * Whether the owner's newest sync succeeded and returned this account.
+ * True only with positive evidence: an inactive owner, or one whose newest sync
+ * failed or left no report, does not count.
+ * @param {any} client
+ * @param {number} ownerCredentialId
+ * @param {string} accountNumber
  */
-export async function insertScrapeAudit(client, triggeredBy, vendor, startDate, message = 'Scrape initiated') {
+export async function ownerStillReturns(client, ownerCredentialId, accountNumber) {
   const result = await client.query(
-    `INSERT INTO scrape_events (triggered_by, vendor, start_date, status, message)
-     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-    [triggeredBy, vendor, startDate, 'started', message]
+    `SELECT 1 FROM vendor_credentials vc
+     WHERE vc.id = $1 AND vc.is_active
+       AND (SELECT e.status = 'success' AND (e.report_json->'returnedAccounts') ? $2
+            FROM scrape_events e
+            WHERE e.report_json->>'credentialId' = $3::text
+            ORDER BY e.id DESC LIMIT 1)`,
+    [ownerCredentialId, String(accountNumber), String(ownerCredentialId)]
+  );
+  return result.rows.length > 0;
+}
+
+/**
+ * Insert a scrape audit row
+ * @param {any} client
+ * @param {string} triggeredBy
+ * @param {string} vendor
+ * @param {Date} startDate
+ * @param {string} [message]
+ * @param {number | null} [credentialId] - Kept in report_json, so a sync that
+ *   never writes its report still counts as this login's newest one.
+ */
+export async function insertScrapeAudit(client, triggeredBy, vendor, startDate, message = 'Scrape initiated', credentialId = null) {
+  const result = await client.query(
+    `INSERT INTO scrape_events (triggered_by, vendor, start_date, status, message, report_json)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+    [triggeredBy, vendor, startDate, 'started', message, credentialId != null ? { credentialId } : null]
   );
   return result.rows[0]?.id;
 }
@@ -1521,7 +1549,7 @@ export async function processScrapedAccounts({
   onTransactionProcessed = null,
   onAccountStarted = null
 }) {
-  /** @type {{ accounts: number; transactions: number; savedTransactions: number; duplicateTransactions: number; updatedTransactions: number; bankTransactions: number; cachedCategories: number; ruleCategories: number; scraperCategories: number; skippedCards: number; processedTransactions: any[] }} */
+  /** @type {{ accounts: number; transactions: number; savedTransactions: number; duplicateTransactions: number; updatedTransactions: number; bankTransactions: number; cachedCategories: number; ruleCategories: number; scraperCategories: number; skippedCards: number; changedOwnerCards: number; credentialId: number; returnedAccounts: string[]; processedTransactions: any[] }} */
   const stats = {
     accounts: 0,
     transactions: 0,
@@ -1533,11 +1561,16 @@ export async function processScrapedAccounts({
     ruleCategories: 0,
     scraperCategories: 0,
     skippedCards: 0,
+    changedOwnerCards: 0,
+    // Read back by ownerStillReturns from the stored report
+    credentialId,
+    returnedAccounts: [],
     processedTransactions: []
   };
 
   if (!accounts || !Array.isArray(accounts)) return stats;
   stats.accounts = accounts.length;
+  stats.returnedAccounts = accounts.map(account => String(account.accountNumber));
 
   // Ensure global category cache is loaded
   await loadCategoryCache(client);
@@ -1552,13 +1585,21 @@ export async function processScrapedAccounts({
       if (onAccountStarted && onAccountStarted(account) === false) break;
 
       const ownedByOther = await checkCardOwnership(client, account.accountNumber, companyId, credentialId);
-      if (ownedByOther) {
+      // A credit card is saved from whichever login returns it. Other vendors'
+      // references are not reliable enough to merge two logins' rows, so they stay
+      // with an owner that still returns the account.
+      if (ownedByOther && !CREDIT_CARD_VENDORS.includes(companyId) &&
+        await ownerStillReturns(client, ownedByOther.credential_id, account.accountNumber)) {
         logger.info({ accountNumber: account.accountNumber, ownedBy: ownedByOther }, '[Card Ownership] Skipping card - already owned by another credential');
         stats.skippedCards++;
         continue;
       }
 
       await claimCardOwnership(client, account.accountNumber, companyId, credentialId, account.balance);
+      if (ownedByOther) {
+        logger.info({ accountNumber: account.accountNumber, previousOwner: ownedByOther }, '[Card Ownership] Card changed owner');
+        stats.changedOwnerCards++;
+      }
 
       if (!account.txns || !Array.isArray(account.txns)) {
         logger.warn({

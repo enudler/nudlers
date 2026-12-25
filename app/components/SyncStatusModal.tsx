@@ -1349,7 +1349,7 @@ const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ open, onClose, width,
               </Button>
             </Box>
 
-            {sessionReport.length === 0 ? (
+            {sessionReport.length === 0 && !sessionSummary?.changedOwnerCards ? (
               <Typography variant="body2" sx={{ color: '#aaa', fontStyle: 'italic', textAlign: 'center', py: 4 }}>
                 {t('report.noNew')}
               </Typography>

@@ -86,6 +86,8 @@
     "completed": "Scraping completed successfully!"
   },
   "report": {
+    "ownerChanged_one": "{{count}} card changed owner",
+    "ownerChanged_other": "{{count}} cards changed owner",
     "stats": {
       "new": "New",
       "updated": "Updated",

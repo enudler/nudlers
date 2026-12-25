@@ -11,6 +11,7 @@ import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../context/LocaleContext';
+import { scrapeEventDetails } from '../utils/scrapeEventDetails';
 
 interface ScrapeEvent {
     id: number;
@@ -187,11 +188,7 @@ export default function ScrapeAuditView() {
                                         {row.vendor === 'whatsapp_summary' ? t('audit.fullMessageBody') : t('audit.scrapeResultDetails')}
                                     </Typography>
                                     <Typography variant="body2" component="pre" sx={{ whiteSpace: 'pre-wrap', fontFamily: 'monospace', overflowX: 'auto', fontSize: '0.8125rem' }}>
-                                        {row.vendor === 'whatsapp_summary' && row.report_json?.body
-                                            ? row.report_json.body
-                                            : row.report_json
-                                                ? JSON.stringify(row.report_json, null, 2)
-                                                : row.message}
+                                        {scrapeEventDetails(row)}
                                     </Typography>
                                 </Box>
                             );
