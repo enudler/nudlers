@@ -1,7 +1,7 @@
 import { getDB } from '../db';
 import logger from '../../../utils/logger.js';
 import { getAIClient, mapAIError } from '../../../utils/aiClient.js';
-import { isCardVendor, cardRowSql, categorySql, categorySpendSql } from '../../../utils/cardSpend.js';
+import { isCardVendor, isSpendRow, spendRowSql, categorySql, categorySpendSql } from '../../../utils/cardSpend.js';
 
 // Verify auth for AI chat endpoint.
 // If NUDLERS_API_KEY is set, require it as Authorization Bearer header.
@@ -29,9 +29,9 @@ CRITICAL RULES:
 4. Format amounts in ₪ (Israeli Shekel) with thousands separators
 5. Be specific with numbers and dates from the actual data
 6. If a query is unclear about dates, default to the current month
-7. Spending means card spending: rows from card companies only. Refunds lower it, and a negative amount is a net refund
+7. Spending means card spending: rows from card companies plus expenses entered by hand (such as cash). Card refunds lower it, and a negative amount is a net refund
 8. For spending totals use totalSpending or totalAmount from the tools; never add up the \`amount\` of transaction rows, which is unsigned
-9. Rows marked not_card_spending (bank accounts, manual entries) are not spending, although they answer questions about salary or transfers
+9. Rows of kind manual_expense were entered by hand and are part of spending. Rows marked not_card_spending (bank accounts, manual income) are not spending, although they answer questions about salary or transfers
 10. When there is spending in the Uncategorized category, report it as its own line
 
 You have access to these tools:
@@ -54,7 +54,7 @@ const tools = [
     type: 'function',
     function: {
       name: 'get_transactions',
-      description: 'Fetch transaction list from database, including bank and manual rows. Use this for detailed transaction analysis or finding specific transactions. Each row has a kind (card_purchase, card_refund, not_card_spending) and an unsigned amount; totalAmount is the card spending of all matching rows, with refunds subtracted.',
+      description: 'Fetch transaction list from database, including bank and manual rows. Use this for detailed transaction analysis or finding specific transactions. Each row has a kind (card_purchase, card_refund, manual_expense, not_card_spending) and an unsigned amount; totalAmount is the spending of all matching rows (card rows and manual expenses), with card refunds subtracted.',
       parameters: {
         type: 'object',
         properties: {
@@ -72,7 +72,7 @@ const tools = [
     type: 'function',
     function: {
       name: 'get_spending_by_category',
-      description: 'Get card spending grouped by category (refunds lower it; bank rows are not counted; purchases without a category are Uncategorized). Use this for category analysis, pie charts, or understanding where money goes.',
+      description: 'Get card spending, including manual expenses, grouped by category (refunds lower it; bank rows and manual income are not counted; purchases without a category are Uncategorized). Use this for category analysis, pie charts, or understanding where money goes.',
       parameters: {
         type: 'object',
         properties: {
@@ -86,7 +86,7 @@ const tools = [
     type: 'function',
     function: {
       name: 'get_monthly_comparison',
-      description: 'Compare card spending (refunds lower it) between two months or periods. Use for trend analysis.',
+      description: 'Compare card spending, including manual expenses (refunds lower it), between two months or periods. percentChange is null when the second period has no spending or a net refund. Use for trend analysis.',
       parameters: {
         type: 'object',
         properties: {
@@ -100,7 +100,7 @@ const tools = [
     type: 'function',
     function: {
       name: 'get_recurring_payments',
-      description: 'Get recurring card subscriptions and active card installment plans (bank standing orders are not included). Use to show fixed monthly card costs.',
+      description: 'Get recurring card and manual-expense subscriptions and active installment plans (bank standing orders are not included). Use to show fixed monthly costs.',
       parameters: {
         type: 'object',
         properties: {}
@@ -111,7 +111,7 @@ const tools = [
     type: 'function',
     function: {
       name: 'get_top_merchants',
-      description: 'Get card spending (refunds lower it) grouped by merchant/store name. Use to find where most money is spent.',
+      description: 'Get card spending, including manual expenses (refunds lower it), grouped by merchant/store name. Use to find where most money is spent.',
       parameters: {
         type: 'object',
         properties: {
@@ -126,7 +126,7 @@ const tools = [
     type: 'function',
     function: {
       name: 'search_transactions',
-      description: 'Search transactions by description. Use when user asks about specific merchant or type of spending. totalAmount is the card spending of all matches, with refunds subtracted.',
+      description: 'Search transactions by description. Use when user asks about specific merchant or type of spending. totalAmount is the spending of all matches (card rows and manual expenses), with card refunds subtracted.',
       parameters: {
         type: 'object',
         properties: {
@@ -152,13 +152,14 @@ function getDefaultDates() {
 
 // Over all matching rows, not only the page returned by LIMIT
 const MATCH_TOTALS_SQL = `
-  SUM(price) FILTER (WHERE ${cardRowSql()}) OVER() as card_price,
-  COUNT(*) FILTER (WHERE ${cardRowSql()}) OVER() as card_count`;
+  SUM(price) FILTER (WHERE ${spendRowSql()}) OVER() as spend_price,
+  COUNT(*) FILTER (WHERE ${spendRowSql()}) OVER() as spend_count`;
 
 function toTransaction(row) {
   const price = parseFloat(row.price);
   let kind = 'not_card_spending';
   if (isCardVendor(row.vendor)) kind = price > 0 ? 'card_refund' : 'card_purchase';
+  else if (isSpendRow(row)) kind = 'manual_expense';
   return {
     name: row.name,
     amount: Math.abs(price),
@@ -170,9 +171,9 @@ function toTransaction(row) {
 }
 
 function matchTotals(rows) {
-  const spent = 0 - (parseFloat(rows[0]?.card_price) || 0);
-  const cardCount = parseInt(rows[0]?.card_count, 10) || 0;
-  return { spent, cardCount };
+  const spent = 0 - (parseFloat(rows[0]?.spend_price) || 0);
+  const spendCount = parseInt(rows[0]?.spend_count, 10) || 0;
+  return { spent, spendCount };
 }
 
 async function getTransactions({ startDate, endDate, category, searchTerm, limit = 100, sortBy = 'date' }) {
@@ -224,14 +225,14 @@ async function getTransactions({ startDate, endDate, category, searchTerm, limit
       installment: r.installments_total > 1 ? `${r.installments_number}/${r.installments_total}` : null
     }));
 
-    const { spent, cardCount } = matchTotals(result.rows);
+    const { spent, spendCount } = matchTotals(result.rows);
 
     return {
       transactions,
       count: transactions.length,
       totalAmount: Math.round(spent),
       dateRange: { start, end },
-      averageTransaction: cardCount > 0 ? Math.round(spent / cardCount) : 0
+      averageTransaction: spendCount > 0 ? Math.round(spent / spendCount) : 0
     };
   } finally {
     db.release();
@@ -290,7 +291,7 @@ async function getMonthlyComparison({ month1, month2 }) {
         ROUND(0 - SUM(price)) as total
       FROM transactions
       WHERE TO_CHAR(date, 'YYYY-MM') IN ($1, $2)
-        AND ${cardRowSql()}
+        AND ${spendRowSql()}
       GROUP BY 1, 2
       ORDER BY month, total DESC
     `, [m1, m2]);
@@ -323,7 +324,7 @@ async function getMonthlyComparison({ month1, month2 }) {
       difference: Math.round(month1Data.total - month2Data.total),
       percentChange: month2Data.total > 0
         ? Math.round(((month1Data.total - month2Data.total) / month2Data.total) * 100)
-        : 0,
+        : null,
       categoryComparison: categoryComparison.slice(0, 10)
     };
   } finally {
@@ -346,7 +347,7 @@ async function getRecurringPayments() {
           ) as rn
         FROM transactions
         WHERE installments_total > 1
-          AND ${cardRowSql()}
+          AND ${spendRowSql()}
       )
       SELECT * FROM latest WHERE rn = 1
       ORDER BY ABS(price) DESC
@@ -362,7 +363,7 @@ async function getRecurringPayments() {
       FROM transactions
       WHERE price < 0
         AND (installments_total IS NULL OR installments_total <= 1)
-        AND ${cardRowSql()}
+        AND ${spendRowSql()}
       GROUP BY LOWER(TRIM(name)), ABS(price), name, category
       HAVING COUNT(DISTINCT TO_CHAR(date, 'YYYY-MM')) >= 2
       ORDER BY ABS(price) DESC
@@ -419,7 +420,7 @@ async function getTopMerchants({ startDate, endDate, limit = 20 }) {
         ROUND(0 - AVG(price)) as avg_transaction
       FROM transactions
       WHERE date >= $1::date AND date <= $2::date
-        AND ${cardRowSql()}
+        AND ${spendRowSql()}
       GROUP BY 1, 2
       ORDER BY total_spent DESC
       LIMIT $3

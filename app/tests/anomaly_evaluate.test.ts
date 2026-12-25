@@ -94,7 +94,7 @@ describe('evaluateAnomalies', () => {
         expect(summary.updated).toBe(1);
     });
 
-    it('gives the category spike detector card rows only', async () => {
+    it('gives the category spike detector spending rows only', async () => {
         const date = new Date().toISOString();
         mockClient.query
             .mockResolvedValueOnce({ rows: [] })
@@ -102,13 +102,17 @@ describe('evaluateAnomalies', () => {
                 rows: [
                     { vendor: 'max', name: 'Example Grocer', price: -100, category: 'Food', date },
                     { vendor: 'hapoalim', name: 'Example card bill', price: -5000, category: 'Food', date },
-                    { vendor: 'manual_cash', name: 'Example market', price: -70, category: 'Food', date },
+                    { vendor: 'manual', name: 'Example market', price: -70, category: 'Food', date },
+                    { vendor: 'manual', name: 'Example gift', price: 500, category: 'Food', date },
                 ],
             });
 
         await evaluateAnomalies();
 
-        expect(detectCategorySpikes).toHaveBeenCalledWith([{ category: 'Food', amount: -100, date }]);
+        expect(detectCategorySpikes).toHaveBeenCalledWith([
+            { category: 'Food', amount: -100, date },
+            { category: 'Food', amount: -70, date },
+        ]);
     });
 
     it('returns 0 detected when there is nothing notable in the data', async () => {

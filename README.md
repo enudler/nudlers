@@ -123,7 +123,7 @@ Set budgets by category and track them in real-time.
 - **Period-End Forecast** — Spent so far plus the typical (median) spend in the rest of the last 3 periods; needs those 3 periods of history and starts on day 7
 - **Over-Budget Marks** — Categories and totals that are over budget, or expected to pass it, are marked in the budget view
 
-Budgets cover card and manual transactions, not bank-account debits.
+Budgets cover card transactions and manual expenses, not manual income or bank-account debits.
  
 ### 📈 Smart Balance Projection
 

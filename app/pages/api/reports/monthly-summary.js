@@ -1,7 +1,7 @@
 import { createApiHandler } from "../../../utils/apiHandler";
 import { getBillingCycleSql } from "../../../utils/transaction_logic";
 import { getBillingCycleStartDay } from "../utils/scraperUtils";
-import { cardRowSql, categorySql } from "../../../utils/cardSpend";
+import { spendRowSql, categorySql } from "../../../utils/cardSpend";
 
 const handler = createApiHandler({
   query: async (req, client) => {
@@ -59,14 +59,15 @@ const handler = createApiHandler({
     }
 
     if (excludeBankTransactions === 'true') {
-      // Card rows only: bank and manual rows are not card spending
-      whereClause += `${whereClause ? ' AND' : 'WHERE'} ${cardRowSql('t.')}`;
+      // Spending rows only: card rows and manual expenses
+      whereClause += `${whereClause ? ' AND' : 'WHERE'} ${spendRowSql('t.')}`;
     }
 
-    // Card spending as a signed amount: refunds lower it, bank rows add nothing
-    const cardExpensesSql = `COALESCE(0 - SUM(CASE WHEN ${cardRowSql('t.')} THEN t.price ELSE 0 END), 0)`;
-    // A card row categorized 'Bank' is already in card expenses
-    const bankRowSql = `t.category = 'Bank' AND NOT (${cardRowSql('t.')})`;
+    // Card spending as a signed amount, manual expenses included: refunds lower it,
+    // bank rows and manual income add nothing
+    const cardExpensesSql = `COALESCE(0 - SUM(CASE WHEN ${spendRowSql('t.')} THEN t.price ELSE 0 END), 0)`;
+    // A row categorized 'Bank' that is already in card expenses is not counted again
+    const bankRowSql = `t.category = 'Bank' AND NOT (${spendRowSql('t.')})`;
     const bankIncomeSql = `COALESCE(SUM(CASE WHEN ${bankRowSql} AND t.price > 0 THEN t.price ELSE 0 END), 0)`;
     const bankExpensesSql = `COALESCE(SUM(CASE WHEN ${bankRowSql} AND t.price < 0 THEN ABS(t.price) ELSE 0 END), 0)`;
 
@@ -138,7 +139,7 @@ const handler = createApiHandler({
           COUNT(*)::integer as count,
           COUNT(*) OVER() as total_count
         FROM transactions t
-        ${whereClause ? `${whereClause} AND` : 'WHERE'} ${cardRowSql('t.')}
+        ${whereClause ? `${whereClause} AND` : 'WHERE'} ${spendRowSql('t.')}
         GROUP BY ${categorySql('t.')}
         ORDER BY ${orderClause}
         LIMIT $${paramIndex} OFFSET $${paramIndex + 1}

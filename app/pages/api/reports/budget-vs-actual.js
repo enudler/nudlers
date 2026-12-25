@@ -1,6 +1,6 @@
 import { getDB } from "../db";
 import logger from '../../../utils/logger.js';
-import { cardRowSql, categorySql, categorySpendSql } from '../../../utils/cardSpend.js';
+import { spendRowSql, categorySql, categorySpendSql } from '../../../utils/cardSpend.js';
 
 import { getBillingCycleSql } from "../../../utils/transaction_logic";
 import { getBillingCycleStartDay } from "../utils/scraperUtils";
@@ -61,13 +61,13 @@ async function loadForecast(client, period, billingStartDay, budgetedCategories)
       installments_total
     FROM transactions
     WHERE ${whereSql}
-      AND ${cardRowSql()}
+      AND ${spendRowSql()}
   `, rowParams);
 
   const earliestResult = await client.query(`
     SELECT TO_CHAR(MIN(date), 'YYYY-MM-DD') as earliest
     FROM transactions
-    WHERE ${cardRowSql()}
+    WHERE ${spendRowSql()}
   `);
 
   const rowsOf = (key) => rowsResult.rows.filter(row => row.period_key === key);

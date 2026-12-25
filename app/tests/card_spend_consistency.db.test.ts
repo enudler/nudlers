@@ -37,10 +37,10 @@ let mcp: Client;
 const range = { startDate: '2026-03-01', endDate: '2026-03-31' };
 const DAY = '2026-03-14';
 
-// Food: 100 - 30 = 70. Travel: a refund only, -20. Uncategorized: 10 + 5 + 3 = 18.
-// Bank (on a card): 40. Card spending: 108.
-const EXPECTED = { Food: 70, Travel: -20, Uncategorized: 18, Bank: 40 };
-const TOTAL = 108;
+// Food: 100 - 30 + 50 by hand = 120 (the manual income does not count). Travel: a refund only, -20. Uncategorized: 10 + 5 + 3 = 18.
+// Bank (on a card): 40. Card spending: 158.
+const EXPECTED = { Food: 120, Travel: -20, Uncategorized: 18, Bank: 40 };
+const TOTAL = 158;
 
 // vendor, name, price, category, date, processed date
 const rows: [string, string, number, string | null, string?, string?][] = [
@@ -54,11 +54,14 @@ const rows: [string, string, number, string | null, string?, string?][] = [
     ['hapoalim', 'Example salary', 9000, 'Salary'],
     ['hapoalim', 'Example card bill', -5000, null],
     ['hapoalim', 'Example transfer', -700, 'Transfers'],
-    ['manual_cash', 'Example market', -70, 'Food'],
+    ['manual', 'Example market', -50, 'Food'],
+    ['manual', 'Example gift', 500, 'Food'],
     // A purchase and its refund billed in different cycles
     ['max', 'Example Shop', -100, 'Home', '2026-01-05', '2026-01-15'],
     ['max', 'Example Shop', 30, 'Home', '2026-01-20', '2026-02-15']
 ];
+
+const accountOf = (vendor: string) => ({ hapoalim: '9999', manual: 'manual' }[vendor] ?? '1234');
 
 async function call(handler: any, query: Record<string, string>) {
     const response = { status: 200, body: undefined as any };
@@ -91,7 +94,7 @@ beforeAll(async () => {
         await db.client.query(
             `INSERT INTO transactions (identifier, vendor, date, processed_date, name, price, category, type, status, account_number)
              VALUES ($1, $2, $3, $4, $5, $6, $7, 'normal', 'completed', $8)`,
-            [`row-${index}`, vendor, date, processed, name, price, category, vendor === 'hapoalim' ? '9999' : '1234']
+            [`row-${index}`, vendor, date, processed, name, price, category, accountOf(vendor)]
         );
     }
     await db.client.query(`INSERT INTO budgets (category, budget_limit) VALUES ('Food', 500), ('Travel', 100)`);
@@ -127,10 +130,12 @@ describe('card spending is the same everywhere', () => {
         const sum = (digits: string, field: string) => cards
             .filter((c: any) => c.last4digits === digits)
             .reduce((total: number, c: any) => total + Number(c[field]), 0);
-        expect(sum('1234', 'card_expenses')).toBe(TOTAL);
+        expect(sum('1234', 'card_expenses')).toBe(TOTAL - 50);
         // The card row categorized 'Bank' is subtracted once
         expect(sum('1234', 'bank_expenses')).toBe(0);
-        expect(sum('1234', 'net_balance')).toBe(-TOTAL);
+        expect(sum('1234', 'net_balance')).toBe(-(TOTAL - 50));
+        // Manual expenses have their own row; the manual income adds nothing
+        expect(sum('nual', 'card_expenses')).toBe(50);
         expect(sum('9999', 'card_expenses')).toBe(0);
 
         const categories = (await get(monthlySummary, { ...range, groupBy: 'category' })).items;
@@ -139,6 +144,8 @@ describe('card spending is the same everywhere', () => {
         const merchants = (await get(monthlySummary, { ...range, groupBy: 'description', excludeBankTransactions: 'true' })).items;
         expect(merchants.reduce((sum: number, m: any) => sum - Number(m.amount), 0)).toBe(TOTAL);
         expect(-Number(merchants.find((m: any) => m.description === 'Example Grocer').amount)).toBe(70);
+        expect(-Number(merchants.find((m: any) => m.description === 'Example market').amount)).toBe(50);
+        expect(merchants.map((m: any) => m.description)).not.toContain('Example gift');
     });
 
     it('budget against actual', async () => {
@@ -163,6 +170,15 @@ describe('card spending is the same everywhere', () => {
         expect(merchants.reduce((sum: number, m: any) => sum + m.totalSpent, 0)).toBe(TOTAL);
         const comparison = await executeFunction('get_monthly_comparison', { month1: '2026-03', month2: '2026-01' }) as any;
         expect(comparison.month1.totalSpending).toBe(TOTAL);
+        // Nothing, or a net refund, to compare with: no percentage
+        await db.client.query(
+            `INSERT INTO transactions (identifier, vendor, date, processed_date, name, price, category, type, status)
+             VALUES ('lone-refund', 'max', '2025-07-10', '2025-07-10', 'Example Return', 25, 'Home', 'normal', 'completed')`
+        );
+        for (const month2 of ['2025-06', '2025-07']) {
+            const against = await executeFunction('get_monthly_comparison', { month1: '2026-03', month2 }) as any;
+            expect(against.percentChange).toBeNull();
+        }
     });
 
     it('the assistant marks purchases, refunds and bank rows', async () => {
@@ -171,14 +187,16 @@ describe('card spending is the same everywhere', () => {
         expect(kinds['Example Grocer 100']).toBe('card_purchase');
         expect(kinds['Example Grocer 30']).toBe('card_refund');
         expect(kinds['Example salary 9000']).toBe('not_card_spending');
+        expect(kinds['Example market 50']).toBe('manual_expense');
+        expect(kinds['Example gift 500']).toBe('not_card_spending');
     });
 
     it('the MCP tools', async () => {
         const breakdown = await mcpText('get_category_breakdown', range);
-        expect(breakdown).toMatch(/Food: [^\n]*70\.00/);
+        expect(breakdown).toMatch(/Food: [^\n]*120\.00/);
         expect(breakdown).toMatch(/Travel: net refund of [^\n]*20\.00/);
         expect(breakdown).toMatch(/Uncategorized: [^\n]*18\.00/);
-        expect(breakdown).toMatch(/Total Spending: [^\n]*108\.00/);
+        expect(breakdown).toMatch(/Total Spending: [^\n]*158\.00/);
 
         expect(await mcpText('get_category_expenses', { ...range, category: 'Uncategorized' }))
             .toMatch(/Total Spent: [^\n]*18\.00[^\n]*\(4 transactions\)/);
@@ -187,7 +205,7 @@ describe('card spending is the same everywhere', () => {
         expect(travel).toContain('(refund)');
 
         const budgets = await mcpText('get_budgets', { billingCycle: '2026-03' });
-        expect(budgets).toMatch(/Food: [^\n]*70\.00/);
+        expect(budgets).toMatch(/Food: [^\n]*120\.00/);
         expect(budgets).toMatch(/Travel: net refund of/);
         expect(budgets).toMatch(/Uncategorized \(no budget\): [^\n]*18\.00/);
     });
@@ -195,16 +213,17 @@ describe('card spending is the same everywhere', () => {
     it('the daily message, with and without AI', async () => {
         await buildDailySummary();
         const { prompt } = vi.mocked(generateText).mock.calls.at(-1)![0] as { prompt: string };
-        expect(prompt).toContain('*Food:* ₪70/₪500');
+        expect(prompt).toContain('*Food:* ₪120/₪500');
         expect(prompt).toContain('ללא קטגוריה: ₪18');
-        expect(prompt).toContain('*הוצאות:* ₪108');
+        expect(prompt).toContain('*הוצאות:* ₪158');
         expect(prompt).toContain('Example Grocer - ₪30 (Food) (זיכוי)');
         expect(prompt).not.toContain('Example salary');
-        expect(prompt).not.toContain('Example market');
+        expect(prompt).toContain('Example market - ₪50 (Food)');
+        expect(prompt).not.toContain('Example gift');
 
         vi.mocked(generateText).mockRejectedValueOnce(Object.assign(new Error('no key'), { code: 'AI_API_KEY_MISSING' }));
         const { text } = await buildDailySummary();
-        expect(text).toContain('₪108');
+        expect(text).toContain('₪158');
         expect(text).toContain('ללא קטגוריה: ₪18');
         expect(text).not.toContain('Example card bill');
     });
@@ -230,5 +249,50 @@ describe('card spending is the same everywhere', () => {
         // By category, so the bank row without one is listed too; callers mark or drop it
         expect(found.map((t: any) => t.name).sort())
             .toEqual(['Example Cafe', 'Example Kiosk', 'Example Stall', 'Example card bill']);
+    });
+});
+
+// Replaces the fixture above, so it stays last
+describe('a card purchase, a card refund, manual rows and a bank row', () => {
+    beforeAll(async () => {
+        await db.client.query('DELETE FROM transactions');
+        const scenario: [string, string, number][] = [
+            ['max', 'Example purchase', -100],
+            ['max', 'Example refund', 30],
+            ['manual', 'Example cash', -50],
+            ['manual', 'Example income', 500],
+            ['hapoalim', 'Example debit', -1000]
+        ];
+        for (const [index, [vendor, name, price]] of scenario.entries()) {
+            await db.client.query(
+                `INSERT INTO transactions (identifier, vendor, date, processed_date, name, price, category, type, status, account_number)
+                 VALUES ($1, $2, $3, $3, $4, $5, 'Food', 'normal', 'completed', $6)`,
+                [`scenario-${index}`, vendor, DAY, name, price, accountOf(vendor)]
+            );
+        }
+    });
+
+    it('is 120 in the budget, monthly summary, assistant, MCP tools and daily message', async () => {
+        expect((await get(budgetVsActual, range)).totals.actual).toBe(120);
+
+        for (const groupBy of ['last4digits', 'vendor']) {
+            const items = (await get(monthlySummary, { ...range, groupBy })).items;
+            expect(items.reduce((sum: number, row: any) => sum + Number(row.card_expenses), 0)).toBe(120);
+        }
+
+        expect((await executeFunction('get_spending_by_category', range) as any).totalSpending).toBe(120);
+        expect((await executeFunction('get_transactions', range) as any).totalAmount).toBe(120);
+
+        for (const args of [{}, { groupBy: 'last4digits' }, { groupBy: 'description' }]) {
+            expect(await mcpText('get_monthly_summary', { ...range, ...args })).toMatch(/Total Card Expenses: [^\n]*120\.00/);
+        }
+        expect(await mcpText('get_category_breakdown', range)).toMatch(/Total Spending: [^\n]*120\.00/);
+        expect(await mcpText('get_category_expenses', { ...range, category: 'Food' })).toMatch(/Total Spent: [^\n]*120\.00/);
+
+        await buildDailySummary();
+        const { prompt } = vi.mocked(generateText).mock.calls.at(-1)![0] as { prompt: string };
+        expect(prompt).toContain('*הוצאות:* ₪120');
+        vi.mocked(generateText).mockRejectedValueOnce(Object.assign(new Error('no key'), { code: 'AI_API_KEY_MISSING' }));
+        expect((await buildDailySummary()).text).toContain('₪120');
     });
 });

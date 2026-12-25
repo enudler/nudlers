@@ -80,6 +80,7 @@
     "unassignedCards": "כרטיסים לא משויכים",
     "customBank": "בנק מותאם",
     "modalTitleAllCardExpenses": "כל הוצאות האשראי",
+    "manualExpenses": "הוצאות ידניות",
     "modalTitleBankActivity": "{{name}} (פעילות בנק)",
     "modalTitleCardsLinkedTo": "כרטיסים מקושרים ל-{{name}}",
     "modalTitleAccountEnding": "חשבון המסתיים ב-{{last4}}",

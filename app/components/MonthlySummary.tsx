@@ -36,7 +36,7 @@ import { useDateSelection, DateRangeMode } from '../context/DateSelectionContext
 import { logger } from '../utils/client-logger';
 import { BankCheckTransaction } from '../utils/transactionUtils';
 import { BANK_VENDORS } from '../utils/constants';
-import { isCardVendor } from '../utils/cardSpend';
+import { MANUAL_VENDOR, isCardVendor, isSpendRow } from '../utils/cardSpend';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../context/LocaleContext';
 
@@ -620,8 +620,9 @@ const MonthlySummary: React.FC = () => {
           }
 
           // 2. Is it a Credit Card? (Logic: NOT a bank AND has card_expenses, negative for a net refund)
-          // Bank transactions should never be counted as credit cards
-          const isCC = !isBank && cardExpenses !== 0;
+          // Bank transactions should never be counted as credit cards, and manual
+          // expenses have their own tile
+          const isCC = !isBank && transVendor !== MANUAL_VENDOR && cardExpenses !== 0;
 
           if (isCC) {
             // It's a card with expenses. Attribute to its linked bank.
@@ -783,7 +784,8 @@ const MonthlySummary: React.FC = () => {
 
 
 
-  const handleAllTransactionsClick = async () => {
+  // The period's spending rows that pass `keep`, in the transactions dialog
+  const showSpendingRows = async (title: string, keep: (row: { vendor?: string; price: number }) => boolean) => {
     if (dateRangeMode === 'custom') {
       if (!customStartDate || !customEndDate) return;
     } else {
@@ -805,12 +807,9 @@ const MonthlySummary: React.FC = () => {
       }
 
       const transactions = await response.json();
-      // Filter to only credit card transactions (not Bank)
-      const cardTransactions = transactions.filter((t: BankCheckTransaction) => isCardVendor(t.vendor));
-
       setModalData({
-        type: t('summary.modalTitleAllCardExpenses'),
-        data: cardTransactions,
+        type: title,
+        data: transactions.filter(keep),
         isBank: false
       });
       setIsModalOpen(true);
@@ -818,6 +817,14 @@ const MonthlySummary: React.FC = () => {
       logger.error('Error fetching all transactions', err);
     }
   };
+
+  // Only the rows that count: card rows and manual expenses
+  const handleAllTransactionsClick = () => showSpendingRows(t('summary.modalTitleAllCardExpenses'), isSpendRow);
+
+  const handleManualExpensesClick = () => showSpendingRows(
+    t('summary.manualExpenses'),
+    row => row.vendor === MANUAL_VENDOR && isSpendRow(row)
+  );
 
   const handleDateRangeModeChange = (mode: DateRangeMode) => {
     setDateRangeMode(mode);
@@ -941,11 +948,16 @@ const MonthlySummary: React.FC = () => {
     }
   };
 
-  // Card spending only: the server reports 0 for bank and manual rows. No bank check
+  // Card rows and manual expenses: the server reports 0 for bank rows and manual income. No bank check
   // here, so a card that shares its last four digits with an account is not dropped.
   const totals = useMemo(() => ({
     card_expenses: cardSummary.reduce((sum, card) => sum + card.card_expenses, 0)
   }), [cardSummary]);
+
+  // Manual expenses belong to no card or bank, so they are shown on their own
+  const manualExpenses = useMemo(() => cardSummary
+    .filter(card => card.transaction_vendor === MANUAL_VENDOR)
+    .reduce((sum, card) => sum + card.card_expenses, 0), [cardSummary]);
 
   // Update AI Assistant screen context when data changes
   useEffect(() => {
@@ -1364,7 +1376,7 @@ const MonthlySummary: React.FC = () => {
                                   const cardTransVendor = card.transaction_vendor;
                                   const cardVendor = cardVendorMap[card.last4digits];
                                   const isBankItem = (cardTransVendor && BANK_VENDORS.includes(cardTransVendor) && !card.card_vendor);
-                                  if (isBankItem) return false;
+                                  if (isBankItem || cardTransVendor === MANUAL_VENDOR) return false;
 
                                   if (bank.bank_account_id && card.bank_account_id) {
                                     return String(bank.bank_account_id) === String(card.bank_account_id);
@@ -1502,6 +1514,28 @@ const MonthlySummary: React.FC = () => {
                         </React.Fragment>
                       );
                     })}
+                    {manualExpenses !== 0 && (
+                      <Box
+                        onClick={handleManualExpensesClick}
+                        sx={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          p: 1.5,
+                          borderRadius: '16px',
+                          border: `1px solid ${theme.palette.divider}`,
+                          cursor: 'pointer',
+                          '&:hover': { borderColor: theme.palette.primary.main }
+                        }}
+                      >
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.8125rem' }}>
+                          {t('summary.manualExpenses')}
+                        </Typography>
+                        <Typography variant="subtitle1" sx={{ fontWeight: 800, fontSize: '0.9rem' }}>
+                          ₪{fmt(manualExpenses)}
+                        </Typography>
+                      </Box>
+                    )}
                   </Box>
                 </DndContext>
               </Box>
@@ -1637,8 +1671,8 @@ const MonthlySummary: React.FC = () => {
                         const results = await response.json();
                         setModalData({
                           type: t('summary.modalTitleCategory', { name: category }),
-                          // Card rows only, to match the number clicked
-                          data: results.filter((row: BankCheckTransaction) => isCardVendor(row.vendor)),
+                          // Spending rows only, to match the number clicked
+                          data: results.filter(isSpendRow),
                           isBank: false
                         });
                         setIsModalOpen(true);

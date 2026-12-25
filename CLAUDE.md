@@ -257,7 +257,7 @@ Vendors are categorized into:
 
 ### Card spending
 
-Every spending figure uses `app/utils/cardSpend.js`: rows from card companies only, minus the price as signed, so refunds lower it (a negative total is a net refund). Use `cardSpend`, `cardRowSql` or `categorySpendSql`; do not sum `price` or filter by category `Bank`/`Income` yourself. Purchases without a category are `Uncategorized`.
+Every spending figure uses `app/utils/cardSpend.js`: rows from card companies plus manual expenses (vendor `manual` with a price below 0, such as cash), minus the price as signed, so card refunds lower it (a negative total is a net refund). Manual rows with a price above 0 are income and never count, and bank rows never count. Use `cardSpend`, `isSpendRow`, `spendRowSql` or `categorySpendSql`; do not sum `price` or filter by category `Bank`/`Income` yourself. Purchases without a category are `Uncategorized`.
 
 ### Billing Cycle
 

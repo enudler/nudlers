@@ -3,7 +3,7 @@ import logger from './logger.js';
 import { getBillingCycleSql } from "./transaction_logic.js";
 import { format, subDays } from 'date-fns';
 import { generateText } from './aiClient.js';
-import { UNCATEGORIZED, cardRowSql, categorySpendSql } from './cardSpend.js';
+import { UNCATEGORIZED, spendRowSql, categorySpendSql } from './cardSpend.js';
 import { unwrapSettingValue } from './settingsValue.js';
 import { formatPlainSummary, formatSpent } from './summaryPlain.js';
 
@@ -105,7 +105,7 @@ export async function buildDailySummary() {
        FROM transactions
        WHERE (installments_number IS NULL OR installments_number = 1)
          AND date >= $1
-         AND ${cardRowSql()}
+         AND ${spendRowSql()}
        ORDER BY date DESC
        LIMIT 10`,
             [sevenDaysAgoStr]
@@ -200,7 +200,7 @@ export async function buildDailySummary() {
 
 💰 *סיכום הוצאות יומי* 💰
 
-1️⃣ *10 עסקאות אחרונות (אשראי בלבד):*
+1️⃣ *10 עסקאות אחרונות (אשראי והוצאות ידניות):*
 חובה להציג את כל 10 העסקאות הבאות ברשימה:
 ${last10Transactions}
 
@@ -279,7 +279,7 @@ async function getYesterdayTransactions(client, now) {
         const result = await client.query(
             `SELECT name, category, price, vendor FROM transactions
        WHERE date = $1 AND (installments_number IS NULL OR installments_number = 1)
-         AND ${cardRowSql()}
+         AND ${spendRowSql()}
        ORDER BY ABS(price) DESC`,
             [format(subDays(now, 1), 'yyyy-MM-dd')]
         );

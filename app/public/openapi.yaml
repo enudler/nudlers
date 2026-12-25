@@ -1057,7 +1057,7 @@ paths:
             enum: [description, last4digits, category]
         - name: excludeBankTransactions
           in: query
-          description: When true, filters out transactions originating from known bank vendors (e.g. hapoalim, leumi). Useful for isolating card-only expenses.
+          description: When true, keeps only the rows that count as spending (card company rows and manual expenses). Bank rows and manual income are left out.
           schema:
             type: boolean
             default: false
@@ -1109,6 +1109,7 @@ paths:
                           type: number
                         card_expenses:
                           type: number
+                          description: Card spending plus manual expenses, with card refunds subtracted
                         net_balance:
                           type: number
 
