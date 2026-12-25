@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vitest';
 import { getDB } from '../pages/api/db';
 import projection from '../pages/api/reports/projection';
 import recurringPayments from '../pages/api/reports/recurring-payments';
@@ -11,6 +11,16 @@ vi.mock('../utils/logger.js', () => ({
 }));
 
 let db: TestDatabase;
+let n = 0;
+
+const add = (name: string, price: number, ago: number, extra: Record<string, any> = {}) => seed(db.client, {
+    identifier: `r${++n}`, vendor: 'hapoalim', account_number: '1111', transaction_type: 'bank',
+    name, price, date: daysAgo(ago), processed_date: daysAgo(ago), category: null, ...extra
+});
+/** A purchase that the bank debit of `ago` days ago pays for. */
+const addPurchase = (price: number, ago: number) => add('Demo purchase', price, ago + 10, {
+    vendor: 'max', account_number: '5678', transaction_type: 'credit_card', processed_date: daysAgo(ago)
+});
 
 beforeAll(async () => {
     db = await createTestDatabase();
@@ -35,20 +45,13 @@ beforeAll(async () => {
         "INSERT INTO card_ownership (vendor, account_number, credential_id, linked_bank_account_id) VALUES ('max', '5678', $1, $1)",
         [login]);
 
-    let n = 0;
-    const add = (name: string, price: number, ago: number, extra: Record<string, any> = {}) => seed(c, {
-        identifier: `r${++n}`, vendor: 'hapoalim', account_number: '1111', transaction_type: 'bank',
-        name, price, date: daysAgo(ago), processed_date: daysAgo(ago), category: null, ...extra
-    });
     for (const ago of [80, 50, 20]) {
         await add('Demo salary', 9000, ago);
         await add('Demo rent', -3000, ago);
         await add('העברה לחיסכון', -700, ago);
         await add('העברה מהחשבון', 700, ago, { account_number: '2222' });
         await add('לאומי ויזה', -1234, ago);
-        await add('Demo purchase', -1250, ago + 10, {
-            vendor: 'max', account_number: '5678', transaction_type: 'credit_card', processed_date: daysAgo(ago)
-        });
+        await addPurchase(-1250, ago);
     }
 }, 90000);
 
@@ -72,5 +75,48 @@ describe('reports over bank rows', () => {
         const { recurring } = await get(recurringPayments, { type: 'recurring' });
         // The card purchase is the expense; the bill that pays for it is not.
         expect(recurring.map((item: any) => item.name).sort()).toEqual(['Demo purchase', 'Demo rent']);
+    });
+});
+
+describe('card bills per series', () => {
+    const MONTHS = [170, 140, 110, 80, 50, 20];
+
+    beforeEach(async () => { await db.client.query('DELETE FROM transactions'); });
+
+    async function names() {
+        const { projection: days } = await get(projection);
+        const { recurring } = await get(recurringPayments, { type: 'recurring' });
+        return {
+            forecast: new Set<string>(days.flatMap((day: any) => day.bankRecurring.map((item: any) => item.name))),
+            recurring: new Set<string>(recurring.map((item: any) => item.name))
+        };
+    }
+
+    it('leaves out the older bills of a card with a shorter history than the bank', async () => {
+        for (const ago of MONTHS) await add('לאומי ויזה', -5000, ago);
+        for (const ago of MONTHS.slice(-2)) await addPurchase(-5100, ago);
+
+        const { forecast, recurring } = await names();
+        expect([...forecast]).toEqual([]);
+        expect([...recurring]).not.toContain('לאומי ויזה');
+    });
+
+    it('still expects the bill of a card that stopped syncing', async () => {
+        for (const ago of MONTHS) await add('לאומי ויזה', -5000, ago);
+        // Only the newest bill has no purchases: one row alone could not recur.
+        for (const ago of MONTHS.slice(0, -1)) await addPurchase(-5100, ago);
+
+        const { forecast, recurring } = await names();
+        expect([...forecast]).toContain('לאומי ויזה');
+        expect([...recurring]).toContain('לאומי ויזה');
+    });
+
+    it('still expects a rent whose amount once equals a card total', async () => {
+        for (const ago of MONTHS) await add('Demo rent', -3000, ago);
+        await addPurchase(-3000, 20);
+
+        const { forecast, recurring } = await names();
+        expect([...forecast]).toContain('Demo rent');
+        expect([...recurring]).toContain('Demo rent');
     });
 });

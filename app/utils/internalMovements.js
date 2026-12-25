@@ -37,6 +37,10 @@ const last4 = row => String(row.account_number ?? '').slice(-4);
 const compare = (a, b) => String(a ?? '').localeCompare(String(b ?? ''));
 const byDate = (a, b) => compare(a.date, b.date) || compare(a.identifier, b.identifier) || compare(a.vendor, b.vendor);
 
+/** A bill that says so by name; a match on amount alone may be a coincidence. */
+const namesCardBill = name => Object.values(ISSUERS).some(issuer => issuer.test(name)) ||
+  (CARD_BRAND.test(name) && !FEE_WORD.test(name));
+
 /** Rule A: opposite amounts in two accounts, paired one to one, nearest first. */
 function ownTransfers(bankRows) {
   const looksLikeTransfer = row => TRANSFER_NAME.test(row.name || '') || TRANSFER_CATEGORIES.includes(row.category);
@@ -127,6 +131,33 @@ function cardBills({ debits, cardTotals, cards, linkedCredentialIds }) {
 }
 
 /**
+ * The latest debit of a card bill series (one account and name) decides for the earlier
+ * ones. Left out: older bills without stored purchases would else recur beside the
+ * card's own purchases. Kept, as when a card is no longer synced: the series stays
+ * whole, so it is still predicted. Two latest debits that differ change nothing.
+ */
+function followLatestBill(debits, skip) {
+  const series = new Map();
+  for (const debit of debits) {
+    if (!namesCardBill(debit.name || '')) continue;
+    const key = `${accountOf(debit)}|${debit.name.toLowerCase().trim()}`;
+    if (!series.has(key)) series.set(key, []);
+    series.get(key).push(debit);
+  }
+  for (const rows of series.values()) {
+    rows.sort(byDate);
+    const latest = rows[rows.length - 1].date;
+    const verdicts = new Set(rows.filter(row => row.date === latest).map(row => skip.has(keyOf(row))));
+    if (verdicts.size > 1) continue;
+    const leftOut = verdicts.has(true);
+    for (const row of rows) {
+      if (leftOut) skip.add(keyOf(row));
+      else skip.delete(keyOf(row));
+    }
+  }
+}
+
+/**
  * @param {object} data
  * @param {any[]} data.bankRows - identifier, vendor, account_number, name, category, price, date
  * @param {any[]} data.cardTotals - vendor, account_number, processed_date, total
@@ -139,7 +170,9 @@ export function findInternalMovements({ bankRows, cardTotals, cards, linkedCrede
   const transfers = ownTransfers(bankRows);
   const debits = bankRows.filter(row =>
     Number(row.price) < 0 && !transfers.has(keyOf(row)) && !classifyFee(row.name));
-  return new Set([...transfers, ...cardBills({ debits, cardTotals, cards, linkedCredentialIds })]);
+  const bills = cardBills({ debits, cardTotals, cards, linkedCredentialIds });
+  followLatestBill(debits, bills);
+  return new Set([...transfers, ...bills]);
 }
 
 /**

@@ -135,6 +135,41 @@ describe('card bills', () => {
         expect(skipped([debit], [total({ total: -1100 })], [card(null)], null)).toEqual([debit]);
     });
 
+    describe('a series of one name and account', () => {
+        const monthly = (name: string, overrides: Record<string, any> = {}) =>
+            ['2026-01-10', '2026-02-10', '2026-03-10'].map(date => bank({ name, date, ...overrides }));
+        const billed = (date: string) => total({ processed_date: date });
+
+        it.each(['לאומי ויזה', 'מקס איט'])('leaves out earlier bills of %s when the latest is one', (name) => {
+            const bills = monthly(name);
+            expect(skipped(bills, [billed('2026-03-10')])).toEqual(bills);
+        });
+
+        it.each(['לאומי ויזה', 'מקס איט'])('keeps every bill of %s when the latest is not matched', (name) => {
+            const bills = monthly(name);
+            expect(skipped(bills, [billed('2026-01-10'), billed('2026-02-10')])).toEqual([]);
+        });
+
+        it('keeps every bill for the forecast when the latest is of an unlinked card', () => {
+            const bills = monthly('לאומי ויזה');
+            const totals = [billed('2026-01-10'), total({ account_number: '9999', processed_date: '2026-03-10' })];
+            const cards = [card(1), card(null, { account_number: '9999' })];
+            expect(skipped(bills, totals, cards, [1])).toEqual([]);
+        });
+
+        it('does not follow a match on amount alone', () => {
+            const rents = monthly('Demo rent');
+            expect(skipped(rents, [billed('2026-03-10')])).toEqual([rents[2]]);
+        });
+
+        it('leaves another account and fees alone', () => {
+            const latest = bank({ name: 'לאומי ויזה' });
+            const elsewhere = bank({ name: 'לאומי ויזה', account_number: '2222', date: '2026-01-10' });
+            const fee = bank({ name: 'דמי כרטיס ויזה', date: '2026-01-10' });
+            expect(skipped([elsewhere, fee, latest], [billed('2026-03-10')])).toEqual([latest]);
+        });
+    });
+
     it('returns an empty set for empty inputs', () => {
         expect(findInternalMovements({ bankRows: [], cardTotals: [], cards: [] })).toEqual(new Set());
     });
