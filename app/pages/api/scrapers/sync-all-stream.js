@@ -21,6 +21,8 @@ import {
     checkScraperConcurrency,
 } from '../utils/scraperUtils';
 import { BANK_VENDORS } from '../../../utils/constants';
+import { classifyScrapeError } from '../utils/scraperErrors';
+import { formatFailureMessage } from '../utils/loginRefusal';
 import { lookbackDays } from '../../../utils/syncWindow.js';
 import { VaultLockedError } from '../utils/encryption';
 
@@ -204,7 +206,10 @@ export default async function handler(req, res) {
                     const result = await runScraper(client, scraperOptions, scraperCredentials, progressHandler, () => false);
 
                     if (!result.success) {
-                        throw new Error(result.errorMessage || 'Scraper failed');
+                        const failure = new Error(result.errorMessage || 'Scraper failed');
+                        failure._libResult = result;
+                        failure.capturedResponse = result.capturedResponse;
+                        throw failure;
                     }
 
                     const isBank = BANK_VENDORS.includes(account.vendor);
@@ -243,8 +248,14 @@ export default async function handler(req, res) {
 
                 } catch (scrapeError) {
                     lastError = scrapeError.message || 'Unknown error';
+                    const classified = classifyScrapeError({
+                        thrownError: scrapeError,
+                        libResult: scrapeError._libResult,
+                        capturedResponse: scrapeError.capturedResponse,
+                    });
 
-                    if (attempt < maxRetries) {
+                    // An OTP flow is bound to the browser session that started it.
+                    if (attempt < maxRetries && classified.retryable && !scrapeError._libResult?.otpPending) {
                         logger.warn({
                             vendor: account.vendor,
                             attempt,
@@ -252,20 +263,22 @@ export default async function handler(req, res) {
                             error: lastError
                         }, '[Sync All Stream] Account scrape failed, will retry');
                         continue; // Retry
-                    } else {
-                        // Final attempt failed
-                        logger.error({ vendor: account.vendor, error: lastError }, '[Sync All Stream] Account sync failed after all retries');
-                        if (auditId) {
-                            await updateScrapeAudit(client, auditId, 'failed', lastError);
-                        }
-                        sendSSE(res, 'account_error', {
-                            id: account.id,
-                            message: lastError,
-                            retriedAttempts: attempt
-                        });
-                        failedAccounts++;
-                        break;
                     }
+
+                    logger.error({
+                        vendor: account.vendor,
+                        error: lastError,
+                        classifiedType: classified.type
+                    }, '[Sync All Stream] Account sync failed');
+                    await updateScrapeAudit(client, auditId, 'failed', formatFailureMessage(classified), null, attempt);
+                    sendSSE(res, 'account_error', {
+                        id: account.id,
+                        message: classified.userMessage,
+                        type: classified.type,
+                        retriedAttempts: attempt
+                    });
+                    failedAccounts++;
+                    break;
                 }
             }
             // Continue to next account

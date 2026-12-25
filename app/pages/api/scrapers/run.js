@@ -25,6 +25,8 @@ import {
   processScrapedAccounts,
   checkScraperConcurrency,
 } from '../utils/scraperUtils';
+import { classifyScrapeError } from '../utils/scraperErrors';
+import { formatFailureMessage, isRefusedLogin } from '../utils/loginRefusal';
 
 const CompanyTypes = {
   hapoalim: 'hapoalim',
@@ -131,51 +133,55 @@ async function handler(req, res) {
 
         result = await runScraper(client, scraperOptions, scraperCredentials, onProgress);
 
-        // Success - break out of retry loop
-        if (result.success) {
-          if (attempt > 0) {
-            logger.info({ attempt }, '[Scraper Handler] Scrape succeeded after retry');
-          }
-          break;
-        } else {
-          // Scraper returned unsuccessful result - treat as error for retry
+        if (!result.success) {
+          // Treat an unsuccessful result as an error, so both are classified below
           const errorType = result.errorType || 'GENERIC';
-          const errorMsg = result.errorMessage || errorType || 'Scraping failed';
-          lastError = errorMsg;
-
-          if (attempt < maxRetries) {
-            logger.warn({ attempt, maxRetries, error: errorMsg }, '[Scraper Handler] Scrape unsuccessful, will retry');
-            continue;
-          } else {
-            // Final attempt failed
-            throw new Error(`${errorType}: ${errorMsg}`);
-          }
+          const failure = new Error(`${errorType}: ${result.errorMessage || errorType}`);
+          failure._libResult = result;
+          failure.capturedResponse = result.capturedResponse;
+          throw failure;
         }
+
+        // Success - break out of retry loop
+        if (attempt > 0) {
+          logger.info({ attempt }, '[Scraper Handler] Scrape succeeded after retry');
+        }
+        break;
 
       } catch (scrapeError) {
         lastError = scrapeError.message || 'Scraper exception';
+        const classified = classifyScrapeError({
+          thrownError: scrapeError,
+          libResult: scrapeError._libResult,
+          capturedResponse: scrapeError.capturedResponse,
+        });
 
-        if (attempt < maxRetries) {
+        if (attempt < maxRetries && classified.retryable && !scrapeError._libResult?.otpPending) {
           logger.warn({
             attempt,
             maxRetries,
             error: lastError
           }, '[Scraper Handler] Scrape failed, will retry');
           continue;
-        } else {
-          // Final attempt - update audit and throw
-          await updateScrapeAudit(client, auditId, 'failed', lastError);
-
-          // Handle common scraper errors
-          if (lastError.includes('JSON') || lastError.includes('Unexpected end of JSON') || lastError.includes('invalid json') || lastError.includes('GetFrameStatus') || lastError.includes('frame') || lastError.includes('timeout')) {
-            if (options.companyId === 'visaCal') {
-              throw new Error(`VisaCal API Error: The Cal website returned an invalid response. This may be due to temporary service issues or website changes. Try again in a few minutes. Error: ${lastError}`);
-            }
-            throw new Error(`API Error: Invalid response from ${options.companyId}. Try again later. Error: ${lastError}`);
-          }
-
-          throw new Error(lastError);
         }
+
+        // The outer catch writes this message to the history
+        if (isRefusedLogin(classified.type)) {
+          throw new Error(formatFailureMessage(classified));
+        }
+
+        // Final attempt - update audit and throw
+        await updateScrapeAudit(client, auditId, 'failed', lastError);
+
+        // Handle common scraper errors
+        if (lastError.includes('JSON') || lastError.includes('Unexpected end of JSON') || lastError.includes('invalid json') || lastError.includes('GetFrameStatus') || lastError.includes('frame') || lastError.includes('timeout')) {
+          if (options.companyId === 'visaCal') {
+            throw new Error(`VisaCal API Error: The Cal website returned an invalid response. This may be due to temporary service issues or website changes. Try again in a few minutes. Error: ${lastError}`);
+          }
+          throw new Error(`API Error: Invalid response from ${options.companyId}. Try again later. Error: ${lastError}`);
+        }
+
+        throw new Error(lastError);
       }
     }
 

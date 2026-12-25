@@ -20,6 +20,8 @@ import {
 } from '../pages/api/utils/scraperUtils.js';
 import { APP_SETTINGS_KEYS, FETCH_SETTING_SQL, BANK_VENDORS } from '../utils/constants.js';
 import { lookbackDays } from '../utils/syncWindow.js';
+import { classifyScrapeError } from '../pages/api/utils/scraperErrors.js';
+import { formatFailureMessage } from '../pages/api/utils/loginRefusal.js';
 
 
 // Standalone DB connection for the script
@@ -121,7 +123,10 @@ async function runBackgroundSync() {
                 const result = await runScraper(client, scraperOptions, scraperCredentials);
 
                 if (!result.success) {
-                    throw new Error(result.errorMessage || 'Scraping failed');
+                    const failure = new Error(result.errorMessage || 'Scraping failed');
+                    failure._libResult = result;
+                    failure.capturedResponse = result.capturedResponse;
+                    throw failure;
                 }
 
                 const stats = await processScrapedAccounts({
@@ -142,8 +147,13 @@ async function runBackgroundSync() {
                 logger.info({ vendor: companyId, savedCount, changedOwnerCards }, '[Background Sync] Account sync completed');
 
             } catch (err) {
-                logger.error({ vendor: companyId, error: err.message }, '[Background Sync] Account sync failed');
-                await updateScrapeAudit(client, auditId, 'failed', err.message);
+                const classified = classifyScrapeError({
+                    thrownError: err,
+                    libResult: err._libResult,
+                    capturedResponse: err.capturedResponse,
+                });
+                logger.error({ vendor: companyId, error: err.message, classifiedType: classified.type }, '[Background Sync] Account sync failed');
+                await updateScrapeAudit(client, auditId, 'failed', formatFailureMessage(classified));
             }
         }
 

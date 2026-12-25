@@ -22,6 +22,7 @@ import {
 } from '../utils/scraperUtils';
 import { VaultLockedError, decrypt, encrypt } from '../utils/encryption';
 import { classifyScrapeError, ScrapeErrorTypes } from '../utils/scraperErrors';
+import { formatFailureMessage } from '../utils/loginRefusal';
 
 const CompanyTypes = {
   hapoalim: 'hapoalim',
@@ -427,7 +428,7 @@ async function handler(req, res) {
               client,
               auditId,
               'failed',
-              `[${classified.type}] ${classified.originalMessage || scrapeError.message}`,
+              formatFailureMessage(classified),
               null,
               attempt,
             );
