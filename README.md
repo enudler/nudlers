@@ -731,7 +731,11 @@ npm run build
 npm start
 ```
 
-Database migrations run automatically on startup.
+Database migrations run automatically on startup. Back up your database before upgrading.
+
+Two identical purchases on the same day are both kept for Visa Cal, Max, Isracard, Amex and One Zero, which give each purchase its own reference. For all other banks they are still counted as one. Purchases that were merged before upgrading are generally not recovered.
+
+Do not roll back to a version older than the Isracard date fix ([#148](https://github.com/enudler/nudlers/pull/148)): it would import recent Isracard transactions a second time.
 
 ---
 
