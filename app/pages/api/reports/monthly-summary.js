@@ -1,7 +1,7 @@
 import { createApiHandler } from "../../../utils/apiHandler";
 import { getBillingCycleSql } from "../../../utils/transaction_logic";
 import { getBillingCycleStartDay } from "../utils/scraperUtils";
-import { BANK_VENDORS } from "../../../utils/constants";
+import { cardRowSql, categorySql } from "../../../utils/cardSpend";
 
 const handler = createApiHandler({
   query: async (req, client) => {
@@ -59,15 +59,16 @@ const handler = createApiHandler({
     }
 
     if (excludeBankTransactions === 'true') {
-      const bankExclusion = `t.vendor != ALL($${paramIndex}::text[])`;
-      params.push(BANK_VENDORS);
-      paramIndex++;
-      if (whereClause) {
-        whereClause += ` AND ${bankExclusion}`;
-      } else {
-        whereClause = `WHERE ${bankExclusion}`;
-      }
+      // Card rows only: bank and manual rows are not card spending
+      whereClause += `${whereClause ? ' AND' : 'WHERE'} ${cardRowSql('t.')}`;
     }
+
+    // Card spending as a signed amount: refunds lower it, bank rows add nothing
+    const cardExpensesSql = `COALESCE(0 - SUM(CASE WHEN ${cardRowSql('t.')} THEN t.price ELSE 0 END), 0)`;
+    // A card row categorized 'Bank' is already in card expenses
+    const bankRowSql = `t.category = 'Bank' AND NOT (${cardRowSql('t.')})`;
+    const bankIncomeSql = `COALESCE(SUM(CASE WHEN ${bankRowSql} AND t.price > 0 THEN t.price ELSE 0 END), 0)`;
+    const bankExpensesSql = `COALESCE(SUM(CASE WHEN ${bankRowSql} AND t.price < 0 THEN ABS(t.price) ELSE 0 END), 0)`;
 
     const credentialJoin = `
       LEFT JOIN card_ownership co ON t.vendor = co.vendor AND RIGHT(t.account_number, 4) = RIGHT(co.account_number, 4) AND (co.is_hidden = false OR co.is_hidden IS NULL)
@@ -97,11 +98,7 @@ const handler = createApiHandler({
         count: `COUNT(DISTINCT (t.identifier, t.vendor)) ${dir}, COALESCE(RIGHT(t.account_number, 4), 'Unknown') ASC`,
         transaction_count: `COUNT(DISTINCT (t.identifier, t.vendor)) ${dir}, COALESCE(RIGHT(t.account_number, 4), 'Unknown') ASC`,
         _default: `(
-          COALESCE(SUM(CASE WHEN t.category = 'Bank' AND t.price > 0 THEN t.price ELSE 0 END), 0) +
-          COALESCE(SUM(CASE WHEN t.category = 'Bank' AND t.price < 0 THEN ABS(t.price) ELSE 0 END), 0) +
-          COALESCE(SUM(
-            CASE WHEN COALESCE(t.category, 'Uncategorized') NOT IN ('Bank', 'Income') THEN ABS(t.price) ELSE 0 END
-          ), 0)
+          ${bankIncomeSql} + ${bankExpensesSql} + ${cardExpensesSql}
         ) ${dir}, COALESCE(RIGHT(t.account_number, 4), 'Unknown') ASC`,
       },
       _default: {
@@ -135,14 +132,14 @@ const handler = createApiHandler({
     } else if (groupBy === 'category') {
       sql = `
         SELECT 
-          COALESCE(NULLIF(t.category, ''), 'Uncategorized') as category,
+          ${categorySql('t.')} as category,
           COALESCE(SUM(t.price), 0)::numeric as total,
           COALESCE(SUM(t.price), 0)::numeric as amount,
           COUNT(*)::integer as count,
           COUNT(*) OVER() as total_count
         FROM transactions t
-        ${whereClause}
-        GROUP BY COALESCE(NULLIF(t.category, ''), 'Uncategorized')
+        ${whereClause ? `${whereClause} AND` : 'WHERE'} ${cardRowSql('t.')}
+        GROUP BY ${categorySql('t.')}
         ORDER BY ${orderClause}
         LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
       `;
@@ -151,20 +148,12 @@ const handler = createApiHandler({
         SELECT 
           COALESCE(RIGHT(t.account_number, 4), 'Unknown') as last4digits,
           COUNT(DISTINCT (t.identifier, t.vendor)) as transaction_count,
-          COALESCE(SUM(CASE WHEN t.category = 'Bank' AND t.price > 0 THEN t.price ELSE 0 END), 0)::numeric as bank_income,
-          COALESCE(SUM(CASE WHEN t.category = 'Bank' AND t.price < 0 THEN ABS(t.price) ELSE 0 END), 0)::numeric as bank_expenses,
-          COALESCE(SUM(
-            CASE WHEN COALESCE(t.category, 'Uncategorized') NOT IN ('Bank', 'Income') THEN ABS(t.price) ELSE 0 END
-          ), 0)::numeric as card_expenses,
+          ${bankIncomeSql}::numeric as bank_income,
+          ${bankExpensesSql}::numeric as bank_expenses,
+          ${cardExpensesSql}::numeric as card_expenses,
           COALESCE(SUM(CASE WHEN t.price > 0 THEN t.price ELSE 0 END), 0)::numeric as total_income,
           COALESCE(SUM(CASE WHEN t.price < 0 THEN ABS(t.price) ELSE 0 END), 0)::numeric as total_outflow,
-          (
-            COALESCE(SUM(CASE WHEN t.category = 'Bank' AND t.price > 0 THEN t.price ELSE 0 END), 0) -
-            COALESCE(SUM(CASE WHEN t.category = 'Bank' AND t.price < 0 THEN ABS(t.price) ELSE 0 END), 0) -
-            COALESCE(SUM(
-              CASE WHEN COALESCE(t.category, 'Uncategorized') NOT IN ('Bank', 'Income') THEN ABS(t.price) ELSE 0 END
-            ), 0)
-          )::numeric as net_balance,
+          (${bankIncomeSql} - ${bankExpensesSql} - ${cardExpensesSql})::numeric as net_balance,
           COALESCE(ba.id, vc.id) as bank_account_id,
           COALESCE(ba.nickname, co.custom_bank_account_nickname, vc.nickname) as bank_account_nickname,
           COALESCE(ba.bank_account_number, co.custom_bank_account_number, co.account_number) as bank_account_number,
@@ -190,11 +179,9 @@ const handler = createApiHandler({
             TO_CHAR(t.date, 'YYYY-MM') as month,
             t.vendor,
             vc.nickname as vendor_nickname,
-            COALESCE(SUM(CASE WHEN t.category = 'Bank' AND t.price > 0 THEN t.price ELSE 0 END), 0) as bank_income,
-            COALESCE(SUM(CASE WHEN t.category = 'Bank' AND t.price < 0 THEN ABS(t.price) ELSE 0 END), 0) as bank_expenses,
-            COALESCE(SUM(
-              CASE WHEN COALESCE(t.category, 'Uncategorized') NOT IN ('Bank', 'Income') THEN ABS(t.price) ELSE 0 END
-            ), 0) as card_expenses
+            ${bankIncomeSql} as bank_income,
+            ${bankExpensesSql} as bank_expenses,
+            ${cardExpensesSql} as card_expenses
           FROM transactions t
           ${credentialJoin}
           ${whereClause}

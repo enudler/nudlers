@@ -34,8 +34,9 @@ import { useSnackbar } from './hooks/useSnackbar';
 import SnackbarFeedback from './SnackbarFeedback';
 import { useDateSelection, DateRangeMode } from '../context/DateSelectionContext';
 import { logger } from '../utils/client-logger';
-import { isBankTransaction, BankCheckTransaction } from '../utils/transactionUtils';
+import { BankCheckTransaction } from '../utils/transactionUtils';
 import { BANK_VENDORS } from '../utils/constants';
+import { isCardVendor } from '../utils/cardSpend';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../context/LocaleContext';
 
@@ -541,7 +542,7 @@ const MonthlySummary: React.FC = () => {
         const cardResult: CardAPIResponse[] = cardResponseData.items || [];
         // Filter to include cards with expenses OR bank activity
         const cards: CardSummary[] = cardResult
-          .filter((c) => Number(c.card_expenses) > 0 || Number(c.bank_expenses) > 0 || Number(c.bank_income) > 0)
+          .filter((c) => Number(c.card_expenses) !== 0 || Number(c.bank_expenses) > 0 || Number(c.bank_income) > 0)
           .map((c) => ({
             last4digits: c.last4digits,
             card_expenses: Number(c.card_expenses),
@@ -618,9 +619,9 @@ const MonthlySummary: React.FC = () => {
             summary.net_flow = summary.income - summary.expenses;
           }
 
-          // 2. Is it a Credit Card? (Logic: NOT a bank AND has card_expenses)
+          // 2. Is it a Credit Card? (Logic: NOT a bank AND has card_expenses, negative for a net refund)
           // Bank transactions should never be counted as credit cards
-          const isCC = !isBank && cardExpenses > 0;
+          const isCC = !isBank && cardExpenses !== 0;
 
           if (isCC) {
             // It's a card with expenses. Attribute to its linked bank.
@@ -805,7 +806,7 @@ const MonthlySummary: React.FC = () => {
 
       const transactions = await response.json();
       // Filter to only credit card transactions (not Bank)
-      const cardTransactions = transactions.filter((t: BankCheckTransaction) => !isBankTransaction(t));
+      const cardTransactions = transactions.filter((t: BankCheckTransaction) => isCardVendor(t.vendor));
 
       setModalData({
         type: t('summary.modalTitleAllCardExpenses'),
@@ -869,7 +870,7 @@ const MonthlySummary: React.FC = () => {
       const transactions = await response.json();
 
       // Filter: Show ONLY Credit Card transactions (Exclude bank self-txns)
-      let ccTransactions = transactions.filter((t: BankCheckTransaction) => !isBankTransaction(t));
+      let ccTransactions = transactions.filter((t: BankCheckTransaction) => isCardVendor(t.vendor));
 
       // If unassigned, filter to only show transactions from unassigned cards
       if (!bank.bank_account_id) {
@@ -940,23 +941,11 @@ const MonthlySummary: React.FC = () => {
     }
   };
 
-  // Calculate totals from card summary (excluding bank accounts)
-  const totals = useMemo(() => {
-    return cardSummary.reduce(
-      (acc, card) => {
-        const cardVendor = cardVendorMap[card.last4digits];
-        const transVendor = card.transaction_vendor;
-        const isBank = (transVendor && BANK_VENDORS.includes(transVendor)) ||
-          (cardVendor && BANK_VENDORS.includes(cardVendor));
-
-        if (!isBank) {
-          acc.card_expenses += card.card_expenses;
-        }
-        return acc;
-      },
-      { card_expenses: 0 }
-    );
-  }, [cardSummary, cardVendorMap]);
+  // Card spending only: the server reports 0 for bank and manual rows. No bank check
+  // here, so a card that shares its last four digits with an account is not dropped.
+  const totals = useMemo(() => ({
+    card_expenses: cardSummary.reduce((sum, card) => sum + card.card_expenses, 0)
+  }), [cardSummary]);
 
   // Update AI Assistant screen context when data changes
   useEffect(() => {
@@ -1154,7 +1143,7 @@ const MonthlySummary: React.FC = () => {
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.25 }}>
                               <LinearProgress
                                 variant="determinate"
-                                value={Math.min((totals.card_expenses / budgetLimit) * 100, 100)}
+                                value={Math.max(0, Math.min((totals.card_expenses / budgetLimit) * 100, 100))}
                                 sx={{
                                   height: 4,
                                   borderRadius: 2,
@@ -1648,7 +1637,8 @@ const MonthlySummary: React.FC = () => {
                         const results = await response.json();
                         setModalData({
                           type: t('summary.modalTitleCategory', { name: category }),
-                          data: results,
+                          // Card rows only, to match the number clicked
+                          data: results.filter((row: BankCheckTransaction) => isCardVendor(row.vendor)),
                           isBank: false
                         });
                         setIsModalOpen(true);
