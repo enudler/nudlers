@@ -210,6 +210,97 @@ describe('SettingsModal saving', () => {
         expect(puts).toEqual([{ settings: { sync_days_back: 45 }, keepalive: true }]);
     });
 
+    /** Makes the next PUT wait until the returned function is called. */
+    const holdPut = () => {
+        let finish: () => void = () => { };
+        putQueue = [() => new Promise((resolve) => { finish = () => resolve(json({})); })];
+        return () => finish();
+    };
+
+    // onClose is a stub here, so the form stays usable as it is after reopening
+    const discardDuringSlowSave = async () => {
+        const view = await open();
+        const finish = holdPut();
+        type('sync_hour', '7');
+        await tick(1000);
+        type('scrape_retries', '');
+        await click('Close without saving');
+        return { ...view, finish };
+    };
+
+    it('sends an edit made after Close without saving while the old request runs', async () => {
+        const { finish } = await discardDuringSlowSave();
+        type('sync_days_back', '45');
+        await tick(1000);
+        expect(screen.queryByText('Saved')).toBeNull();
+
+        finish();
+        await tick();
+        expect(puts.map((p) => p.settings)).toEqual([{ sync_hour: 7 }, { sync_days_back: 45 }]);
+        expect(screen.getByText('Saved')).toBeTruthy();
+    });
+
+    it('closes only after the new edit is sent when Close is pressed while the old request runs', async () => {
+        const { finish, onClose } = await discardDuringSlowSave();
+        onClose.mockClear();
+        type('sync_days_back', '45');
+        await click('Close');
+        expect(onClose).not.toHaveBeenCalled();
+
+        finish();
+        await tick();
+        expect(puts.map((p) => p.settings)).toEqual([{ sync_hour: 7 }, { sync_days_back: 45 }]);
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends a value restored after Close without saving, not the one of the old request', async () => {
+        const { finish } = await discardDuringSlowSave();
+        type('sync_hour', '9');
+        type('sync_hour', '5');
+        expect(screen.queryByText('Saved')).toBeNull();
+
+        finish();
+        await tick();
+        expect(puts.map((p) => p.settings)).toEqual([{ sync_hour: 7 }, { sync_hour: 5 }]);
+        expect(field('sync_hour').value).toBe('5');
+    });
+
+    it('sends a key of a running request again when the page is hidden after it was changed back', async () => {
+        await open();
+        const finish = holdPut();
+        type('sync_days_back', '45');
+        await tick(1000);
+        type('sync_days_back', '14');
+        act(() => { window.dispatchEvent(new Event('pagehide')); });
+
+        expect(puts[1]).toEqual({ settings: { sync_days_back: 14 }, keepalive: true });
+        finish();
+        await tick();
+    });
+
+    it.each([
+        ['whatsapp_to', 'Enter number or group ID'],
+        ['telegram_to', 'Enter chat ID'],
+    ])('sends text typed into %s without Enter when the page is hidden', async (key, placeholder) => {
+        await open();
+        const input = screen.getByPlaceholderText(placeholder);
+        act(() => input.focus());
+        fireEvent.change(input, { target: { value: ' 15550000001 ' } });
+        act(() => { window.dispatchEvent(new Event('pagehide')); });
+
+        expect(puts).toEqual([{ settings: { [key]: '15550000001' }, keepalive: true }]);
+    });
+
+    it('sends nothing for blank recipient text when the page is hidden', async () => {
+        await open();
+        const input = screen.getByPlaceholderText('Enter number or group ID');
+        act(() => input.focus());
+        fireEvent.change(input, { target: { value: '   ' } });
+        act(() => { window.dispatchEvent(new Event('pagehide')); });
+
+        expect(puts).toHaveLength(0);
+    });
+
     it('sends a pending edit when unmounted', async () => {
         const { unmount } = await open();
         type('sync_days_back', '45');

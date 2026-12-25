@@ -193,7 +193,11 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
   const { locale, setLocale } = useLocale();
   const { isVaultLocked, startPasskeyRegistration, clearPasskeys, deletePasskey, fetchPasskeys, changePassphrase, passkeysCount, supportsWebAuthn } = useStatus();
   const { showNotification } = useNotification();
-  const { draft: settings, saved, status, invalid, load, update, flush, discard, hasUnsaved, getInvalid } = useSettingsAutoSave();
+  // commits text still being typed in a recipient field, which happens on blur
+  const commitTypedText = useCallback(() => {
+    if (open) (document.activeElement as HTMLElement | null)?.blur();
+  }, [open]);
+  const { draft: settings, saved, status, invalid, load, update, flush, discard, hasUnsaved, getInvalid } = useSettingsAutoSave(commitTypedText);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -327,8 +331,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
       onClose();
       return;
     }
-    // commits text still being typed in a recipient field (Esc does not blur it)
-    (document.activeElement as HTMLElement | null)?.blur();
+    // Esc does not blur the field
+    commitTypedText();
 
     closingRef.current = true;
     setClosing(true);
@@ -1144,7 +1148,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                     value={(settings.whatsapp_to || '').split(',').map(s => s.trim()).filter(Boolean)}
                     onChange={(_, newValue) => {
                       const tags = newValue as string[];
-                      update({ whatsapp_to: tags.join(',') });
+                      update({ whatsapp_to: tags.map((tag) => tag.trim()).filter(Boolean).join(',') });
                     }}
                     renderValue={(value, getItemProps) =>
                       value.map((option: string, index: number) => {
@@ -1321,7 +1325,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                     value={(settings.telegram_to || '').split(',').map(s => s.trim()).filter(Boolean)}
                     onChange={(_, newValue) => {
                       const tags = newValue as string[];
-                      update({ telegram_to: tags.join(',') });
+                      update({ telegram_to: tags.map((tag) => tag.trim()).filter(Boolean).join(',') });
                     }}
                     renderValue={(value, getItemProps) =>
                       value.map((option: string, index: number) => {

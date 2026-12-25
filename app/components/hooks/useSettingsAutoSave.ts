@@ -37,8 +37,9 @@ const sendPatch = async (patch: SettingsPatch): Promise<boolean> => {
 /**
  * Saves the settings form: debounced, only the changed keys, one request at a time.
  * A failed save keeps the edit and is retried by the next edit or `flush`.
+ * `beforePageHide` lets the form commit input it has not passed to `update` yet.
  */
-export function useSettingsAutoSave() {
+export function useSettingsAutoSave(beforePageHide?: () => void) {
     const [draft, setDraft] = useState<Settings | null>(null);
     const [saved, setSaved] = useState<Settings | null>(null);
     const [status, setStatus] = useState<SaveStatus>('idle');
@@ -51,6 +52,9 @@ export function useSettingsAutoSave() {
     // keys of a failed save, sent again even if the user has since restored the old value
     const unconfirmedRef = useRef(new Set<keyof Settings>());
     const discardCountRef = useRef(0);
+    const editedSinceDiscardRef = useRef(new Set<keyof Settings>());
+    // form values of the running request
+    const sendingRef = useRef<Partial<Settings> | null>(null);
     const hasSavedRef = useRef(false);
 
     const changeStatus = useCallback((next: SaveStatus) => {
@@ -75,6 +79,10 @@ export function useSettingsAutoSave() {
 
     const hasUnsent = useCallback(() => Object.keys(pending()?.patch ?? {}).length > 0, [pending]);
 
+    /** Keys the running request is about to overwrite with something else than the draft holds. */
+    const differingFromSending = useCallback(() => (Object.keys(sendingRef.current ?? {}) as (keyof Settings)[])
+        .filter((key) => draftRef.current?.[key] !== sendingRef.current?.[key]), []);
+
     const clearTimer = useCallback(() => {
         if (timerRef.current) clearTimeout(timerRef.current);
         timerRef.current = null;
@@ -89,15 +97,16 @@ export function useSettingsAutoSave() {
             for (let next = pending(); next && Object.keys(next.patch).length > 0; next = pending()) {
                 const { patch, sentForm } = next;
                 const keys = Object.keys(patch) as (keyof Settings)[];
-                const before = savedRef.current as Settings;
                 const discardCount = discardCountRef.current;
 
                 changeStatus('saving');
+                sendingRef.current = sentForm;
                 const ok = await sendPatch(patch);
+                sendingRef.current = null;
                 const discarded = discardCount !== discardCountRef.current;
 
                 if (!ok) {
-                    if (discarded) break;
+                    if (discarded) continue;
                     keys.forEach((key) => unconfirmedRef.current.add(key));
                     changeStatus('error');
                     return false;
@@ -108,12 +117,11 @@ export function useSettingsAutoSave() {
                 if (discarded) {
                     // the request could not be recalled: show what the server now holds
                     const current = { ...(draftRef.current as Settings) };
-                    keys.filter((key) => current[key] === before[key])
+                    keys.filter((key) => !editedSinceDiscardRef.current.has(key))
                         .forEach((key) => Object.assign(current, { [key]: sentForm[key] }));
                     changeDraft(current);
                 }
                 changeSaved({ ...(savedRef.current as Settings), ...sentForm });
-                if (discarded) break;
             }
             changeStatus(hasSavedRef.current ? 'saved' : 'idle');
             return true;
@@ -144,19 +152,22 @@ export function useSettingsAutoSave() {
     const update = useCallback((partial: Partial<Settings>) => {
         if (!draftRef.current) return;
         changeDraft({ ...draftRef.current, ...partial });
+        Object.keys(partial).forEach((key) => editedSinceDiscardRef.current.add(key as keyof Settings));
         // an error stays visible until the next attempt
         if (statusRef.current !== 'saving' && statusRef.current !== 'error') {
-            changeStatus(hasUnsent() ? 'pending' : hasSavedRef.current ? 'saved' : 'idle');
+            const unsent = hasUnsent() || differingFromSending().length > 0;
+            changeStatus(unsent ? 'pending' : hasSavedRef.current ? 'saved' : 'idle');
         }
         clearTimer();
         timerRef.current = setTimeout(() => { flush(); }, SAVE_DEBOUNCE_MS);
-    }, [changeDraft, changeStatus, clearTimer, flush, hasUnsent]);
+    }, [changeDraft, changeStatus, clearTimer, differingFromSending, flush, hasUnsent]);
 
     /** Drops everything that is not saved. */
     const discard = useCallback(() => {
         clearTimer();
         discardCountRef.current += 1;
         unconfirmedRef.current.clear();
+        editedSinceDiscardRef.current.clear();
         if (savedRef.current) changeDraft(savedRef.current);
         changeStatus('idle');
     }, [changeDraft, changeStatus, clearTimer]);
@@ -167,8 +178,12 @@ export function useSettingsAutoSave() {
 
     useEffect(() => {
         const handlePageHide = () => {
-            const next = pending();
-            if (!next || Object.keys(next.patch).length === 0) return;
+            beforePageHide?.();
+            if (!draftRef.current || !savedRef.current) return;
+            // a key restored while its request is running equals the saved value, but must still be sent
+            const force = new Set([...unconfirmedRef.current, ...differingFromSending()]);
+            const next = buildPatch(draftRef.current, savedRef.current, force);
+            if (Object.keys(next.patch).length === 0) return;
             // no time to wait for a running request: send right away
             putSettings(next.patch).catch((error) => logger.error('Failed to save settings', error as Error));
         };
@@ -184,7 +199,7 @@ export function useSettingsAutoSave() {
             window.removeEventListener('pagehide', handlePageHide);
             window.removeEventListener('beforeunload', handleBeforeUnload);
         };
-    }, [getInvalid, pending]);
+    }, [beforePageHide, differingFromSending, getInvalid]);
 
     useEffect(() => () => { flush(); }, [flush]);
 
