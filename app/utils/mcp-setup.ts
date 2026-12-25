@@ -726,7 +726,7 @@ export function createMcpServer() {
                     };
                 }
 
-                // The server returns card rows only; a positive total is a net refund
+                // The server returns card rows and manual expenses; a positive total is a net refund
                 const rows = response
                     .map((row) => ({ ...row, spent: 0 - (Number(row.total) || 0) }))
                     .filter((row) => row.spent !== 0)

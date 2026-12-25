@@ -36,7 +36,8 @@ import { useDateSelection, DateRangeMode } from '../context/DateSelectionContext
 import { logger } from '../utils/client-logger';
 import { BankCheckTransaction } from '../utils/transactionUtils';
 import { BANK_VENDORS } from '../utils/constants';
-import { MANUAL_VENDOR, isCardVendor, isSpendRow } from '../utils/cardSpend';
+import { MANUAL_VENDOR, isCardVendor } from '../utils/cardSpend';
+import { fetchAllTransactions, fetchSpendingRows } from '../utils/dialogRows';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../context/LocaleContext';
 
@@ -784,8 +785,8 @@ const MonthlySummary: React.FC = () => {
 
 
 
-  // The period's spending rows that pass `keep`, in the transactions dialog
-  const showSpendingRows = async (title: string, keep: (row: { vendor?: string; price: number }) => boolean) => {
+  // The period's spending rows, or only those of one vendor, in the transactions dialog
+  const showSpendingRows = async (title: string, vendor?: string) => {
     if (dateRangeMode === 'custom') {
       if (!customStartDate || !customEndDate) return;
     } else {
@@ -793,23 +794,12 @@ const MonthlySummary: React.FC = () => {
     }
 
     try {
-      let url: string;
-      if (billingCycle) {
-        url = `/api/transactions?billingCycle=${billingCycle}`;
-      } else {
-        url = `/api/transactions?startDate=${startDate}&endDate=${endDate}`;
-      }
+      const filters: Record<string, string> = billingCycle ? { billingCycle } : { startDate, endDate };
+      if (vendor) filters.vendor = vendor;
 
-
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error('Failed to fetch transactions');
-      }
-
-      const transactions = await response.json();
       setModalData({
         type: title,
-        data: transactions.filter(keep),
+        data: await fetchSpendingRows<ModalData['data'][number]>(filters),
         isBank: false
       });
       setIsModalOpen(true);
@@ -819,12 +809,9 @@ const MonthlySummary: React.FC = () => {
   };
 
   // Only the rows that count: card rows and manual expenses
-  const handleAllTransactionsClick = () => showSpendingRows(t('summary.modalTitleAllCardExpenses'), isSpendRow);
+  const handleAllTransactionsClick = () => showSpendingRows(t('summary.modalTitleAllCardExpenses'));
 
-  const handleManualExpensesClick = () => showSpendingRows(
-    t('summary.manualExpenses'),
-    row => row.vendor === MANUAL_VENDOR && isSpendRow(row)
-  );
+  const handleManualExpensesClick = () => showSpendingRows(t('summary.manualExpenses'), MANUAL_VENDOR);
 
   const handleDateRangeModeChange = (mode: DateRangeMode) => {
     setDateRangeMode(mode);
@@ -867,14 +854,7 @@ const MonthlySummary: React.FC = () => {
       // For unassigned cards, we don't add bankAccountId filter
       // We'll filter client-side based on which cards are unassigned
 
-      const url = `/api/transactions?${params.toString()}`;
-
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error('Failed to fetch transactions');
-      }
-
-      const transactions = await response.json();
+      const transactions = await fetchAllTransactions<BankCheckTransaction & ModalData['data'][number]>(params);
 
       // Filter: Show ONLY Credit Card transactions (Exclude bank self-txns)
       let ccTransactions = transactions.filter((t: BankCheckTransaction) => isCardVendor(t.vendor));
@@ -913,22 +893,18 @@ const MonthlySummary: React.FC = () => {
     }
 
     try {
-      let url: string;
+      const filters: Record<string, string> = { last4digits };
       if (dateRangeMode === 'custom') {
-        url = `/api/transactions?startDate=${customStartDate}&endDate=${customEndDate}&last4digits=${encodeURIComponent(last4digits)}`;
+        filters.startDate = customStartDate;
+        filters.endDate = customEndDate;
       } else if (dateRangeMode === 'billing') {
-        const billingCycle = `${selectedYear}-${selectedMonth}`;
-        url = `/api/transactions?billingCycle=${billingCycle}&last4digits=${encodeURIComponent(last4digits)}`;
+        filters.billingCycle = `${selectedYear}-${selectedMonth}`;
       } else {
-        url = `/api/transactions?startDate=${startDate}&endDate=${endDate}&last4digits=${encodeURIComponent(last4digits)}`;
+        filters.startDate = startDate;
+        filters.endDate = endDate;
       }
 
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error('Failed to fetch transactions');
-      }
-
-      const transactions = await response.json();
+      const transactions = await fetchAllTransactions<ModalData['data'][number]>(filters);
 
       // Determine if it's a bank account for the modal title
       const cardInfo = cardSummary.find(c => c.last4digits === last4digits);
@@ -1657,26 +1633,24 @@ const MonthlySummary: React.FC = () => {
                   }}>
                   <BudgetModule onViewTransactions={async (category) => {
                     try {
-                      let queryParams = `category=${encodeURIComponent(category)}`;
+                      const filters: Record<string, string> = { category };
                       if (dateRangeMode === 'custom' && customStartDate && customEndDate) {
-                        queryParams += `&startDate=${customStartDate}&endDate=${customEndDate}`;
+                        filters.startDate = customStartDate;
+                        filters.endDate = customEndDate;
                       } else if (dateRangeMode === 'billing' && selectedYear && selectedMonth) {
-                        queryParams += `&billingCycle=${selectedYear}-${selectedMonth}`;
+                        filters.billingCycle = `${selectedYear}-${selectedMonth}`;
                       } else if (startDate && endDate) {
-                        queryParams += `&startDate=${startDate}&endDate=${endDate}`;
+                        filters.startDate = startDate;
+                        filters.endDate = endDate;
                       }
 
-                      const response = await fetch(`/api/transactions?${queryParams}`);
-                      if (response.ok) {
-                        const results = await response.json();
-                        setModalData({
-                          type: t('summary.modalTitleCategory', { name: category }),
-                          // Spending rows only, to match the number clicked
-                          data: results.filter(isSpendRow),
-                          isBank: false
-                        });
-                        setIsModalOpen(true);
-                      }
+                      setModalData({
+                        type: t('summary.modalTitleCategory', { name: category }),
+                        // Spending rows only, to match the number clicked
+                        data: await fetchSpendingRows<ModalData['data'][number]>(filters),
+                        isBank: false
+                      });
+                      setIsModalOpen(true);
                     } catch (e) {
                       console.error("Failed to view category transactions", e);
                     }

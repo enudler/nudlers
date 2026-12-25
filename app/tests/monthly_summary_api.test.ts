@@ -79,7 +79,7 @@ describe('Monthly Summary API Endpoint', () => {
             expect(mockClient.query).toHaveBeenCalledTimes(1);
             const [sql] = mockClient.query.mock.calls[0];
 
-            // Card rows only, so bank and manual rows are left out
+            // Card rows and manual expenses only, so bank rows and manual income are left out
             expect(sql).toContain("t.vendor IN ('visaCal', 'max', 'isracard', 'amex')");
 
             // IMPORTANT: Should NOT contain category filtering (user requirement)
