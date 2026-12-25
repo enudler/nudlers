@@ -19,6 +19,7 @@ import {
     checkScraperConcurrency
 } from '../pages/api/utils/scraperUtils.js';
 import { APP_SETTINGS_KEYS, FETCH_SETTING_SQL, BANK_VENDORS } from '../utils/constants.js';
+import { lookbackDays } from '../utils/syncWindow.js';
 
 
 // Standalone DB connection for the script
@@ -59,7 +60,7 @@ async function runBackgroundSync() {
 
         // Get sync days back
         const daysBackRes = await client.query(FETCH_SETTING_SQL, [APP_SETTINGS_KEYS.SYNC_DAYS_BACK]);
-        const daysBack = parseInt(daysBackRes.rows[0]?.value) || 30;
+        const daysBack = daysBackRes.rows[0]?.value;
 
         // Get all active accounts
         const accountsResult = await client.query(`
@@ -106,7 +107,7 @@ async function runBackgroundSync() {
             const timeoutSetting = await getScraperTimeout(client, companyId);
 
             const startDate = new Date();
-            startDate.setDate(startDate.getDate() - daysBack);
+            startDate.setDate(startDate.getDate() - lookbackDays(companyId, daysBack));
 
             const scraperOptions = getScraperOptions(companyId, startDate, {
                 showBrowser: false,

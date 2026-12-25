@@ -22,6 +22,7 @@ import {
   CATEGORY_CACHE_LIMIT,
   HISTORY_CACHE_LIMIT
 } from '../../../utils/constants.js';
+import { minTimeout } from '../../../utils/syncWindow.js';
 import { generateTransactionIdentifier } from './transactionUtils.js';
 import { isTrustedVendor, getProviderId, direction, isOppositeDirection, pickBusinessMatch } from './providerIdentity.js';
 import {
@@ -1577,13 +1578,18 @@ export async function getLogHttpRequestsSetting(client) {
   return result.rows.length > 0 ? result.rows[0].value === true || result.rows[0].value === 'true' : false;
 }
 
-export async function getScraperTimeout(client) {
+/**
+ * The configured scraper time limit, raised to the company's minimum.
+ * @param {any} client
+ * @param {string} [vendor]
+ */
+export async function getScraperTimeout(client, vendor) {
   const result = await client.query(FETCH_SETTING_SQL, [APP_SETTINGS_KEYS.SCRAPER_TIMEOUT]);
   if (result.rows.length === 0 || result.rows[0].value === null || result.rows[0].value === undefined || result.rows[0].value === '') {
-    return DEFAULT_SCRAPER_TIMEOUT;
+    return minTimeout(vendor, DEFAULT_SCRAPER_TIMEOUT);
   }
   const val = parseInt(result.rows[0].value, 10);
-  return isNaN(val) ? DEFAULT_SCRAPER_TIMEOUT : val;
+  return minTimeout(vendor, isNaN(val) ? DEFAULT_SCRAPER_TIMEOUT : val);
 }
 
 export async function getBillingCycleStartDay(client) {

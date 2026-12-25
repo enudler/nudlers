@@ -21,6 +21,7 @@ import {
     checkScraperConcurrency,
 } from '../utils/scraperUtils';
 import { BANK_VENDORS } from '../../../utils/constants';
+import { lookbackDays } from '../../../utils/syncWindow.js';
 import { VaultLockedError } from '../utils/encryption';
 
 // Helper to send SSE messages to the local client
@@ -115,7 +116,7 @@ export default async function handler(req, res) {
 
         sendSSE(res, 'queue', queueData);
 
-        const { daysBack = 30 } = req.body;
+        const { daysBack } = req.body;
         const fetchCategoriesSetting = await getFetchCategoriesSetting(client);
         const updateCategoryOnRescrape = await getUpdateCategoryOnRescrapeSetting(client);
         const logHttpRequests = await getLogHttpRequestsSetting(client);
@@ -150,7 +151,7 @@ export default async function handler(req, res) {
             const timeoutSetting = await getScraperTimeout(client, account.vendor);
 
             const startDate = new Date();
-            startDate.setDate(startDate.getDate() - daysBack);
+            startDate.setDate(startDate.getDate() - lookbackDays(account.vendor, daysBack));
 
             const scraperOptions = {
                 ...getScraperOptions(account.vendor, startDate, {

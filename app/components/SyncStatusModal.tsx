@@ -232,6 +232,7 @@ const getVendorIcon = (vendor: string) => {
 
 import { useTheme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
+import { defaultSyncStartDate } from '../utils/syncWindow.js';
 import { useNotification } from './NotificationContext';
 import { useStatus } from '../context/StatusContext';
 import NDatePicker from './NDatePicker';
@@ -506,16 +507,11 @@ const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ open, onClose, width,
     setPendingSyncRequest({ accountId, vendor, nickname });
     try {
       const lastDate = await fetchLastTransactionDate(vendor);
-      const startDate = lastDate ? new Date(lastDate) : new Date();
-      const daysBack = status?.settings?.daysBack || 30;
-      startDate.setDate(startDate.getDate() - daysBack);
-      const computed = formatISODate(startDate);
+      const computed = formatISODate(defaultSyncStartDate(vendor, lastDate, status?.settings?.daysBack));
       setSyncOptionsStartDate(computed);
       setSyncOptionsDateError(validateSyncDate(computed));
     } catch {
-      const fallback = new Date();
-      fallback.setDate(fallback.getDate() - 30);
-      const computed = formatISODate(fallback);
+      const computed = formatISODate(defaultSyncStartDate(vendor, null, status?.settings?.daysBack));
       setSyncOptionsStartDate(computed);
       setSyncOptionsDateError(validateSyncDate(computed));
     } finally {
@@ -896,10 +892,7 @@ const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ open, onClose, width,
           computedStartDate = overrideStartDate;
         } else {
           const lastDate = await fetchLastTransactionDate(account.vendor);
-          const startDate = lastDate ? new Date(lastDate) : new Date();
-          const daysBack = status?.settings?.daysBack || 30;
-          startDate.setDate(startDate.getDate() - daysBack);
-          computedStartDate = formatISODate(startDate);
+          computedStartDate = formatISODate(defaultSyncStartDate(account.vendor, lastDate, status?.settings?.daysBack));
         }
 
         const credentials = prepareCredentials(account, account.vendor);
