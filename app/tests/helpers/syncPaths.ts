@@ -59,8 +59,8 @@ export async function resetAccounts(client: pg.Client, retries = 3) {
 
 export async function addAccount(client: pg.Client, nickname = 'Example card', vendor = 'max'): Promise<number> {
     const result = await client.query(
-        `INSERT INTO vendor_credentials (vendor, username, password, nickname)
-         VALUES ($1, 'enc:example-user', 'enc:example-pass', $2) RETURNING id`,
+        `INSERT INTO vendor_credentials (vendor, username, password, nickname, id_number, card6_digits)
+         VALUES ($1, 'enc:example-user', 'enc:example-pass', $2, 'enc:000000000', 'enc:000000') RETURNING id`,
         [vendor, nickname]
     );
     return result.rows[0].id;

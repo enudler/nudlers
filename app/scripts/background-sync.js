@@ -20,7 +20,7 @@ import {
 } from '../pages/api/utils/scraperUtils.js';
 import { APP_SETTINGS_KEYS, FETCH_SETTING_SQL, BANK_VENDORS } from '../utils/constants.js';
 import { lookbackDays } from '../utils/syncWindow.js';
-import { classifyScrapeError } from '../pages/api/utils/scraperErrors.js';
+import { classifyScrapeError, USER_MESSAGES } from '../pages/api/utils/scraperErrors.js';
 import { formatFailureMessage, recordRefusedLogin } from '../pages/api/utils/loginRefusal.js';
 
 
@@ -67,7 +67,7 @@ async function runBackgroundSync() {
         // Get all active accounts
         const accountsResult = await client.query(`
       SELECT id, vendor, username, password, id_number, card6_digits, nickname, bank_account_number,
-             updated_at::text AS version
+             updated_at::text AS version, login_refused_type
       FROM vendor_credentials
       WHERE is_active = true
       ORDER BY last_synced_at ASC NULLS FIRST, id ASC
@@ -86,6 +86,18 @@ async function runBackgroundSync() {
 
         for (const row of accountsResult.rows) {
             const companyId = row.vendor;
+
+            const startDate = new Date();
+            startDate.setDate(startDate.getDate() - lookbackDays(companyId, daysBack));
+
+            // Logging in again with a refused login can get the account blocked.
+            if (row.login_refused_type) {
+                logger.warn({ vendor: companyId, type: row.login_refused_type }, '[Background Sync] Login was refused, skipping account');
+                const skippedId = await insertScrapeAudit(client, 'background-sync', companyId, startDate, undefined, row.id);
+                const reason = USER_MESSAGES[row.login_refused_type] || USER_MESSAGES.UNKNOWN;
+                await updateScrapeAudit(client, skippedId, 'failed', `Skipped, no login attempted: ${reason} [${row.login_refused_type}]. Update the credentials or run a manual sync.`);
+                continue;
+            }
 
             logger.info({ vendor: companyId, nickname: row.nickname }, '[Background Sync] Syncing account');
 
@@ -108,9 +120,6 @@ async function runBackgroundSync() {
             }
 
             const timeoutSetting = await getScraperTimeout(client, companyId);
-
-            const startDate = new Date();
-            startDate.setDate(startDate.getDate() - lookbackDays(companyId, daysBack));
 
             const scraperOptions = getScraperOptions(companyId, startDate, {
                 showBrowser: false,

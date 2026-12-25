@@ -126,7 +126,7 @@ it('goes on to the next account when the refusal cannot be recorded', async () =
 });
 
 describe('editing the account', () => {
-    const saved = { vendor: 'max', nickname: 'Example card', username: 'example-user', id_number: '', card6_digits: '', bank_account_number: '', phone_number: '', password: '' };
+    const saved = { vendor: 'max', nickname: 'Example card', username: 'example-user', id_number: '000000000', card6_digits: '000000', bank_account_number: '', phone_number: '', password: '' };
 
     const edit = async (method: string, body: object) => {
         const id = await addAccount(db.client);
@@ -140,7 +140,7 @@ describe('editing the account', () => {
     it.each([
         ['password', { password: 'another-pass' }],
         ['username', { username: 'another-user' }],
-        ['card digits', { card6_digits: '000000' }],
+        ['card digits', { card6_digits: '111111' }],
         ['company', { vendor: 'visaCal' }]
     ])('clears the mark when the %s changes', async (_name, change) => {
         expect(await edit('PUT', { ...saved, ...change })).toBeNull();
