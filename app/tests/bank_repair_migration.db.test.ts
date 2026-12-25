@@ -8,7 +8,7 @@ import { BANK_VENDORS } from '../utils/constants.js';
 import { createTestDatabase, applyMigrations, type TestDatabase } from './helpers/postgres';
 import { seed, allRows } from './helpers/dedup';
 
-const MIGRATION = '018_repair_bank_rows.sql';
+const MIGRATION = '019_repair_bank_rows.sql';
 let db: TestDatabase;
 
 beforeAll(async () => {
@@ -61,6 +61,49 @@ describe(MIGRATION, () => {
         const byVendor = await read("identifier = 'by-vendor'");
         expect(byVendor).toHaveLength(BANK_VENDORS.length);
         expect(byVendor.filter(row => row.type !== 'bank' || row.billed !== '2025-03-15')).toEqual([]);
+    });
+
+    /** identifier, vendor, date, processed_date before and after */
+    type DayCase = [string, string, string, string, string];
+    // Every vendor keeps the old nightly sync's day, 10.
+    const NIGHTLY: DayCase[] = [
+        ['mercantile-10', 'mercantile', '2025-03-15', '2025-04-09', '2025-03-15'],
+        ['igud-10', 'igud', '2025-03-15', '2025-04-09', '2025-03-15']
+    ];
+    const DAY_TWO: DayCase[] = [
+        ['mercantile', 'mercantile', '2025-03-15', '2025-04-01', '2025-03-15'],
+        ['igud-on-2', 'igud', '2025-12-02', '2026-01-01', '2025-12-02'],
+        ['before-2', 'igud', '2025-03-01', '2025-04-01', '2025-04-01'],
+        ['other-bank', 'hapoalim', '2025-03-15', '2025-04-01', '2025-04-01']
+    ];
+    const DAY_TEN_ONLY: DayCase[] = [
+        ['day-2-shift', 'mercantile', '2025-03-15', '2025-04-01', '2025-04-01']
+    ];
+
+    it.each([
+        ['day 2', 2, [...NIGHTLY, ...DAY_TWO]],
+        ['day 2 saved as text', '2', DAY_TWO],
+        ['day 10', 10, [...NIGHTLY, ...DAY_TEN_ONLY]],
+        ['no setting', undefined, [...NIGHTLY, ...DAY_TEN_ONLY]],
+        ['a setting that is no number', 'soon', [...NIGHTLY, ...DAY_TEN_ONLY]],
+        ['a setting that is no day of the month', 45, [...NIGHTLY, ...DAY_TEN_ONLY]]
+    ])('restores mercantile and igud dates with %s', async (_label, setting, cases) => {
+        const c = db.client;
+        await c.query('DELETE FROM transactions');
+        await c.query("DELETE FROM app_settings WHERE key = 'billing_cycle_start_day'");
+        if (setting !== undefined) {
+            await c.query("INSERT INTO app_settings (key, value) VALUES ('billing_cycle_start_day', $1)",
+                [JSON.stringify(setting)]);
+        }
+        for (const [identifier, vendor, date, processed_date] of cases) {
+            await seed(c, { vendor, identifier, name: identifier, date, processed_date, transaction_type: 'credit_card' });
+        }
+
+        await applyMigrations(c, file => file === MIGRATION);
+
+        const { rows } = await c.query('SELECT identifier, processed_date::text AS billed FROM transactions');
+        expect(Object.fromEntries(rows.map(row => [row.identifier, row.billed])))
+            .toEqual(Object.fromEntries(cases.map(([identifier, , , , billed]) => [identifier, billed])));
     });
 
     it('covers every bank vendor of the app', () => {
