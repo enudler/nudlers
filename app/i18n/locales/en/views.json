@@ -5,7 +5,24 @@
     "showAll": "Show All Transactions",
     "showFavorites": "Show Favorites Only",
     "endOfPeriod": "That's all for this period ✨",
-    "unassigned": "Unassigned"
+    "unassigned": "Unassigned",
+    "addTransaction": "Add Transaction",
+    "addModal": {
+      "title": "Add Manual Transaction",
+      "fieldName": "Name",
+      "fieldAmount": "Amount",
+      "fieldAmountHelper": "Negative for an expense, positive for income",
+      "fieldDate": "Date",
+      "fieldCategory": "Category",
+      "fieldCategoryNone": "No category",
+      "fieldMemo": "Memo (optional)",
+      "save": "Add Transaction",
+      "saving": "Adding...",
+      "errorNameRequired": "Name is required",
+      "errorPriceInvalid": "Enter a valid amount",
+      "errorDateRequired": "Date is required",
+      "errorSaveFailed": "Failed to add transaction"
+    }
   },
   "insights": {
     "title": "Insights",
@@ -78,6 +95,7 @@
     "cardVendor": "Card Vendor",
     "unknownBank": "Unknown Bank",
     "unassignedCards": "Unassigned Cards",
+    "manualCashLabel": "Added Manual (Cash)",
     "customBank": "Custom Bank",
     "modalTitleAllCardExpenses": "All Card Expenses",
     "modalTitleBankActivity": "{{name}} (Bank Activity)",

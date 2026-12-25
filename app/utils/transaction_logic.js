@@ -23,7 +23,7 @@ export function getBillingCycleSql(startDay = 10, dateCol = 'date', processedDat
                 WHEN ${processedDateCol} IS NOT NULL AND ${processedDateCol} != ${dateCol}
                 THEN (
                     CASE 
-                        WHEN EXTRACT(DAY FROM ${processedDateCol}) > ${startDay} 
+                        WHEN EXTRACT(DAY FROM ${processedDateCol}) >= ${startDay}
                         THEN ${processedDateCol}
                         ELSE (${processedDateCol} - INTERVAL '1 month')
                     END
