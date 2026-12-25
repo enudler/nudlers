@@ -273,8 +273,7 @@ describe('installments', () => {
         const completed = purchase('111', { day, installments: { number: 1, total: 3 } });
         await sync(client, 'visaCal', [completed], credential);
         expect(await references()).toEqual(['111']);
-        // No resync here: the merged row keeps the earlier date and no longer matches the
-        // installment check, so the purchase is inserted again. It did so before #146 too.
+        await expectNoChange('visaCal', [completed]);
     });
 });
 

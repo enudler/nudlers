@@ -1,0 +1,203 @@
+/**
+ * Recognises a card purchase that the company sends again in another form: with a
+ * date one day away, or completed after it was pending. The stored row is then
+ * updated, so that what the user set on it survives.
+ *
+ * Credit cards only: banks do not have these cases.
+ */
+import { CREDIT_CARD_VENDORS } from '../../../utils/constants.js';
+import { generateTransactionIdentifier } from './transactionUtils.js';
+import { direction } from './providerIdentity.js';
+
+/** How far a completed purchase may be dated from its pending row. */
+export const PENDING_MAX_DAYS = 3;
+
+export function updatesPurchases(vendor) {
+  return CREDIT_CARD_VENDORS.includes(vendor);
+}
+
+export function normalizeName(name) {
+  return (name || '').trim().toLowerCase();
+}
+
+export function daysApart(a, b) {
+  return Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
+}
+
+function sameAmount(a, b) {
+  return a != null && b != null && Math.abs(Math.abs(Number(a)) - Math.abs(Number(b))) <= 0.01;
+}
+
+function samePrice(a, b) {
+  return a != null && b != null && Math.abs(Number(a) - Number(b)) <= 0.01;
+}
+
+function isOtherDirection(row, purchase) {
+  return direction(row.original_amount, row.price) * direction(purchase.originalAmount, purchase.price) < 0;
+}
+
+/**
+ * What the company sent for one account in this sync.
+ * @param {any[]} txns
+ * @param {string} vendor
+ * @param {string} accountNumber
+ * @param {(value: any) => string} dayOf - the calendar day a row is stored under
+ */
+export function buildSyncContext(txns, vendor, accountNumber, dayOf) {
+  const context = { references: [], stillPending: new Set(), completed: [] };
+  if (!updatesPurchases(vendor) || !Array.isArray(txns)) return context;
+
+  for (const txn of txns) {
+    if (!txn?.date) continue;
+    const entry = {
+      date: dayOf(txn.date),
+      name: normalizeName(txn.description),
+      price: txn.chargedAmount || txn.originalAmount || 0,
+      originalAmount: txn.originalAmount
+    };
+    if (txn.identifier) context.references.push({ ...entry, reference: String(txn.identifier) });
+    if (txn.status === 'pending') {
+      // A pending row is stored under its reference, or under the hash if it has none.
+      if (txn.identifier) context.stillPending.add(String(txn.identifier));
+      context.stillPending.add(generateTransactionIdentifier(txn, vendor, accountNumber));
+    } else {
+      context.completed.push(entry);
+    }
+  }
+  return context;
+}
+
+/**
+ * Whether a row that collides on its reference only by date is that same purchase,
+ * moved by a day. The caller has checked that the reference is the issuer's own.
+ */
+export function isRedated(row, purchase, context) {
+  if (daysApart(row.date, purchase.date) !== 1) return false;
+  if (String(row.account_number || '') !== String(purchase.accountNumber || '')) return false;
+  if (normalizeName(row.name) !== purchase.name) return false;
+  // Signed, so that a refund does not qualify.
+  if (!samePrice(row.price, purchase.price)) return false;
+  if ((row.installments_number || 1) !== (purchase.installmentsNumber || 1)) return false;
+  // Still sent with the stored date too: two purchases share the reference.
+  return !context?.references.some(sent =>
+    sent.reference === purchase.reference && sent.date === row.date &&
+    sent.name === purchase.name && samePrice(sent.price, row.price));
+}
+
+/** Whether the amounts allow `purchase`, a completed one, to be what a pending row became. */
+export function canReplacePending(row, purchase) {
+  // Later payments are charges of their own.
+  if ((purchase.installmentsNumber || 1) > 1) return false;
+  if (isOtherDirection(row, purchase)) return false;
+
+  const sameForeignAmount = !!row.original_currency && row.original_currency === purchase.originalCurrency &&
+    sameAmount(row.original_amount, purchase.originalAmount);
+  const rowTotal = row.installments_total || 1;
+
+  if (purchase.installmentsTotal > 1) {
+    // Pending holds the full price, payment 1 a part of it.
+    return (rowTotal <= 1 || rowTotal === purchase.installmentsTotal) &&
+      (sameAmount(row.price, purchase.originalAmount) || sameAmount(row.price, purchase.price) || sameForeignAmount);
+  }
+  return rowTotal <= 1 && (sameAmount(row.price, purchase.price) || sameForeignAmount);
+}
+
+/**
+ * The pending row that a completed purchase replaces, or null. Nearest date first.
+ */
+export async function findPendingRow(client, purchase, context) {
+  const result = await client.query(
+    `SELECT identifier, name, price, date::text AS date, category, category_source, original_amount, original_currency, installments_total, provider_id, account_number
+     FROM transactions
+     WHERE vendor = $1 AND COALESCE(account_number, '') = $2 AND status = 'pending'
+       AND LOWER(TRIM(name)) = $3 AND ABS(date - $4::date) <= ${PENDING_MAX_DAYS}
+     ORDER BY ABS(date - $4::date), date, identifier`,
+    [purchase.vendor, purchase.accountNumber || '', purchase.name, purchase.date]
+  );
+
+  return result.rows.find(row => {
+    // Claimed by another purchase's reference.
+    if (row.provider_id && row.provider_id !== purchase.providerId) return false;
+    if (!canReplacePending(row, purchase)) return false;
+    if (context?.stillPending.has(row.identifier)) return false;
+    // Keep the row for a completion that has its exact date and amount.
+    const isOwnKey = row.date === purchase.date && sameAmount(row.price, purchase.price);
+    return isOwnKey || !context?.completed.some(sent =>
+      sent.date === row.date && sent.name === purchase.name && sameAmount(sent.price, row.price) &&
+      !isOtherDirection(row, sent));
+  }) ?? null;
+}
+
+/**
+ * Turn a pending row into the completed purchase, in place. Notes, favourite and
+ * category stay; an empty category is filled.
+ * False if the row is no longer pending, or another row holds the new key.
+ */
+export async function promotePending(client, oldIdentifier, purchase) {
+  const result = await client.query(
+    `UPDATE transactions AS t SET
+       identifier = $3, date = $4, processed_date = $5, price = $6, original_amount = $7,
+       original_currency = $8, charged_currency = $9, type = $10, memo = $11, status = 'completed',
+       installments_number = $12, installments_total = $13,
+       provider_id = COALESCE($14, t.provider_id),
+       category = CASE WHEN COALESCE(LOWER(t.category), '') IN ('', 'n/a', 'uncategorized') THEN $15 ELSE t.category END,
+       category_source = CASE WHEN COALESCE(LOWER(t.category), '') IN ('', 'n/a', 'uncategorized') THEN $16 ELSE t.category_source END,
+       rule_matched = CASE WHEN COALESCE(LOWER(t.category), '') IN ('', 'n/a', 'uncategorized') THEN $17 ELSE t.rule_matched END
+     WHERE t.identifier = $1 AND t.vendor = $2 AND t.status = 'pending'
+       -- A unique violation would abort the whole sync.
+       AND NOT EXISTS (SELECT 1 FROM transactions o WHERE o.vendor = t.vendor AND o.identifier <> t.identifier
+         AND (o.identifier = $3 OR (o.date = $4::date AND LOWER(TRIM(o.name)) = LOWER(TRIM(t.name)) AND o.price = $6::numeric
+           AND COALESCE(o.account_number, '') = COALESCE(t.account_number, '')
+           AND COALESCE(o.provider_id, '') = COALESCE($14, t.provider_id, ''))))
+     RETURNING category, category_source`,
+    [oldIdentifier, purchase.vendor, purchase.identifier, purchase.rawDate, purchase.processedDate, purchase.price,
+      purchase.originalAmount, purchase.originalCurrency, purchase.chargedCurrency, purchase.type, purchase.memo,
+      purchase.installmentsNumber, purchase.installmentsTotal, purchase.providerId,
+      purchase.category, purchase.categorySource, purchase.ruleMatched]
+  );
+  return result.rows?.[0] ?? null;
+}
+
+/**
+ * Move a stored row to the date the company sends now. A completed row stays completed.
+ */
+export async function redate(client, identifier, purchase) {
+  await client.query(
+    `UPDATE transactions SET date = $1, processed_date = $2,
+       status = CASE WHEN status = 'completed' THEN status ELSE $3 END
+     WHERE identifier = $4 AND vendor = $5`,
+    [purchase.rawDate, purchase.processedDate, purchase.status, identifier, purchase.vendor]
+  );
+}
+
+const businessKey = (date, name, price, accountNumber) =>
+  `${date}|${normalizeName(name)}|${Math.abs(Number(price) || 0).toFixed(2)}|${accountNumber || ''}`;
+
+/**
+ * Replace what the history cache says about a row that moved. An old key left
+ * behind would swallow a later purchase on the old date.
+ */
+export function moveCachedRow(historyCache, row, identifier, purchase, category, categorySource) {
+  if (!historyCache) return;
+  historyCache.idMap.delete(row.identifier);
+  historyCache.businessKeys.delete(businessKey(row.date, row.name, row.price, row.account_number));
+
+  const info = {
+    category,
+    category_source: categorySource,
+    installments_number: purchase.installmentsNumber,
+    installments_total: purchase.installmentsTotal,
+    status: purchase.status
+  };
+  historyCache.idMap.set(identifier, {
+    ...info,
+    account_number: purchase.accountNumber,
+    name: purchase.name,
+    price: purchase.price,
+    date: purchase.date,
+    provider_id: purchase.providerId ?? row.provider_id,
+    original_amount: purchase.originalAmount,
+    original_currency: purchase.originalCurrency
+  });
+  historyCache.businessKeys.set(businessKey(purchase.date, purchase.name, purchase.price, purchase.accountNumber), info);
+}
