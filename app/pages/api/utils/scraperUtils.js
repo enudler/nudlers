@@ -26,7 +26,7 @@ import { generateTransactionIdentifier } from './transactionUtils.js';
 import { isTrustedVendor, getProviderId, direction, isOppositeDirection, pickBusinessMatch } from './providerIdentity.js';
 import {
   PENDING_MAX_DAYS, updatesPurchases, normalizeName, daysApart, buildSyncContext, isRedated, canReplacePending,
-  sameName, findPendingRows, pairPending, promotePending, redate, moveCachedRow
+  sameName, isPendingOpposite, findPendingRows, pairPending, promotePending, redate, moveCachedRow
 } from './purchaseUpdates.js';
 import { createScraper } from 'israeli-bank-scrapers';
 import { handleHapoalimOtp, isOtpPage } from '../../../scrapers/hapoalimOtp.js';
@@ -479,6 +479,9 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
   // A later installment is a charge of its own, never what a pending row became.
   const firstPayment = (finalInstallmentsNumber || 1) <= 1;
 
+  // A stored row that this pending or completed refund or purchase must not be taken for.
+  const isOpposite = (row) => updatesPurchases(vendor) && isPendingOpposite(row, incoming);
+
   // Null if the pending row could not be taken.
   const promote = async (row) => {
     const stored = await promotePending(client, row, incoming);
@@ -494,7 +497,7 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
       [vendor, date, [normalizedName, normalizeName(own.name)], normalizedPrice, accountNumber || '', own.identifier]
     );
     // While pairing, a pending row there may still move to another completion.
-    const rows = syncContext?.collect ? result.rows.filter(row => row.status !== 'pending') : result.rows;
+    const rows = result.rows.filter(row => !isOpposite(row) && !(syncContext?.collect && row.status === 'pending'));
     return !!pickBusinessMatch(rows, providerId, incomingDirection) ||
       // The row that would break the unique index.
       rows.some(row => Number(row.price) === Number(finalPrice) && (row.provider_id || '') === (ownProviderId || ''));
@@ -543,9 +546,9 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
 
     // A refund that reuses the purchase's reference, or a pending row with this
     // identifier that another purchase has since claimed.
-    const otherPurchase = providerId !== null && (
+    const otherPurchase = isOpposite(existingTx) || (providerId !== null && (
       (existingTx.provider_id != null && isOppositeDirection(existingTx, incomingDirection)) ||
-      (!!existingTx.provider_id && existingTx.provider_id !== providerId));
+      (!!existingTx.provider_id && existingTx.provider_id !== providerId)));
 
     const storedRow = { ...existingTx, identifier: txId, date: dbDateStr };
 
@@ -663,6 +666,8 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
       // Intentional DB hit to get full info for update
     } else if (completesPending && cachedInfo.status === 'pending') {
       // Intentional DB hit to complete the pending row
+    } else if (isOpposite(cachedInfo)) {
+      // Intentional DB hit: the cached row is the refund, or what it refunds
     } else {
       return { success: true, duplicated: true, category: cachedInfo.category, categorySource: cachedInfo.category_source };
     }
@@ -674,8 +679,8 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
       [vendor, date, normalizedName, normalizedPrice, accountNumber || '', providerId]
     );
     // A row with this reference may carry the longer name it had while pending.
-    const rows = result.rows.filter(row => providerId === null || row.provider_id !== providerId ||
-      row.name == null || sameName(row.name, normalizedName));
+    const rows = result.rows.filter(row => !isOpposite(row) && (providerId === null ||
+      row.provider_id !== providerId || row.name == null || sameName(row.name, normalizedName)));
     return pickBusinessMatch(rows, providerId, incomingDirection);
   };
 
@@ -728,10 +733,10 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
   // 5. Installment Logic (Still DB-based as it is rarer and location-sensitive)
   if (finalInstallmentsTotal > 1) {
     const totalMatchCheck = await client.query(
-      `SELECT identifier, category, category_source, provider_id, original_amount, price FROM transactions WHERE vendor = $1 AND ABS(date - $2) <= 1 AND LOWER(TRIM(name)) = $3 AND (ABS(price) = $4 OR ABS(original_amount) = $4) AND (installments_total IS NULL OR installments_total <= 1)${completesPending ? " AND status IS DISTINCT FROM 'pending'" : ''}`,
+      `SELECT identifier, category, category_source, provider_id, original_amount, price, status FROM transactions WHERE vendor = $1 AND ABS(date - $2) <= 1 AND LOWER(TRIM(name)) = $3 AND (ABS(price) = $4 OR ABS(original_amount) = $4) AND (installments_total IS NULL OR installments_total <= 1)${completesPending ? " AND status IS DISTINCT FROM 'pending'" : ''}`,
       [vendor, date, normalizedName, Math.abs(originalAmount || chargedAmount)]
     );
-    const match = pickBusinessMatch(totalMatchCheck.rows, providerId, incomingDirection);
+    const match = pickBusinessMatch(totalMatchCheck.rows.filter(row => !isOpposite(row)), providerId, incomingDirection);
     // An unclaimable row has gone to another purchase, so insert this one.
     if (match && await claim(match)) {
       // Update installments if missing
@@ -768,7 +773,7 @@ export async function insertTransaction(client, transaction, vendor, accountNumb
         original_currency: originalCurrency,
         status: incoming.status
       });
-      historyCache.businessKeys.set(currentKey, { category: finalCategory, category_source: categorySource, status: incoming.status });
+      historyCache.businessKeys.set(currentKey, { category: finalCategory, category_source: categorySource, status: incoming.status, price: finalPrice });
     }
   } catch (err) {
     if (err.code === '23505') {
@@ -1655,7 +1660,7 @@ async function fetchHistoryCache(client, vendor) {
         });
       }
 
-      businessKeys.set(`${dateStr}|${name}|${priceStr}|${accNum}`, installmentInfo);
+      businessKeys.set(`${dateStr}|${name}|${priceStr}|${accNum}`, { ...installmentInfo, price: row.price });
 
       // Build name -> category map (skipping uncategorized)
       if (row.category && row.category !== 'N/A' && row.category !== '' && row.category.toLowerCase() !== 'uncategorized' && !nameToCategory.has(name)) {

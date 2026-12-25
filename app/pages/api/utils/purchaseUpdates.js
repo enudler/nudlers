@@ -50,6 +50,14 @@ function samePrice(a, b) {
   return a != null && b != null && Math.abs(Number(a) - Number(b)) <= 0.01;
 }
 
+/**
+ * A pending row and a completed purchase, in either order, that move money in
+ * opposite directions: a refund and what it refunds, never one purchase.
+ */
+export function isPendingOpposite(row, purchase) {
+  return (row.status === 'pending') !== (purchase.status === 'pending') && isOtherDirection(row, purchase);
+}
+
 function isOtherDirection(row, purchase) {
   return direction(row.original_amount, row.price) * direction(purchase.originalAmount, purchase.price) < 0;
 }
@@ -204,8 +212,7 @@ export function pairPending(waiting) {
  * False if the row is no longer pending, or another row holds the new key.
  */
 export async function promotePending(client, row, purchase) {
-  const name = keptName(row.name, purchase.description);
-  const result = await client.query(
+  const update = name => client.query(
     `UPDATE transactions AS t SET
        identifier = $3, date = $4, processed_date = $5, price = $6, original_amount = $7,
        original_currency = $8, charged_currency = $9, type = $10, memo = $11, status = 'completed',
@@ -227,7 +234,13 @@ export async function promotePending(client, row, purchase) {
       purchase.installmentsNumber, purchase.installmentsTotal, purchase.providerId,
       purchase.category, purchase.categorySource, purchase.ruleMatched, name || '']
   );
-  const stored = result.rows?.[0];
+  let name = keptName(row.name, purchase.description);
+  let stored = (await update(name)).rows?.[0];
+  // The longer name may be the key of a twin that is still pending.
+  if (!stored && name !== purchase.description) {
+    name = purchase.description;
+    stored = (await update(name)).rows?.[0];
+  }
   return stored ? { ...stored, name: normalizeName(name) } : null;
 }
 
@@ -272,5 +285,6 @@ export function moveCachedRow(historyCache, row, identifier, purchase, category,
     original_amount: purchase.originalAmount,
     original_currency: purchase.originalCurrency
   });
-  historyCache.businessKeys.set(businessKey(purchase.date, purchase.name, purchase.price, purchase.accountNumber), info);
+  historyCache.businessKeys.set(businessKey(purchase.date, purchase.name, purchase.price, purchase.accountNumber),
+    { ...info, price: purchase.price });
 }

@@ -39,7 +39,8 @@ describe('getProviderId', () => {
 
 describe('direction', () => {
     it('prefers the original amount', () => {
-        expect(direction(-10, 10)).toBe(-1);
+        expect(direction(-10, 10)).toBe(1);
+        expect(direction(-10, 0)).toBe(-1);
         expect(direction(0, 10)).toBe(1);
         expect(direction(undefined, undefined)).toBe(0);
     });

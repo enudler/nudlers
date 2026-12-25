@@ -422,11 +422,83 @@ describe('names cut short', () => {
         await stable(completed, 'max');
     });
 
+    it.each(['max', 'isracard'])('uses the sent name when a pending %s twin holds the longer one', async (vendor) => {
+        const full = 'Northern Lights Garden Supplies';
+        const at = (n: number) => (vendor === 'isracard' ? { day: day(n), date: israeliMidnight(day(n)) } : { day: day(n) });
+        const open = (n: number) => pending({ ...at(n), description: full });
+        const completed = (n: number) => done(undefined, { ...at(n), description: full.slice(0, 25) });
+        await run([open(2), open(3)], vendor);
+        const partly = [open(2), completed(2)];
+        await run(partly, vendor);
+        expect((await summary()).map(r => r.join()).sort()).toEqual(
+            [`${day(2)},-25,completed`, `${day(2)},-25,pending`]);
+        await stable(partly, vendor);
+        const both = [completed(1), completed(2)];
+        await run(both, vendor);
+        expect(await summary()).toEqual([[day(1), -25, 'completed'], [day(2), -25, 'completed']]);
+        await stable(both, vendor);
+    });
+
     it('prefers an equal name over a nearer cut one', async () => {
         await run([pending({ description: 'ABC >some city ISR' }), pending({ day: day(2), description: 'ABC' })]);
         await run([done('111', { description: 'ABC' })]);
         expect((await rows()).map(r => [r.name, r.status]))
             .toEqual([['ABC', 'completed'], ['ABC >some city ISR', 'pending']]);
+    });
+});
+
+describe('pending refunds', () => {
+    // As visaCal sends them: the original amount of a pending refund has the sign of a purchase.
+    const refunded = { originalAmount: -100, chargedAmount: 100 };
+    const bought = amount(-100);
+    const bothRows = (refundDay: string) => [[DAY, -100, 'completed'], [refundDay, 100, 'pending']];
+
+    it.each([
+        ['two days later', 2, 'visaCal', '111'],
+        ['the same day', 0, 'visaCal', '111'],
+        ['the same day, without a reference', 0, 'max', undefined]
+    ])('keeps a pending refund beside its purchase, %s', async (_label, later, vendor, reference) => {
+        const purchase = done(reference, bought);
+        const refund = pending({ ...refunded, day: day(later), type: 'installments' });
+        await run([purchase], vendor);
+        await run([refund, purchase], vendor);
+        expect(await summary()).toEqual(bothRows(day(later)));
+        await stable([refund, purchase], vendor);
+    });
+
+    it.each([
+        ['two days later', 2, 'visaCal', '111'],
+        ['the same day', 0, 'visaCal', '111'],
+        ['the same day, without a reference', 0, 'max', undefined]
+    ])('does not turn a pending refund into the purchase, %s', async (_label, later, vendor, reference) => {
+        const refund = pending({ ...refunded, day: day(later), type: 'installments' });
+        await run([refund], vendor);
+        const txns = [refund, done(reference, bought)];
+        await run(txns, vendor);
+        expect(await summary()).toEqual(bothRows(day(later)));
+        await stable(txns, vendor);
+    });
+
+    it('keeps a pending refund apart from a stored row without a provider id', async () => {
+        await seed(client, {
+            identifier: 'old', vendor: 'visaCal', date: DAY, price: 100, original_amount: -100, status: 'pending'
+        });
+        const purchase = done('111', bought);
+        await run([purchase]);
+        expect(await summary()).toEqual(bothRows(DAY));
+        await stable([purchase]);
+    });
+
+    it.each([-100, 100])('completes a pending refund as a refund (original amount %i)', async (originalAmount) => {
+        await run([pending({ ...refunded, type: 'installments' })]);
+        await edit();
+        const completed = done('333', { originalAmount, chargedAmount: 100, day: day(1) });
+        await run([completed]);
+        const [row, ...others] = await rows();
+        expect(others).toEqual([]);
+        expect(row).toMatchObject({ identifier: '333', day: day(1), amount: 100, status: 'completed' });
+        expectEdited(row);
+        await stable([completed]);
     });
 });
 

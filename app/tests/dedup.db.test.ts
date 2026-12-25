@@ -244,10 +244,11 @@ describe('pending, then completed', () => {
         await expectNoChange('onezero', completed);
     });
 
-    it('claims a pending credit whose charged amount had the other sign', async () => {
+    // The charged price decides, whatever the sign of the original amount.
+    it('does not let a purchase take a pending refund with the same original amount', async () => {
         await sync(client, 'visaCal', [pending({ originalAmount: -25, chargedAmount: 25 })], credential);
         await sync(client, 'visaCal', [purchase('111', { originalAmount: -25, chargedAmount: -25 })], credential);
-        expect(await count()).toBe(1);
+        expect(await count()).toBe(2);
     });
 });
 
