@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { previousAmount, effectiveAmount } from '../pages/api/utils/amounts.js';
+import { CARRIED_CHARGE_NAME, isCarriedCharge, previousAmount, effectiveAmount } from '../pages/api/utils/amounts.js';
 
 const amount = (chargedAmount: any, originalAmount: any, status = 'completed', vendor = 'max', description = 'Card Fee') =>
     effectiveAmount({ chargedAmount, originalAmount, status, description }, vendor);
@@ -29,5 +29,19 @@ describe('effectiveAmount', () => {
 describe('previousAmount', () => {
     it('is what the old code stored', () => {
         expect(previousAmount({ chargedAmount: 0, originalAmount: -20 })).toBe(-20);
+    });
+});
+
+describe('carried charges', () => {
+    it('counts an Isracard or Amex carried charge as zero', () => {
+        for (const vendor of ['isracard', 'amex']) {
+            expect(isCarriedCharge(vendor, `  ${CARRIED_CHARGE_NAME.replace(/ /g, '   ')} `)).toBe(true);
+            expect(amount(-50, -50, 'completed', vendor, CARRIED_CHARGE_NAME)).toBe(0);
+        }
+    });
+
+    it('leaves other companies and longer names alone', () => {
+        expect(amount(-50, -50, 'completed', 'max', CARRIED_CHARGE_NAME)).toBe(-50);
+        expect(amount(-50, -50, 'completed', 'isracard', `${CARRIED_CHARGE_NAME} חנות`)).toBe(-50);
     });
 });

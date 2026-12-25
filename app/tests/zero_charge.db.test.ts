@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vites
 vi.mock('../utils/logger.js', () => ({
     default: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() }
 }));
+vi.mock('../pages/api/db', () => ({ getDB: vi.fn() }));
 vi.mock('israeli-bank-scrapers', () => ({ createScraper: vi.fn() }));
 vi.mock('../scrapers/core.js', () => ({
     RATE_LIMITED_VENDORS: [], getChromePath: vi.fn(), getScraperOptions: vi.fn(),
@@ -14,6 +15,11 @@ import { createTestDatabase, applyMigrations, type TestDatabase } from './helper
 import {
     daysAgo, addDays, israeliMidnight, txn, createCredential, sync, importDirect, allRows, seed
 } from './helpers/dedup';
+import { getDB } from '../pages/api/db';
+import monthlySummary from '../pages/api/reports/monthly-summary';
+import budgetVsActual from '../pages/api/reports/budget-vs-actual';
+import transactionsList from '../pages/api/transactions/index';
+import { CARRIED_CHARGE_NAME } from '../pages/api/utils/amounts.js';
 
 // The app forces UTC (instrumentation.ts).
 process.env.TZ = 'UTC';
@@ -192,5 +198,60 @@ describe('invalid amounts', () => {
         await sync(client, 'max', [], credential);
         const { rows } = await syncStable('max', [txn({ description: '', chargedAmount: NaN, originalAmount: null })]);
         expect(prices(rows)).toEqual([0]);
+    });
+});
+
+/** Calls a real API handler on the test database. */
+async function get(handler: any, query: Record<string, string>) {
+    vi.mocked(getDB).mockResolvedValue({ query: client.query.bind(client), release: () => {} } as any);
+    const res: any = { setHeader: vi.fn(), status: vi.fn(() => res), json: vi.fn() };
+    await handler({ method: 'GET', query, headers: {} }, res);
+    expect(res.status).not.toHaveBeenCalledWith(500);
+    return res.json.mock.calls[0][0];
+}
+
+describe('carried charges', () => {
+    const purchase = (overrides: Record<string, any> = {}) =>
+        txn({ identifier: 2001, description: 'Book Store', originalAmount: -50, chargedAmount: -50, ...overrides });
+    const carried = (overrides: Record<string, any> = {}) =>
+        purchase({ identifier: 2002, description: CARRIED_CHARGE_NAME, ...overrides });
+    const period = { startDate: daysAgo(40), endDate: daysAgo(0) };
+
+    it.each(['isracard', 'amex'])('is stored for %s at 0 and listed', async (vendor) => {
+        const { rows } = await syncStable(vendor, [carried()]);
+        expect(prices(rows)).toEqual([0]);
+        expect(Number(rows[0].original_amount)).toBe(-50);
+        const listed = await get(transactionsList, period);
+        expect(listed.map((row: any) => row.name)).toEqual([CARRIED_CHARGE_NAME]);
+    });
+
+    it('adds nothing to the monthly summary or the budget', async () => {
+        await syncStable('isracard', [purchase({ category: 'Books' }), carried({ category: 'Books' })]);
+
+        const byMonth = await get(monthlySummary, { ...period, groupBy: 'month' });
+        expect(byMonth.items.reduce((sum: number, item: any) => sum + Number(item.card_expenses), 0)).toBe(50);
+        const byCategory = await get(monthlySummary, { ...period, groupBy: 'category' });
+        expect(byCategory.items.map((item: any) => Number(item.total))).toEqual([-50]);
+        const budget = await get(budgetVsActual, period);
+        expect(budget.categories.map((item: any) => item.actual_spent)).toEqual([50]);
+    });
+
+    it('is set to 0 when stored at its full amount', async () => {
+        await seed(client, {
+            vendor: 'isracard', identifier: '2002', name: CARRIED_CHARGE_NAME, price: -50, provider_id: '2002'
+        });
+        const { rows, stats } = await syncStable('isracard', [carried({ date: israeliMidnight(day) })]);
+        expect(prices(rows)).toEqual([0]);
+        expect(stats.updatedTransactions).toBe(1);
+    });
+
+    it('stands beside the purchase whose voucher it repeats', async () => {
+        const { rows } = await syncStable('isracard', [purchase(), carried({ identifier: 2001 })]);
+        expect(prices(rows)).toEqual([-50, 0]);
+    });
+
+    it('keeps two carried charges of one day with different vouchers', async () => {
+        const { rows } = await syncStable('isracard', [carried(), carried({ identifier: 2003 })]);
+        expect(prices(rows)).toEqual([0, 0]);
     });
 });
