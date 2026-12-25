@@ -162,6 +162,39 @@ describe('card bills', () => {
             expect(skipped(rents, [billed('2026-03-10')])).toEqual([rents[2]]);
         });
 
+        const debit = (date: string, price = -1000) => bank({ name: 'לאומי ויזה', date, price });
+
+        it('keeps the bills of a card not synced apart from those of a synced card', () => {
+            const unsynced = [debit('2026-02-02', -4000), debit('2026-03-02', -4000)];
+            const synced = [debit('2026-02-10', -900), debit('2026-03-10', -900)];
+            const totals = [total({ processed_date: '2026-02-10', total: -900 }), total({ total: -900 })];
+            expect(skipped([...unsynced, ...synced], totals)).toEqual(synced);
+        });
+
+        it('lets an unmatched debit in the middle of the month leave the bills of the 9th out', () => {
+            const bills = [debit('2026-02-09'), debit('2026-03-09')];
+            const other = debit('2026-03-15', -5000);
+            expect(skipped([...bills, other], [billed('2026-03-09')])).toEqual(bills);
+        });
+
+        it.each([
+            ['the 30th and the 2nd', '2026-01-30', '2026-03-02'],
+            ['the 31st and the end of February', '2026-01-31', '2026-02-28'],
+            ['days five apart', '2026-02-05', '2026-03-10'],
+            ['the 28th and the 2nd of a 31 day month', '2026-03-28', '2026-05-02']
+        ])('takes %s as about the same day', (_label, earlier, latest) => {
+            const bills = [debit(earlier), debit(latest)];
+            expect(skipped(bills, [billed(latest)])).toEqual(bills);
+        });
+
+        it.each([
+            ['days six apart', '2026-02-04', '2026-03-10'],
+            ['the 27th and the 3rd', '2026-01-27', '2026-03-03']
+        ])('takes %s as another day', (_label, earlier, latest) => {
+            const bills = [debit(earlier), debit(latest)];
+            expect(skipped(bills, [billed(latest)])).toEqual([bills[1]]);
+        });
+
         it('leaves another account and fees alone', () => {
             const latest = bank({ name: 'לאומי ויזה' });
             const elsewhere = bank({ name: 'לאומי ויזה', account_number: '2222', date: '2026-01-10' });

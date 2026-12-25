@@ -13,6 +13,8 @@ const BILL_MAX_DAYS = 5;
 const EXACT_BILL_TOLERANCE = 100;
 /** A bill named by card brand may differ by 10% of the debit, or by this. */
 const BRAND_MIN_TOLERANCE = 30000;
+/** How far apart two debits of one bill series may fall within the month. */
+const SERIES_MAX_DAYS = 5;
 
 const TRANSFER_NAME = /העבר|העב['׳]|הע['׳.]|transfer/i;
 const TRANSFER_CATEGORIES = ['Bank', 'העברות'];
@@ -36,6 +38,15 @@ const accountOf = row => `${row.vendor}|${row.account_number ?? ''}`;
 const last4 = row => String(row.account_number ?? '').slice(-4);
 const compare = (a, b) => String(a ?? '').localeCompare(String(b ?? ''));
 const byDate = (a, b) => compare(a.date, b.date) || compare(a.identifier, b.identifier) || compare(a.vendor, b.vendor);
+
+/** Days between the days of the month of two dates, across month ends: the 30th and the 2nd are near. */
+function monthDaysApart(a, b) {
+  const day = date => Number(date.slice(8, 10));
+  const [low, high] = day(a) <= day(b) ? [a, b] : [b, a];
+  const apart = day(high) - day(low);
+  const monthLength = new Date(Date.UTC(Number(high.slice(0, 4)), Number(high.slice(5, 7)), 0)).getUTCDate();
+  return Math.min(apart, monthLength - apart);
+}
 
 /** A bill that says so by name; a match on amount alone may be a coincidence. */
 const namesCardBill = name => Object.values(ISSUERS).some(issuer => issuer.test(name)) ||
@@ -131,28 +142,33 @@ function cardBills({ debits, cardTotals, cards, linkedCredentialIds }) {
 }
 
 /**
- * The latest debit of a card bill series (one account and name) decides for the earlier
- * ones. Left out: older bills without stored purchases would else recur beside the
- * card's own purchases. Kept, as when a card is no longer synced: the series stays
- * whole, so it is still predicted. Two latest debits that differ change nothing.
+ * The latest debit of a card bill series (one account and name, about the same day of the
+ * month) decides for the earlier ones; another day is another series, as with several
+ * cards under one name. Left out: older bills without stored purchases would else recur
+ * beside the card's own purchases. Kept, as when a card is no longer synced: the series
+ * stays whole, so it is still predicted. Two latest debits that differ change nothing.
  */
 function followLatestBill(debits, skip) {
-  const series = new Map();
+  const names = new Map();
   for (const debit of debits) {
     if (!namesCardBill(debit.name || '')) continue;
     const key = `${accountOf(debit)}|${debit.name.toLowerCase().trim()}`;
-    if (!series.has(key)) series.set(key, []);
-    series.get(key).push(debit);
+    if (!names.has(key)) names.set(key, []);
+    names.get(key).push(debit);
   }
-  for (const rows of series.values()) {
-    rows.sort(byDate);
-    const latest = rows[rows.length - 1].date;
-    const verdicts = new Set(rows.filter(row => row.date === latest).map(row => skip.has(keyOf(row))));
-    if (verdicts.size > 1) continue;
-    const leftOut = verdicts.has(true);
-    for (const row of rows) {
-      if (leftOut) skip.add(keyOf(row));
-      else skip.delete(keyOf(row));
+  for (const debitsOfName of names.values()) {
+    let rows = debitsOfName.sort(byDate);
+    while (rows.length > 0) {
+      const latest = rows[rows.length - 1].date;
+      const series = rows.filter(row => monthDaysApart(row.date, latest) <= SERIES_MAX_DAYS);
+      rows = rows.filter(row => !series.includes(row));
+      const verdicts = new Set(series.filter(row => row.date === latest).map(row => skip.has(keyOf(row))));
+      if (verdicts.size > 1) continue;
+      const leftOut = verdicts.has(true);
+      for (const row of series) {
+        if (leftOut) skip.add(keyOf(row));
+        else skip.delete(keyOf(row));
+      }
     }
   }
 }
