@@ -5,6 +5,7 @@ import { detectPriceHikes } from './detectors/priceHike';
 import { detectNewRecurring } from './detectors/newRecurring';
 import { detectCategorySpikes } from './detectors/categorySpike';
 import { normalizeMerchant } from './normalize';
+import { isCardVendor } from '../cardSpend.js';
 
 // User-feedback suppression windows. The schema's status column has four
 // values; only `normal` and `dismissed` mean "the user has seen this and
@@ -148,7 +149,10 @@ export async function evaluateAnomalies() {
         }
 
         detected.push(...detectCategorySpikes(
-            transactions.map((t) => ({ category: t.category, amount: t.price, date: t.date })),
+            // Card rows only: a card bill or transfer in a bank account is not spending
+            transactions
+                .filter((t) => isCardVendor(t.vendor))
+                .map((t) => ({ category: t.category, amount: t.price, date: t.date })),
         ));
 
         for (const a of detected) {
