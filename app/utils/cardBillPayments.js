@@ -50,6 +50,24 @@ export const PAYMENT_NAME_PATTERN =
 
 const SHEKELS = ['ILS', '₪', 'NIS'];
 
+/**
+ * SQL for the amount the card company debits for a row of `transactions`, signed
+ * like `price`. It debits a bill payment in full, whatever the row counts as
+ * spending, so sums of a bank debit use this and sums of spending use `price`.
+ *
+ * @param {string} [prefix] - The table alias with its dot, as in 't.'
+ */
+export function debitedAmountSql(prefix = '') {
+    const price = `${prefix}price`;
+    const sent = `${prefix}original_amount`;
+    return `CASE WHEN ${prefix}vendor = '${BILL_VENDOR}' AND ${prefix}name ~ '${PAYMENT_NAME_PATTERN}'
+            AND COALESCE(${prefix}installments_total, 1) <= 1
+            AND COALESCE(${prefix}original_currency, 'ILS') IN (${SHEKELS.map(code => `'${code}'`).join(', ')})
+            AND ${sent} IS NOT NULL
+        THEN CASE WHEN ${price} < 0 THEN -ABS(${sent}) WHEN ${price} > 0 THEN ABS(${sent}) ELSE ${sent} END
+        ELSE ${price} END`;
+}
+
 export function billVendorsOf(name) {
     return PAYMENT_NAMES.get(String(name || '').trim().replace(/\s+/g, ' ')) ?? [];
 }

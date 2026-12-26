@@ -15,6 +15,7 @@ import { daysAgo, addDays, txn, createCredential, sync, allRows } from './helper
 import { getDB } from '../pages/api/db';
 import monthlySummary from '../pages/api/reports/monthly-summary';
 import budgetVsActual from '../pages/api/reports/budget-vs-actual';
+import projection from '../pages/api/reports/projection';
 import { settleCardBills } from '../pages/api/utils/cardBillSettlement.js';
 import logger from '../utils/logger.js';
 
@@ -191,5 +192,50 @@ describe('settlement', () => {
         expect(Object.fromEntries(cards.map((card: any) => [card.last4digits, Number(card.card_expenses)])))
             .toEqual({ '5678': 1000, '1234': 12 });
         expect((await get(budgetVsActual, range)).totals.actual).toBe(1012);
+    });
+});
+
+describe('forecast of a settled payment whose debit is still ahead', () => {
+    const balance = 10000;
+
+    /** The Cal card is paid from a bank account with a known balance. */
+    async function linkCalToBank() {
+        await client.query(
+            "INSERT INTO card_ownership (vendor, account_number, credential_id, balance) VALUES ('hapoalim', '1111', $1, $2)",
+            [credential, balance]);
+        await client.query(
+            "UPDATE card_ownership SET linked_bank_account_id = $1 WHERE vendor = 'visaCal'", [credential]);
+    }
+
+    async function forecast() {
+        // One connection, and the projection asks for four queries at once.
+        let queue: Promise<unknown> = Promise.resolve();
+        const query = (...args: any[]) => {
+            const result = queue.then(() => (client.query as any)(...args));
+            queue = result.catch(() => {});
+            return result;
+        };
+        vi.mocked(getDB).mockResolvedValue({ query, release: () => {} } as any);
+        const res: any = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis(), setHeader: vi.fn() };
+        await projection({ method: 'GET', query: {} } as any, res);
+        expect(res.status).toHaveBeenCalledWith(200);
+        return res.json.mock.calls[0][0];
+    }
+
+    it.each([
+        ['the bill is synced first', 0, [() => isracard(...purchases(1000)), () => cal(payment())]],
+        ['Cal is synced first', 0, [() => cal(payment()), () => isracard(...purchases(1000))]],
+        ['the bill is synced first, with a fee', -24, [() => isracard(...purchases(1000)), () => cal(payment(1024))]],
+        ['Cal is synced first, with a fee', -24, [() => cal(payment(1024)), () => isracard(...purchases(1000))]]
+    ])('keeps the whole debit when %s', async (_order, price, syncs) => {
+        for (const run of syncs) await run();
+        await linkCalToBank();
+        const [row] = await payments();
+        expect(Number(row.price)).toBe(price);
+
+        const debit = Number(row.original_amount);
+        const { summary, projection: days } = await forecast();
+        expect(days.flatMap((d: any) => d.ccPayments).map((p: any) => [p.vendor, p.amount])).toEqual([['visaCal', debit]]);
+        expect(summary.endingBalance).toBe(balance + debit);
     });
 });
