@@ -1,6 +1,7 @@
 import { getDB } from "../db";
 import logger from '../../../utils/logger.js';
 import { detectRecurringPayments } from "../../../utils/recurringDetection";
+import { loadInternalMovements } from "../../../utils/internalMovements";
 
 /**
  * API endpoint to get recurring payments.
@@ -178,14 +179,14 @@ export default async function handler(req, res) {
           FROM non_recurring_exclusions
         )
         SELECT
-          t.name, t.price, t.category, t.vendor, t.account_number, t.date, t.processed_date, t.transaction_type,
+          t.identifier, t.name, t.price, t.category, t.vendor, t.account_number, t.date, t.processed_date, t.transaction_type,
           vc.nickname as bank_nickname,
           vc.bank_account_number as bank_account_display
         FROM transactions t
         LEFT JOIN vendor_credentials vc ON t.account_number = vc.bank_account_number AND t.transaction_type = 'bank'
         WHERE t.price < 0
           AND (t.installments_total IS NULL OR t.installments_total <= 1)
-          AND t.category NOT IN ('Income')
+          AND (t.category IS NULL OR t.category NOT IN ('Income'))
           AND LOWER(TRIM(t.name)) NOT IN (SELECT name FROM known_installments)
           AND NOT EXISTS (
             SELECT 1 FROM excluded_recurring e
@@ -196,8 +197,13 @@ export default async function handler(req, res) {
         ORDER BY t.date DESC
       `);
 
+      // Own transfers and card bills are not expenses of their own
+      const internal = await loadInternalMovements(client, 366, null);
+
       // Use the smart detection utility (fuzzy matching, monthly/bi-monthly)
-      let detectedRecurring = detectRecurringPayments(candidatesResult.rows);
+      let detectedRecurring = detectRecurringPayments(
+        candidatesResult.rows.filter(row => !internal.has(`${row.identifier}|${row.vendor}`))
+      );
 
       // Apply frequency filter
       if (frequency !== 'all') {

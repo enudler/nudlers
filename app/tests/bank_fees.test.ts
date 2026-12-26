@@ -75,6 +75,8 @@ describe('classifyFee', () => {
         ['דמי כרטיס בנק הפועלים מסטר', 'card_fee'],
         ['דמי כרטיס פועלים', 'card_fee'],
         ['דמי כרטיס לאומי ויזה', 'card_fee'],
+        ['דמי כרטיס ויזה', 'card_fee'],
+        ['דמי כרטיס מאסטרקרד', 'card_fee'],
         ['דמי כרטיס /הנפקה', 'card_fee'],
         ['עמל.ערוץ יש  8', 'account_fee'],
     ])('recognises %s', (name, kind) => {

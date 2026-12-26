@@ -29,7 +29,9 @@ export const VENDOR_LABELS = {
     otsar_hahayal: 'בנק אוצר החייל',
     beinleumi: 'הבנק הבינלאומי',
     massad: 'בנק מסד',
-    pagi: 'בנק פאגי'
+    pagi: 'בנק פאגי',
+    mercantile: 'בנק מרכנתיל',
+    igud: 'בנק איגוד'
 };
 
 const REFUSED_REASONS = {

@@ -3,6 +3,7 @@ import { detectRecurringPayments } from "../../../utils/recurringDetection";
 import logger from "../../../utils/logger";
 import { normalizeTransactionDates, generateProjection } from "../../../utils/projectionUtils";
 import { BANK_VENDORS } from "../../../utils/constants";
+import { loadInternalMovements } from "../../../utils/internalMovements";
 
 export default async function handler(req, res) {
     if (req.method !== 'GET') {
@@ -35,11 +36,11 @@ export default async function handler(req, res) {
                     SELECT LOWER(TRIM(name)) as name, account_number
                     FROM non_recurring_exclusions
                 )
-                SELECT t.name, t.price, t.category, t.vendor, t.account_number, t.date, t.processed_date, t.transaction_type
+                SELECT t.identifier, t.name, t.price, t.category, t.vendor, t.account_number, t.date, t.processed_date, t.transaction_type
                 FROM transactions t
                 WHERE t.transaction_type = 'bank'
                   AND t.date >= CURRENT_DATE - INTERVAL '180 days'
-                  AND t.category NOT IN ('Bank', 'Income')
+                  AND (t.category IS NULL OR t.category NOT IN ('Bank', 'Income'))
                   AND NOT EXISTS (
                       SELECT 1 FROM excluded e 
                       WHERE LOWER(TRIM(t.name)) = e.name 
@@ -92,8 +93,13 @@ export default async function handler(req, res) {
             };
         });
 
+        // Own transfers, and bills of cards whose purchases are counted below
+        const internal = await loadInternalMovements(client, 180, accounts.map(acc => acc.credential_id));
+
         // Detect recurring payments from history
-        const allRecurring = detectRecurringPayments(bankTransRes.rows);
+        const allRecurring = detectRecurringPayments(
+            bankTransRes.rows.filter(row => !internal.has(`${row.identifier}|${row.vendor}`))
+        );
 
         // Process CC Data
         const futureCCPayments = ccRes.rows;

@@ -31,7 +31,7 @@ const BANKS = [
 const BANK = `(?:(?:בנק )?(?:${BANKS.join('|')})|וואן זירו|ONE ZERO|פפר)`;
 
 const CARD_BRANDS = [
-    'מסטרקארד', 'מאסטרקארד', 'מסטרכארד', 'מסטרקרד', 'ויזה', 'ישראכרט', 'אמריקן אקספרס', 'דיינרס',
+    'מסטרקארד', 'מאסטרקארד', 'מסטרכארד', 'מסטרקרד', 'מאסטרקרד', 'ויזה', 'ישראכרט', 'אמריקן אקספרס', 'דיינרס',
 ];
 
 // A row's name can be cut short, so any start of a brand (two letters or more) counts.
@@ -40,7 +40,7 @@ const CARD_BRAND = CARD_BRANDS
     .join('|');
 
 const WORDINGS: [Kind, string][] = [
-    ['card_fee', `דמי כרטיס(?: הנחה| ?/ ?הנפקה| ${BANK}(?: (?:${CARD_BRAND}))?)?`],
+    ['card_fee', `דמי כרטיס(?: הנחה| ?/ ?הנפקה| ${BANK}(?: (?:${CARD_BRAND}))?| (?:${CARD_BRANDS.join('|')}))?`],
     ['fx_fee', 'עמלת עסקאות מט"ח'],
     ['account_fee', 'עמל\\.ערוץ(?: ישיר| יש)?(?: \\d{1,3})?|דמי ניהול(?: חשבון)?'],
     ['interest', 'ריבית חובה'],
