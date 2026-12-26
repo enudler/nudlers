@@ -58,3 +58,15 @@ it('every theme defines every variable Classic has', () => {
         }
     }
 });
+
+// Classic's screens pair a repainted fill with a repainted ink; the pair must still read.
+it.each(['light', 'dark'] as const)('departures %s keeps repainted fill and ink pairs readable', (mode) => {
+    const { vars } = getTheme('departures').tokens[mode];
+    const pairs = [
+        ['--n-ink-1', '--n-fill-271'], ['--n-ink-1', '--n-fill-272'], // close buttons over screenshots
+        ['--n-ink-288', '--n-fill-308'], ['--n-ink-310', '--n-fill-309'], // scrape report counts
+        ['--n-ink-30', '--n-fill-110'],
+    ];
+    const unreadable = pairs.filter(([ink, fill]) => ratio(vars[ink], vars[fill]) < 4.5);
+    expect(unreadable).toEqual([]);
+});
