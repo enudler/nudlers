@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, Button, IconButton, ToggleButton, ToggleButtonGroup, Tooltip } from '@mui/material';
+import { Box, Button, IconButton, ToggleButton, ToggleButtonGroup, Tooltip, useMediaQuery } from '@mui/material';
+import RtlProvider from '@mui/system/RtlProvider';
 import { useTheme } from '@mui/material/styles';
 import { LineChart } from '@mui/x-charts/LineChart';
 import { ChartsReferenceLine } from '@mui/x-charts/ChartsReferenceLine';
@@ -25,6 +26,9 @@ const heading = { fontSize: '20px', fontWeight: 700, paddingBlock: '8px', paddin
 /** The forecast as a step line, then the coming movements as board rows. */
 const BoardForecast: React.FC<ForecastBodyProps> = ({ data, accounts, selected, onSelect, onAdd, onExclude }) => {
     const theme = useTheme();
+    const desktop = useMediaQuery(theme.breakpoints.up('md'));
+    // about 8 dates on a desktop and 5 on a phone
+    const step = Math.max(1, Math.ceil(data.length / (desktop ? 8 : 5)));
     const { t } = useTranslation('views');
     const { locale } = useLocale();
     const tag = locale === 'he' ? 'he-IL' : 'en-US';
@@ -50,6 +54,8 @@ const BoardForecast: React.FC<ForecastBodyProps> = ({ data, accounts, selected, 
             </Box>
             <Box component="h2" sx={heading}>{t('projection.balanceProjection')}</Box>
             <Box dir="ltr" data-testid="forecast-chart" sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
+                {/* the chart flips its text anchors in RTL, which lays labels over the axis; it is drawn left to right */}
+                <RtlProvider value={false}>
                 <LineChart
                     height={300}
                     hideLegend
@@ -58,6 +64,9 @@ const BoardForecast: React.FC<ForecastBodyProps> = ({ data, accounts, selected, 
                         scaleType: 'point',
                         data: data.map((d) => new Date(d.date).toLocaleDateString(tag, { day: '2-digit', month: '2-digit' })),
                         tickLabelStyle: tick,
+                        // the default 25px cannot hold 14px text, and the chart then drops every label
+                        height: 36,
+                        tickLabelInterval: (_, index) => index % step === 0,
                     }]}
                     yAxis={[{ width: 72, tickLabelStyle: tick, valueFormatter: (v: number) => v.toLocaleString(tag) }]}
                     series={[{
@@ -77,6 +86,7 @@ const BoardForecast: React.FC<ForecastBodyProps> = ({ data, accounts, selected, 
                 >
                     <ChartsReferenceLine y={0} lineStyle={{ stroke: theme.palette.error.main, strokeDasharray: '6 4' }} />
                 </LineChart>
+                </RtlProvider>
             </Box>
             <Box component="h2" sx={{ ...heading, mt: 2 }}>{t('projection.upcomingMovements')}</Box>
             <DepartureBoard
