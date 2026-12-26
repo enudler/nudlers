@@ -43,6 +43,8 @@ export function detectNewRecurring(recurring: DetectedRecurringPayment[]): Detec
         ].join('|');
 
         const monthlyAmount = Math.abs(r.monthly_amount);
+        // A monthly fee that is always waived is not a subscription.
+        if (monthlyAmount === 0) continue;
         const severity = monthlyAmount >= HIGH_SEVERITY_AMOUNT ? 'high' : 'medium';
         const amountStr = monthlyAmount.toFixed(2).replace(/\.00$/, '');
         const seenLabel = r.month_count === 2 ? 'twice' : 'three times';

@@ -38,9 +38,11 @@ describe('getProviderId', () => {
 });
 
 describe('direction', () => {
-    it('prefers the original amount', () => {
+    it('prefers the charged amount, and takes 0 as a value', () => {
         expect(direction(-10, 10)).toBe(1);
-        expect(direction(-10, 0)).toBe(-1);
+        expect(direction(-10, 0)).toBe(0);
+        expect(direction(-10, undefined)).toBe(-1);
+        expect(direction(-10, NaN)).toBe(-1);
         expect(direction(0, 10)).toBe(1);
         expect(direction(undefined, undefined)).toBe(0);
     });

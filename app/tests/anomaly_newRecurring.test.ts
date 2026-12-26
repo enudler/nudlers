@@ -28,6 +28,17 @@ function makeRecurring(opts: {
 }
 
 describe('detectNewRecurring', () => {
+    it('does not flag a monthly charge of 0', () => {
+        const r = makeRecurring({
+            name: 'Card Fee',
+            occurrences: [
+                { date: '2026-04-12', amount: 0 },
+                { date: '2026-03-12', amount: 0 },
+            ],
+        });
+        expect(detectNewRecurring([r])).toEqual([]);
+    });
+
     it('flags a freshly-formed monthly recurring (2 charges)', () => {
         const r = makeRecurring({
             name: 'Strava Premium',
