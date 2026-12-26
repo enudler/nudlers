@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Box, ButtonBase, Collapse } from '@mui/material';
 import { useLocale } from '../../context/LocaleContext';
-import { money } from '../summary/format';
+import { money, SIZED_AMOUNT } from '../summary/format';
 
 export interface TransactionRowProps {
     date: string;
@@ -24,11 +24,11 @@ const TransactionRow: React.FC<TransactionRowProps> = ({ date, name, amount, ope
             <ButtonBase
                 onClick={() => setExpanded(!expanded)}
                 aria-expanded={shown}
-                sx={{ width: '100%', minHeight: 48, display: 'grid', gridTemplateColumns: '48px minmax(0, 1fr) 112px', columnGap: '12px', textAlign: 'start', font: 'inherit' }}
+                sx={{ width: '100%', minHeight: 48, display: 'grid', gridTemplateColumns: '48px minmax(0, 1fr) auto', columnGap: '12px', textAlign: 'start', font: 'inherit' }}
             >
                 <bdi dir="ltr">{new Date(date).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })}</bdi>
                 <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 700 }}>{name}</Box>
-                <Box component="span" className="n-figure" sx={{ fontSize: '24px' }}><div className="n-amount">{money(amount, tag, true, 2)}</div></Box>
+                <Box component="span" className="n-figure" sx={{ fontSize: '24px', ...SIZED_AMOUNT }}><div className="n-amount">{money(amount, tag, true, 2)}</div></Box>
             </ButtonBase>
             <Collapse in={shown} unmountOnExit>{children}</Collapse>
         </Box>

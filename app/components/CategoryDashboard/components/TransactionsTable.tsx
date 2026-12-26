@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../../context/LocaleContext';
 import { useSnackbar } from '../../hooks/useSnackbar';
 import SnackbarFeedback from '../../SnackbarFeedback';
+import { money, amountColumn } from '../../summary/format';
 
 const getCurrencySymbol = (currency?: string) => {
   if (!currency) return '₪';
@@ -262,7 +263,7 @@ const TransactionsTable: React.FC<TransactionsTableProps> = ({
   };
 
   const content = (
-    <Box sx={{ width: '100%' }}>
+    <Box sx={{ width: '100%' }} style={PhoneRow && isMobile ? amountColumn(transactions.map((tx) => money(tx.price, dateLocale, true, 2))) : undefined}>
       {isMobile ? (
         <MobileSortableTable
           sortOptions={mobileSortOptions}
