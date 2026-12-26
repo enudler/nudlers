@@ -68,6 +68,8 @@ export interface TransactionsTableProps {
   isBankView?: boolean;
 }
 
+const isValidPrice = (raw: string) => raw.trim() !== '' && Number.isFinite(Number(raw)) && Number(raw) >= 0;
+
 const TransactionsTable: React.FC<TransactionsTableProps> = ({
   transactions,
   isLoading,
@@ -131,50 +133,49 @@ const TransactionsTable: React.FC<TransactionsTableProps> = ({
   }, []);
 
   const saveClick = React.useCallback(async () => {
-    if (editingTransaction && editPrice) {
-      const newPrice = parseFloat(editPrice);
-      if (!isNaN(newPrice)) {
-        const sign = isBankView ? (editingTransaction.price >= 0 ? 1 : -1) : (editingTransaction.price < 0 ? -1 : 1);
-        const priceWithSign = sign * newPrice;
-        const categoryChanged = editCategory !== editingTransaction.category;
-        const priceChanged = priceWithSign !== editingTransaction.price;
+    // an empty or negative price keeps the row in edit mode, with the field marked
+    if (editingTransaction && isValidPrice(editPrice)) {
+      const newPrice = Number(editPrice);
+      const sign = isBankView ? (editingTransaction.price >= 0 ? 1 : -1) : (editingTransaction.price < 0 ? -1 : 1);
+      const priceWithSign = sign * newPrice;
+      const categoryChanged = editCategory !== editingTransaction.category;
+      const priceChanged = priceWithSign !== editingTransaction.price;
 
-        try {
-          if (categoryChanged) {
-            if (applyToAll) {
-              const response = await fetch('/api/categories/update-by-description', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  description: editingTransaction.name,
-                  newCategory: editCategory,
-                  createRule: true
-                }),
-              });
+      try {
+        if (categoryChanged) {
+          if (applyToAll) {
+            const response = await fetch('/api/categories/update-by-description', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                description: editingTransaction.name,
+                newCategory: editCategory,
+                createRule: true
+              }),
+            });
 
-              if (response.ok) {
-                const result = await response.json();
-                showSnackbar(
-                  result.transactionsUpdated > 1
-                    ? t('tx:snackbar.updatedManyAndRule', { count: result.transactionsUpdated })
-                    : t('tx:snackbar.categoryUpdatedAndRule'),
-                  'success'
-                );
-                onUpdate?.(editingTransaction, { category: editCategory, price: priceWithSign });
-                window.dispatchEvent(new CustomEvent('dataRefresh'));
-              }
-            } else {
+            if (response.ok) {
+              const result = await response.json();
+              showSnackbar(
+                result.transactionsUpdated > 1
+                  ? t('tx:snackbar.updatedManyAndRule', { count: result.transactionsUpdated })
+                  : t('tx:snackbar.categoryUpdatedAndRule'),
+                'success'
+              );
               onUpdate?.(editingTransaction, { category: editCategory, price: priceWithSign });
+              window.dispatchEvent(new CustomEvent('dataRefresh'));
             }
-          } else if (priceChanged) {
-            onUpdate?.(editingTransaction, { price: priceWithSign });
+          } else {
+            onUpdate?.(editingTransaction, { category: editCategory, price: priceWithSign });
           }
-        } catch (error) {
-          logger.error('Error updating transaction', error as Error);
-          showSnackbar(t('tx:snackbar.updateError'), 'error');
+        } else if (priceChanged) {
+          onUpdate?.(editingTransaction, { price: priceWithSign });
         }
-        setEditingTransaction(null);
+      } catch (error) {
+        logger.error('Error updating transaction', error as Error);
+        showSnackbar(t('tx:snackbar.updateError'), 'error');
       }
+      setEditingTransaction(null);
     }
   }, [editingTransaction, editPrice, editCategory, applyToAll, onUpdate, isBankView, showSnackbar, t]);
 
@@ -521,7 +522,7 @@ const TransactionRow = React.memo(({
         fontWeight: 600
       }}>
         {editingTransaction?.identifier === transaction.identifier && !hideActions ? (
-          <TextField value={editPrice} onChange={(e) => setEditPrice(e.target.value)} size="small" type="number" sx={{ width: '80px' }} />
+          <TextField value={editPrice} onChange={(e) => setEditPrice(e.target.value)} error={!isValidPrice(editPrice)} size="small" type="number" sx={{ width: '80px' }} slotProps={{ htmlInput: { min: 0, 'aria-label': t('tx:table.columnAmount') } }} />
         ) : (
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
             <span>{isBankView && transaction.price >= 0 ? '+' : ''}₪{formatNumber(Math.abs(transaction.price))}</span>

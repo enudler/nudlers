@@ -30,11 +30,20 @@ interface NewRecurringState {
     amount: string;
     category: string;
     account_number: string;
-    day_of_month: number;
+    day_of_month: string;
     frequency: string;
 }
 
+const isDayOfMonth = (raw: string) => /^\d+$/.test(raw.trim()) && Number(raw) >= 1 && Number(raw) <= 31;
+
+const recurringFieldErrors = (recurring: NewRecurringState) => ({
+    name: recurring.name.trim() === '',
+    amount: recurring.amount.trim() === '' || !Number.isFinite(Number(recurring.amount)),
+    day: !isDayOfMonth(recurring.day_of_month),
+});
+
 interface ProjectionViewContentProps {
+    addAttempted?: boolean;
     loading: boolean;
     data: ProjectionData[];
     accounts: Array<{ id?: number; account_number: string; nickname?: string; credential_id?: number; balance?: number }>;
@@ -63,6 +72,7 @@ export const ProjectionViewContent: React.FC<ProjectionViewContentProps> = ({
     isAddDialogOpen,
     setIsAddDialogOpen,
     newRecurring,
+    addAttempted = false,
     setNewRecurring,
     snackbar,
     hideSnackbar,
@@ -80,6 +90,8 @@ export const ProjectionViewContent: React.FC<ProjectionViewContentProps> = ({
     const graphScrollRef = useRef<HTMLDivElement>(null);
     const listScrollRef = useRef<HTMLDivElement>(null);
     const isInteracting = useRef<'graph' | 'list' | null>(null);
+
+    const fieldErrors = recurringFieldErrors(newRecurring);
 
     const formatCurrency = (amount: number) => {
         return new Intl.NumberFormat(dateLocale, { style: 'currency', currency: 'ILS', maximumFractionDigits: 0 }).format(amount);
@@ -455,6 +467,8 @@ export const ProjectionViewContent: React.FC<ProjectionViewContentProps> = ({
                             fullWidth
                             variant="outlined"
                             value={newRecurring.name}
+                            error={addAttempted && fieldErrors.name}
+                            helperText={addAttempted && fieldErrors.name ? t('projection.errorName') : undefined}
                             onChange={(e) => setNewRecurring(prev => ({ ...prev, name: e.target.value }))}
                         />
                         <TextField
@@ -463,6 +477,8 @@ export const ProjectionViewContent: React.FC<ProjectionViewContentProps> = ({
                             fullWidth
                             variant="outlined"
                             value={newRecurring.amount}
+                            error={addAttempted && fieldErrors.amount}
+                            helperText={addAttempted && fieldErrors.amount ? t('projection.errorAmount') : undefined}
                             onChange={(e) => setNewRecurring(prev => ({ ...prev, amount: e.target.value }))}
                         />
                         <FormControl fullWidth>
@@ -495,7 +511,9 @@ export const ProjectionViewContent: React.FC<ProjectionViewContentProps> = ({
                             fullWidth
                             variant="outlined"
                             value={newRecurring.day_of_month}
-                            onChange={(e) => setNewRecurring(prev => ({ ...prev, day_of_month: parseInt(e.target.value) || 1 }))}
+                            onChange={(e) => setNewRecurring(prev => ({ ...prev, day_of_month: e.target.value }))}
+                            error={fieldErrors.day}
+                            helperText={fieldErrors.day ? t('projection.errorDay') : undefined}
                             slotProps={{
                                 htmlInput: { min: 1, max: 31 }
                             }}
@@ -527,12 +545,13 @@ const ProjectionView: React.FC = () => {
     const [selectedAccount, setSelectedAccount] = useState<string | 'total'>('total');
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
     const [categories, setCategories] = useState<string[]>([]);
+    const [addAttempted, setAddAttempted] = useState(false);
     const [newRecurring, setNewRecurring] = useState({
         name: '',
         amount: '',
         category: '',
         account_number: '',
-        day_of_month: new Date().getDate(),
+        day_of_month: String(new Date().getDate()),
         frequency: 'monthly'
     });
 
@@ -604,29 +623,37 @@ const ProjectionView: React.FC = () => {
         }
     };
 
+    const openAddDialog = (open: boolean) => {
+        setAddAttempted(false);
+        setIsAddDialogOpen(open);
+    };
+
     const handleAddRecurring = async () => {
+        setAddAttempted(true);
+        if (Object.values(recurringFieldErrors(newRecurring)).some(Boolean)) return;
         try {
             const res = await fetch('/api/finance/recurring', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     ...newRecurring,
-                    amount: parseFloat(newRecurring.amount)
+                    amount: Number(newRecurring.amount),
+                    day_of_month: Number(newRecurring.day_of_month)
                 }),
             });
-            if (res.ok) {
-                showSnackbar(t('projection.snackbarRecurringAdded'), 'success');
-                setIsAddDialogOpen(false);
-                setNewRecurring({
-                    name: '',
-                    amount: '',
-                    category: '',
-                    account_number: '',
-                    day_of_month: new Date().getDate(),
-                    frequency: 'monthly'
-                });
-                fetchProjection();
-            }
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+            showSnackbar(t('projection.snackbarRecurringAdded'), 'success');
+            setIsAddDialogOpen(false);
+            setNewRecurring({
+                name: '',
+                amount: '',
+                category: '',
+                account_number: '',
+                day_of_month: String(new Date().getDate()),
+                frequency: 'monthly'
+            });
+            fetchProjection();
         } catch (err) {
             console.error('Failed to add recurring', err);
             showSnackbar(t('projection.snackbarFailedAddRecurring'), 'error');
@@ -649,7 +676,8 @@ const ProjectionView: React.FC = () => {
             setSelectedAccount={setSelectedAccount}
             categories={categories}
             isAddDialogOpen={isAddDialogOpen}
-            setIsAddDialogOpen={setIsAddDialogOpen}
+            setIsAddDialogOpen={openAddDialog}
+            addAttempted={addAttempted}
             newRecurring={newRecurring}
             setNewRecurring={setNewRecurring}
             snackbar={snackbar}

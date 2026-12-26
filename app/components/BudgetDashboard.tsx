@@ -115,6 +115,7 @@ const BudgetDashboard: React.FC = () => {
   const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
   const [newBudgetCategory, setNewBudgetCategory] = useState('');
   const [newBudgetLimit, setNewBudgetLimit] = useState('');
+  const [limitAttempted, setLimitAttempted] = useState(false);
   const [savingBudget, setSavingBudget] = useState(false);
 
 
@@ -240,6 +241,7 @@ const BudgetDashboard: React.FC = () => {
   };
 
   const handleSaveBudget = async () => {
+    setLimitAttempted(true);
     if (!newBudgetLimit || parseFloat(newBudgetLimit) <= 0) {
       showNotification(t('budget.errorInvalidLimit'), 'error');
       return;
@@ -308,6 +310,7 @@ const BudgetDashboard: React.FC = () => {
     setEditingBudget(budget);
     setNewBudgetLimit(budget.budget_limit.toString());
     setIsAddModalOpen(true);
+    setLimitAttempted(false);
   };
 
   const handleOpenAddModal = () => {
@@ -315,14 +318,17 @@ const BudgetDashboard: React.FC = () => {
     setNewBudgetCategory('');
     setNewBudgetLimit('');
     setIsAddModalOpen(true);
+    setLimitAttempted(false);
   };
 
   const handleOpenTotalBudgetModal = () => {
     setNewTotalBudgetLimit(totalSpendBudget?.budget_limit?.toString() || '');
     setIsTotalBudgetModalOpen(true);
+    setLimitAttempted(false);
   };
 
   const handleSaveTotalBudget = async () => {
+    setLimitAttempted(true);
     if (!newTotalBudgetLimit || parseFloat(newTotalBudgetLimit) <= 0) {
       showNotification(t('budget.errorInvalidLimit'), 'error');
       return;
@@ -889,6 +895,7 @@ const BudgetDashboard: React.FC = () => {
               label={t('budget.monthlyBudgetLimit')}
               type="number"
               value={newBudgetLimit}
+              error={newBudgetLimit === '' ? limitAttempted : !(parseFloat(newBudgetLimit) > 0)}
               onChange={(e) => setNewBudgetLimit(e.target.value)}
               fullWidth
               slotProps={{
@@ -970,6 +977,7 @@ const BudgetDashboard: React.FC = () => {
               label={t('budget.totalMonthlySpendingLimit')}
               type="number"
               value={newTotalBudgetLimit}
+              error={newTotalBudgetLimit === '' ? limitAttempted : !(parseFloat(newTotalBudgetLimit) > 0)}
               onChange={(e) => setNewTotalBudgetLimit(e.target.value)}
               fullWidth
               autoFocus

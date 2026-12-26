@@ -17,7 +17,7 @@ const meta = {
             amount: '',
             category: '',
             account_number: '',
-            day_of_month: 1,
+            day_of_month: '1',
             frequency: 'monthly'
         },
         snackbar: { open: false, message: '', severity: 'success' },
