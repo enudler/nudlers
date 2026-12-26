@@ -583,5 +583,31 @@
     "loadFailed": "Couldn't load the fees report",
     "empty": "No fees found in the last 12 months.",
     "hiddenNote": "Rows left out because their account is hidden: {{number}}"
+  },
+  "board": {
+    "title": "Coming up",
+    "balance": "Balance now",
+    "after": "After these payments",
+    "when": "When",
+    "day": "Day",
+    "what": "What",
+    "remains": "Remains",
+    "amount": "Amount",
+    "next": "Next payment",
+    "overdrawn": "Overdrawn",
+    "showAll": "Show all {{count}}",
+    "showLess": "Show fewer",
+    "noEvents": "No payments expected in 30 days.",
+    "noAccounts": "No bank accounts yet.",
+    "openAccounts": "Open Accounts",
+    "note": "From tomorrow. Card bills appear for cards linked to a bank account.",
+    "openForecast": "Balance forecast",
+    "wentOut": "What went out",
+    "nothingWentOut": "Nothing went out in this period.",
+    "allTransactions": "All transactions",
+    "categories": "Largest card spending categories",
+    "failed": "Could not load this section.",
+    "retry": "Try again",
+    "loading": "Loading"
   }
 }
