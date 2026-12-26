@@ -102,8 +102,8 @@ ${scope} ${own}, ${scope} ${own}::before, ${scope} ${own}::after {
 }
 ${scope} input[type='radio'], ${scope} .MuiCircularProgress-root { border-radius: 50% !important; }
 ${scope} h1, ${scope} h2, ${scope} h3, ${scope} h4, ${scope} h5, ${scope} h6 { font-family: ${FONT}; }
-${scope} .n-figure, ${scope} td.MuiTableCell-root { font-variant-numeric: tabular-nums; }
-${scope} .n-figure { font-family: ${FONT}; font-stretch: 62.5%; font-weight: 750; }
+${scope} .n-figure:not([data-look]:not(:root):not(${scope}) *), ${scope} td.MuiTableCell-root { font-variant-numeric: tabular-nums; }
+${scope} .n-figure:not([data-look]:not(:root):not(${scope}) *) { font-family: ${FONT}; font-stretch: 62.5%; font-weight: 750; }
 ${scope} .n-amount { text-align: right !important; direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
 ${scope} .MuiButton-root, ${scope} .MuiIconButton-root, ${scope} .MuiMenuItem-root, ${scope} .MuiTab-root,
 ${scope} .MuiListItemButton-root, ${scope} .MuiToggleButton-root, ${scope} .MuiTableSortLabel-root,
@@ -116,7 +116,7 @@ ${scope} .n-nav-item[aria-current='page'] .MuiTypography-root { font-weight: 800
 ${scope} .n-vault .MuiBackdrop-root { background-color: var(--n-bg-main) !important; }
 ${scope} .n-glow { display: none; }
 /* No boxes on a screen: ground, one thin rule, and the surface for hover only. Menus and dialogs are outside main. */
-${scope} .main-content :is(.MuiPaper-root:not(.MuiAlert-root), .n-card, .n-glass:not(select), .n-panel) {
+${scope} .main-content :is(.MuiPaper-root:not(.MuiAlert-root):not(.n-filled), .n-card, .n-glass:not(select), .n-panel) {
   background: transparent !important; border-style: solid !important; border-color: var(--n-border) !important;
   border-width: 0 0 1px 0 !important;
 }
@@ -127,13 +127,33 @@ ${scope} .main-content .n-row { background: transparent !important; border-width
 /* one content edge for every section of the summary */
 ${scope} .main-content .n-cards { gap: 0; padding: 0 var(--n-edge, 16px); }
 ${scope} .main-content .n-cards .MuiPaper-root { padding-block: 4px; padding-inline: 0; }
+/* the card section's own blocks add no inset to the summary's edge */
+${scope} .n-summary .n-section .n-flush { padding-inline: 0 !important; }
+${scope} .main-content .n-list { padding-inline: 0 !important; }
+/* one edge on a desktop: table cells bring the title's 16px, so the wrappers add none */
+@media (min-width: 900px) {
+  ${scope} .main-content .n-view-body { margin-top: 0 !important; padding: 0 !important; }
+  ${scope} .main-content .n-view-body > .MuiPaper-root { padding: 0 !important; }
+  ${scope} .main-content .n-view-body > .MuiBox-root { padding-inline: var(--n-edge, 16px) !important; }
+}
+/* one frame for a focused field, on the outer box and not also on the input inside it */
+${scope} .MuiInputBase-input:focus-visible { outline: none !important; }
+${scope} .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline { border-width: 3px; border-color: var(--n-text-primary) !important; }
+${scope} .MuiInputBase-root.Mui-focused:not(.MuiOutlinedInput-root) { outline: 3px solid var(--n-text-primary); outline-offset: 2px; }
+/* a switch is an outlined track and a solid thumb, readable when off or disabled */
+${scope} .MuiSwitch-track { background-color: transparent !important; border: 2px solid var(--n-border-hover); box-sizing: border-box; opacity: 1 !important; }
+${scope} .MuiSwitch-thumb { background-color: var(--n-border-hover); }
+${scope} .MuiSwitch-switchBase.Mui-checked .MuiSwitch-thumb { background-color: var(--n-text-primary); }
+${scope} .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track { border-color: var(--n-text-primary); }
+${scope} .MuiSwitch-switchBase.Mui-disabled + .MuiSwitch-track { border-style: dashed; }
+${scope} .n-card-chip, ${scope} .n-count-chip { background: transparent !important; color: var(--n-text-primary) !important; border: 1px solid var(--n-border); }
 /* the vault: a condensed title and a 56px field and button */
 ${scope} .n-vault h4 { font-stretch: 62.5%; font-weight: 750; font-size: 2.5rem; }
 ${scope} .n-vault .MuiInputBase-root, ${scope} .n-vault .MuiButton-contained { min-height: 56px; }
 @media (max-width: 899px) { ${scope} .MuiSnackbar-root { margin-bottom: calc(64px + env(safe-area-inset-bottom)); } }
 ${scope} .n-summary { padding: 0 !important; --n-edge: 16px; }
 ${scope} .n-summary .n-section { margin-inline: 0 !important; padding-inline: 0 !important; }
-${scope} .n-summary .n-section.n-panel > .MuiBox-root { padding-inline: var(--n-edge); }
+${scope} .n-summary .n-section.n-panel > .MuiBox-root:not(.n-divider) { padding-inline: var(--n-edge); }
 ${scope} .n-summary .n-grid { margin: 0; width: 100%; }
 ${scope} .n-summary .n-grid > * { padding-inline: 0 !important; }
 ${scope} .MuiLinearProgress-root { height: 8px !important; background-color: var(--n-border) !important; }

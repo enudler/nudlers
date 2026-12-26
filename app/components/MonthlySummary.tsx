@@ -1228,10 +1228,10 @@ const MonthlySummary: React.FC = () => {
               </Box>
 
               {/* Vertical Divider (Desktop) */}
-              <Box sx={{ width: '1px', bgcolor: 'divider', display: { xs: 'none', lg: 'block' } }} />
+              <Box className="n-divider" sx={{ width: '1px', bgcolor: 'divider', display: { xs: 'none', lg: 'block' } }} />
 
               {/* Horizontal Divider (Mobile) */}
-              <Box sx={{ height: '1px', bgcolor: 'divider', display: { xs: 'block', lg: 'none' } }} />
+              <Box className="n-divider" sx={{ height: '1px', bgcolor: 'divider', display: { xs: 'block', lg: 'none' } }} />
 
               {/* Right Section: Card Breakdown Grid (Grouped by Bank) */}
               <Box sx={{ flex: 1 }}>

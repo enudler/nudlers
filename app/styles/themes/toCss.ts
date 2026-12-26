@@ -1,13 +1,24 @@
 import { THEMES, DEFAULT_THEME, MODE_KEY, THEME_KEY } from './index';
 import type { ThemeDefinition } from './types';
 
+/**
+ * Variables only another theme defines would be inherited by a preview nested in that theme.
+ * `:where` has no specificity, so any rule that does define one still wins.
+ */
+function reset(theme: ThemeDefinition, themes: ThemeDefinition[]): string {
+    const names = (t: ThemeDefinition) => [...Object.keys(t.tokens.light.vars), ...Object.keys(t.tokens.dark.vars)];
+    const own = new Set(names(theme));
+    const foreign = [...new Set(themes.flatMap(names))].filter((name) => !own.has(name));
+    return `:where([data-look='${theme.id}']){${foreign.map((name) => `${name}:initial;`).join('')}}\n`;
+}
+
 export function themeCss(themes: ThemeDefinition[] = THEMES): string {
     return themes.map((theme) => {
         const blocks = (['light', 'dark'] as const).map((mode) => {
             const decls = Object.entries(theme.tokens[mode].vars).map(([k, v]) => `${k}:${v};`).join('');
             return `[data-look='${theme.id}'][data-theme='${mode}']{${decls}}`;
         });
-        return blocks.join('\n') + theme.css(`[data-look='${theme.id}']`);
+        return reset(theme, themes) + blocks.join('\n') + theme.css(`[data-look='${theme.id}']`);
     }).join('\n');
 }
 

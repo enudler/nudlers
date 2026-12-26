@@ -439,7 +439,7 @@ const ChatView: React.FC = () => {
                                     }}>
                                         {msg.role === 'user' ? <PersonIcon sx={{ color: 'var(--n-ink-1)', fontSize: 20 }} /> : <SmartToyIcon sx={{ color: 'var(--n-ink-1)', fontSize: 20 }} />}
                                     </Box>
-                                    <Paper sx={{
+                                    <Paper className={msg.role === 'user' ? 'n-filled' : undefined} sx={{
                                         p: 2,
                                         borderRadius: msg.role === 'user' ? '20px 4px 20px 20px' : '4px 20px 20px 20px',
                                         maxWidth: '80%',

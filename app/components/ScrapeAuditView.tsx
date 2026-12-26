@@ -117,7 +117,7 @@ export default function ScrapeAuditView() {
                 </Tabs>
             </Box>
             {/* Content Section */}
-            <Box sx={{
+            <Box className="n-panel n-list" sx={{
                 background: 'var(--n-fill-243)',
                 backdropFilter: 'blur(20px)',
                 borderRadius: '24px',

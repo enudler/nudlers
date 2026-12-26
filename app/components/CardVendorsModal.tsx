@@ -394,7 +394,7 @@ export default function CardVendorsModal({ open, onClose }: CardVendorsModalProp
       id: 'card',
       label: t('misc:cardVendors.columns.card'),
       format: (_: unknown, card: CardData) => (
-        <CardChip>
+        <CardChip className="n-card-chip">
           <CardVendorIcon vendor={card.card_vendor} size={28} />
           •••• {card.last4_digits}
         </CardChip>
@@ -404,7 +404,7 @@ export default function CardVendorsModal({ open, onClose }: CardVendorsModalProp
       id: 'transactions',
       label: t('misc:cardVendors.columns.transactions'),
       format: (_: unknown, card: CardData) => (
-        <Typography
+        <Typography className="n-count-chip"
           sx={{
             backgroundColor: 'rgba(99, 102, 241, 0.1)',
             color: 'var(--n-primary-500)',
@@ -744,11 +744,11 @@ export default function CardVendorsModal({ open, onClose }: CardVendorsModalProp
                 mobileCardRenderer={(card: CardData) => (
                   <Box>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                      <CardChip sx={{ padding: '4px 12px', fontSize: '14px', minWidth: 'auto' }}>
+                      <CardChip className="n-card-chip" sx={{ padding: '4px 12px', fontSize: '14px', minWidth: 'auto' }}>
                         <CardVendorIcon vendor={card.card_vendor} size={20} />
                         •••• {card.last4_digits}
                       </CardChip>
-                      <Typography
+                      <Typography className="n-count-chip"
                         sx={{
                           backgroundColor: 'rgba(99, 102, 241, 0.1)',
                           color: 'var(--n-primary-500)',

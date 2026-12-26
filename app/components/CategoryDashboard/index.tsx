@@ -168,7 +168,7 @@ const CategoryDashboard: React.FC = () => {
 
         <Box
           onScroll={handleScroll}
-          className="n-panel" sx={{
+          className="n-panel n-view-body" sx={{
             background: 'var(--n-fill-48)',
             backdropFilter: 'blur(20px)',
             borderRadius: { xs: '20px', md: '32px' },
