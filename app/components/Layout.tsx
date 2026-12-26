@@ -214,6 +214,7 @@ const LayoutContent: React.FC<{
         >
           {/* Ambient Background Glows */}
           <Box
+            className="n-glow"
             sx={{
               position: 'fixed',
               top: '-10%',
@@ -227,6 +228,7 @@ const LayoutContent: React.FC<{
             }}
           />
           <Box
+            className="n-glow"
             sx={{
               position: 'fixed',
               bottom: '-10%',

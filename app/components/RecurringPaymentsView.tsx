@@ -571,7 +571,7 @@ const RecurringPaymentsView: React.FC = () => {
                                                                 </Box>
                                                             )}
                                                         </Box>
-                                                        <Box sx={{ textAlign: 'right' }}>
+                                                        <Box className="n-figure n-amount" sx={{ textAlign: 'right' }}>
                                                             <Typography
                                                                 variant="caption"
                                                                 sx={{
@@ -696,7 +696,7 @@ const RecurringPaymentsView: React.FC = () => {
                                                                 </Box>
                                                             )}
                                                         </Box>
-                                                        <Box sx={{ textAlign: 'right' }}>
+                                                        <Box className="n-figure n-amount" sx={{ textAlign: 'right' }}>
                                                             <Typography
                                                                 variant="caption"
                                                                 sx={{

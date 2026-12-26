@@ -24,6 +24,7 @@ vi.mock('../context/DateSelectionContext', () => {
 });
 vi.mock('../context/AIContext', () => ({ useAI: () => ({ openAI: () => { }, setInitialPrompt: () => { } }) }));
 vi.mock('../components/Layout', () => {
+    useView: () => ({ setCurrentView: () => { } }),
     const context = { setScreenContext: () => { } };
     return { useScreenContext: () => context };
 });

@@ -476,7 +476,7 @@ const BreakdownView: React.FC = () => {
                                         >
                                             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                 <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>{t('breakdown.totalLabel')}</Typography>
-                                                <Box sx={{ textAlign: 'right' }}>
+                                                <Box className="n-figure n-amount" sx={{ textAlign: 'right' }}>
                                                     <Typography variant="h6" sx={{ fontWeight: 900, color: 'primary.main' }}>
                                                         {`${totals.amount >= 0 ? '+' : ''}₪${formatNumber(Math.abs(totals.amount))}`}
                                                     </Typography>
@@ -549,6 +549,7 @@ const BreakdownView: React.FC = () => {
                                             </TableCell>
                                             <TableCell
                                                 align="right"
+                                                className="n-figure n-amount"
                                                 onClick={() => handleSortChange('card_expenses')}
                                                 style={{
                                                     ...tableHeaderCellStyle,
@@ -631,7 +632,7 @@ const BreakdownView: React.FC = () => {
                                                 <TableCell align="center" style={tableBodyCellStyle}>
                                                     <Typography variant="body2" color="textSecondary">{row.transaction_count}</Typography>
                                                 </TableCell>
-                                                <TableCell align="right" style={{ ...tableBodyCellStyle, fontWeight: 700 }}>
+                                                <TableCell align="right" className="n-figure n-amount" style={{ ...tableBodyCellStyle, fontWeight: 700 }}>
                                                     <Typography
                                                         variant="body2"
                                                         sx={{
@@ -667,7 +668,7 @@ const BreakdownView: React.FC = () => {
                                                     {totals.count}
                                                 </Typography>
                                             </TableCell>
-                                            <TableCell align="right" style={tableBodyCellStyle}>
+                                            <TableCell align="right" className="n-figure n-amount" style={tableBodyCellStyle}>
                                                 <Typography color="primary" sx={{
                                                     fontWeight: 700
                                                 }}>

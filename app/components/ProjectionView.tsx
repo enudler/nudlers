@@ -379,7 +379,7 @@ export const ProjectionViewContent: React.FC<ProjectionViewContentProps> = ({
                                                 {format(new Date(day.date), 'MMM do')}
                                             </Typography>
                                         </Box>
-                                        <Box sx={{ textAlign: 'right' }}>
+                                        <Box className="n-figure n-amount" sx={{ textAlign: 'right' }}>
                                             <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>{t('projection.projectedBalance')}</Typography>
                                             <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
                                                 {formatCurrency(selectedAccount === 'total' ? day.totalBalance : day.balances[selectedAccount])}
