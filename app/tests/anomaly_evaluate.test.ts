@@ -8,6 +8,12 @@ vi.mock('../utils/logger.js', () => ({
     default: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
 }));
 
+vi.mock('../utils/anomaly/detectors/categorySpike', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../utils/anomaly/detectors/categorySpike')>();
+    return { detectCategorySpikes: vi.fn(actual.detectCategorySpikes) };
+});
+
+import { detectCategorySpikes } from '../utils/anomaly/detectors/categorySpike';
 import { evaluateAnomalies } from '../utils/anomaly/evaluate.js';
 import { getDB } from '../pages/api/db';
 
@@ -86,6 +92,27 @@ describe('evaluateAnomalies', () => {
 
         expect(summary.inserted).toBe(0);
         expect(summary.updated).toBe(1);
+    });
+
+    it('gives the category spike detector spending rows only', async () => {
+        const date = new Date().toISOString();
+        mockClient.query
+            .mockResolvedValueOnce({ rows: [] })
+            .mockResolvedValueOnce({
+                rows: [
+                    { vendor: 'max', name: 'Example Grocer', price: -100, category: 'Food', date },
+                    { vendor: 'hapoalim', name: 'Example card bill', price: -5000, category: 'Food', date },
+                    { vendor: 'manual', name: 'Example market', price: -70, category: 'Food', date },
+                    { vendor: 'manual', name: 'Example gift', price: 500, category: 'Food', date },
+                ],
+            });
+
+        await evaluateAnomalies();
+
+        expect(detectCategorySpikes).toHaveBeenCalledWith([
+            { category: 'Food', amount: -100, date },
+            { category: 'Food', amount: -70, date },
+        ]);
     });
 
     it('returns 0 detected when there is nothing notable in the data', async () => {

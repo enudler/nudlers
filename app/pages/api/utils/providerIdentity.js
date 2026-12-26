@@ -37,7 +37,9 @@ export function getProviderId(vendor, status, rawIdentifier) {
  * price decides: visaCal can send the original amount with the other sign.
  */
 export function direction(originalAmount, chargedAmount) {
-  return Math.sign(chargedAmount || originalAmount || 0);
+  // A charged price of 0 is a value: a waived fee moves no money.
+  const missing = chargedAmount == null || Number.isNaN(chargedAmount);
+  return Math.sign((missing ? originalAmount : chargedAmount) || 0);
 }
 
 export function isOppositeDirection(row, incomingDirection) {

@@ -80,7 +80,8 @@
     "title": "דוח סנכרון",
     "closeReport": "סגירת דוח",
     "noNew": "לא נמצאו עסקאות חדשות בסנכרון זה.",
-    "backToStatus": "חזרה למצב"
+    "backToStatus": "חזרה למצב",
+    "accountCounts": "חשבונות שסונכרנו: {{succeeded}}. נכשלו: {{failed}}."
   },
   "progress": {
     "stoppingSync": "עוצר סנכרון...",

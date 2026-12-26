@@ -1,6 +1,6 @@
 import { getDB } from "../db";
 import logger from '../../../utils/logger.js';
-import { BANK_VENDORS } from '../../../utils/constants.js';
+import { spendRowSql, categorySql, categorySpendSql } from '../../../utils/cardSpend.js';
 
 import { getBillingCycleSql } from "../../../utils/transaction_logic";
 import { getBillingCycleStartDay } from "../utils/scraperUtils";
@@ -50,28 +50,25 @@ async function loadForecast(client, period, billingStartDay, budgetedCategories)
   const whereSql = isBilling
     ? `${keySql} IN (${rowParams.map((_, idx) => `$${idx + 1}`).join(', ')})`
     : 'date >= $1 AND date <= $2';
-  const bankSql = (offset) => `COALESCE(category, '') != 'Bank'
-      AND vendor NOT IN (${BANK_VENDORS.map((_, idx) => `$${idx + offset + 1}`).join(', ')})`;
-
   const rowsResult = await client.query(`
     SELECT
       ${keySql} as period_key,
       TO_CHAR(date, 'YYYY-MM-DD') as date,
       name,
       price,
-      COALESCE(NULLIF(category, ''), 'Uncategorized') as category,
+      ${categorySql()} as category,
       installments_number,
       installments_total
     FROM transactions
     WHERE ${whereSql}
-      AND ${bankSql(rowParams.length)}
-  `, [...rowParams, ...BANK_VENDORS]);
+      AND ${spendRowSql()}
+  `, rowParams);
 
   const earliestResult = await client.query(`
     SELECT TO_CHAR(MIN(date), 'YYYY-MM-DD') as earliest
     FROM transactions
-    WHERE ${bankSql(0)}
-  `, [...BANK_VENDORS]);
+    WHERE ${spendRowSql()}
+  `);
 
   const rowsOf = (key) => rowsResult.rows.filter(row => row.period_key === key);
   const historyRowsByPeriod = history.map(p => ({ start: p.start, rows: rowsOf(p.key) }));
@@ -119,9 +116,6 @@ export default async function handler(req, res) {
     let actualSpendingSql;
     let actualParams;
 
-    // Create placeholders for bank vendors exclusion ($2, $3, ...)
-    const bankPlaceholders = BANK_VENDORS.map((_, idx) => `$${idx + 2}`).join(', ');
-
     if (billingCycle || cycle) {
       // Use billing cycle logic
       const cycleValue = billingCycle || cycle;
@@ -131,33 +125,12 @@ export default async function handler(req, res) {
 
       const effectiveMonthSql = getBillingCycleSql(billingStartDay, 'date', 'processed_date');
 
-      actualSpendingSql = `
-        SELECT
-          COALESCE(NULLIF(category, ''), 'Uncategorized') as category,
-          ABS(ROUND(SUM(price))) as actual_spent
-        FROM transactions
-        WHERE (${effectiveMonthSql}) = $1
-          AND COALESCE(category, '') != 'Bank'
-          AND vendor NOT IN (${bankPlaceholders})
-        GROUP BY COALESCE(NULLIF(category, ''), 'Uncategorized')
-      `;
-      actualParams = [cycleValue, ...BANK_VENDORS];
+      actualSpendingSql = categorySpendSql(`(${effectiveMonthSql}) = $1`);
+      actualParams = [cycleValue];
     } else {
       // Use date range (date filter)
-      // For date range, parameters start at $3 because $1 and $2 are dates
-      const dateBankPlaceholders = BANK_VENDORS.map((_, idx) => `$${idx + 3}`).join(', ');
-
-      actualSpendingSql = `
-        SELECT
-          COALESCE(NULLIF(category, ''), 'Uncategorized') as category,
-          ABS(ROUND(SUM(price))) as actual_spent
-        FROM transactions
-        WHERE date >= $1 AND date <= $2
-          AND COALESCE(category, '') != 'Bank'
-          AND vendor NOT IN (${dateBankPlaceholders})
-        GROUP BY COALESCE(NULLIF(category, ''), 'Uncategorized')
-      `;
-      actualParams = [startDate, endDate, ...BANK_VENDORS];
+      actualSpendingSql = categorySpendSql('date >= $1 AND date <= $2');
+      actualParams = [startDate, endDate];
     }
 
     // Get all general budgets (not cycle-specific anymore)

@@ -22,6 +22,7 @@ import {
 } from '../utils/scraperUtils';
 import { VaultLockedError, decrypt, encrypt } from '../utils/encryption';
 import { classifyScrapeError, ScrapeErrorTypes } from '../utils/scraperErrors';
+import { formatFailureMessage, getCredentialVersion, isRefusedLogin, recordRefusedLogin } from '../utils/loginRefusal';
 
 const CompanyTypes = {
   hapoalim: 'hapoalim',
@@ -271,6 +272,7 @@ async function handler(req, res) {
     let result;
     let lastError = null;
     let attempt = 0;
+    const credentialVersion = await getCredentialVersion(client, credentialId);
 
     // Retry loop with UI feedback
     for (attempt = 0; attempt <= maxRetries; attempt++) {
@@ -360,8 +362,11 @@ async function handler(req, res) {
             const classified = classifyScrapeError({ libResult: result, capturedResponse: result.capturedResponse });
             const otpType = classified.type === ScrapeErrorTypes.UNKNOWN ? ScrapeErrorTypes.OTP_FAILED : classified.type;
             if (auditId) {
-              await updateScrapeAudit(client, auditId, 'failed', result.errorMessage || 'OTP verification failed');
+              await updateScrapeAudit(client, auditId, 'failed', isRefusedLogin(otpType)
+                ? formatFailureMessage(classified)
+                : result.errorMessage || 'OTP verification failed');
             }
+            await recordRefusedLogin(client, credentialId, otpType, credentialVersion);
             if (!res.finished) {
               sendSSE(res, 'error', {
                 type: otpType,
@@ -427,11 +432,12 @@ async function handler(req, res) {
               client,
               auditId,
               'failed',
-              `[${classified.type}] ${classified.originalMessage || scrapeError.message}`,
+              formatFailureMessage(classified),
               null,
               attempt,
             );
           }
+          await recordRefusedLogin(client, credentialId, classified.type, credentialVersion);
 
           if (!res.finished) {
             sendSSE(res, 'error', {

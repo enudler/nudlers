@@ -173,9 +173,10 @@ describe('MCP tool helpers', () => {
     });
 
     it('does not present a page of rows as the period total', () => {
-        const rows = [{ price: -100 }, { price: '-50.5' }, { price: 30 }];
-        expect(spendLine(rows, false)).toMatch(/^Total Spent: .*150\.50.* \(3 transactions\)$/);
-        expect(spendLine(rows, true)).toMatch(/first 3 transactions: .*150\.50.*not the period total/);
+        // The refund of 30 lowers the total; the bank row is not card spending
+        const rows = [{ vendor: 'max', price: -100 }, { vendor: 'visaCal', price: '-50.5' }, { vendor: 'max', price: 30 }, { vendor: 'hapoalim', price: -999 }];
+        expect(spendLine(rows, false)).toMatch(/^Total Spent: .*120\.50.* \(4 transactions\)$/);
+        expect(spendLine(rows, true)).toMatch(/first 4 transactions: .*120\.50.*not the period total/);
     });
 });
 

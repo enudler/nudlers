@@ -30,6 +30,7 @@ import { useLocale } from '../context/LocaleContext';
 import { useTranslation } from 'react-i18next';
 import BudgetRow from './BudgetDashboard/BudgetRow';
 import OutlookLine, { Outlook } from './BudgetDashboard/OutlookLine';
+import { UNCATEGORIZED } from '../utils/cardSpend';
 
 // Helper function removed (handled by context)
 
@@ -114,6 +115,7 @@ const BudgetDashboard: React.FC = () => {
   const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
   const [newBudgetCategory, setNewBudgetCategory] = useState('');
   const [newBudgetLimit, setNewBudgetLimit] = useState('');
+  const [limitAttempted, setLimitAttempted] = useState(false);
   const [savingBudget, setSavingBudget] = useState(false);
 
 
@@ -126,6 +128,8 @@ const BudgetDashboard: React.FC = () => {
 
   const [outlook, setOutlook] = useState<PeriodOutlook | null>(null);
   const latestRequest = useRef(0);
+  // Spending without a category; the budget rows below only cover budgeted categories
+  const [uncategorizedSpent, setUncategorizedSpent] = useState(0);
 
   const { showNotification } = useNotification();
 
@@ -148,6 +152,7 @@ const BudgetDashboard: React.FC = () => {
     setLoading(true);
     // Never leave another period's forecast on screen
     setOutlook(null);
+    setUncategorizedSpent(0);
     try {
       const url = new URL('/api/reports/budget-vs-actual', window.location.origin);
 
@@ -181,6 +186,7 @@ const BudgetDashboard: React.FC = () => {
 
       budgetsWithData.sort((a, b) => b.percent_used - a.percent_used);
       setBudgetsWithSpending(budgetsWithData);
+      setUncategorizedSpent(data.categories.find((c: { category: string; actual_spent?: number }) => c.category === UNCATEGORIZED)?.actual_spent || 0);
       setOutlook({
         byCategory: new Map(data.categories.map((c: Outlook & { category: string }) => [c.category, c])),
         totalSpend: data.total_spend_budget ?? null,
@@ -235,6 +241,7 @@ const BudgetDashboard: React.FC = () => {
   };
 
   const handleSaveBudget = async () => {
+    setLimitAttempted(true);
     if (!newBudgetLimit || parseFloat(newBudgetLimit) <= 0) {
       showNotification(t('budget.errorInvalidLimit'), 'error');
       return;
@@ -303,6 +310,7 @@ const BudgetDashboard: React.FC = () => {
     setEditingBudget(budget);
     setNewBudgetLimit(budget.budget_limit.toString());
     setIsAddModalOpen(true);
+    setLimitAttempted(false);
   };
 
   const handleOpenAddModal = () => {
@@ -310,14 +318,17 @@ const BudgetDashboard: React.FC = () => {
     setNewBudgetCategory('');
     setNewBudgetLimit('');
     setIsAddModalOpen(true);
+    setLimitAttempted(false);
   };
 
   const handleOpenTotalBudgetModal = () => {
     setNewTotalBudgetLimit(totalSpendBudget?.budget_limit?.toString() || '');
     setIsTotalBudgetModalOpen(true);
+    setLimitAttempted(false);
   };
 
   const handleSaveTotalBudget = async () => {
+    setLimitAttempted(true);
     if (!newTotalBudgetLimit || parseFloat(newTotalBudgetLimit) <= 0) {
       showNotification(t('budget.errorInvalidLimit'), 'error');
       return;
@@ -548,7 +559,7 @@ const BudgetDashboard: React.FC = () => {
 
                     <LinearProgress
                       variant="determinate"
-                      value={Math.min(totalSpendBudget.percent_used || 0, 100)}
+                      value={Math.max(0, Math.min(totalSpendBudget.percent_used || 0, 100))}
                       sx={{
                         height: 10,
                         borderRadius: 5,
@@ -764,6 +775,25 @@ const BudgetDashboard: React.FC = () => {
                 </p>
               </div>
             )}
+
+            {uncategorizedSpent !== 0 && !budgets.some(b => b.category === UNCATEGORIZED) && (
+              <Box className="n-glass" sx={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                margin: { xs: '0 8px 16px', md: '0 24px 32px' },
+                p: 2,
+                borderRadius: 'var(--n-radius-lg)',
+                border: '1px solid var(--n-border)'
+              }}>
+                <Typography variant="body2" sx={{ fontWeight: 700, color: 'var(--n-text-primary)' }}>
+                  {t('breakdown.uncategorized')}
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 800, color: 'var(--n-text-primary)' }}>
+                  {formatCurrency(uncategorizedSpent)}
+                </Typography>
+              </Box>
+            )}
           </>
         )}
       </Box>
@@ -865,6 +895,7 @@ const BudgetDashboard: React.FC = () => {
               label={t('budget.monthlyBudgetLimit')}
               type="number"
               value={newBudgetLimit}
+              error={newBudgetLimit === '' ? limitAttempted : !(parseFloat(newBudgetLimit) > 0)}
               onChange={(e) => setNewBudgetLimit(e.target.value)}
               fullWidth
               slotProps={{
@@ -946,6 +977,7 @@ const BudgetDashboard: React.FC = () => {
               label={t('budget.totalMonthlySpendingLimit')}
               type="number"
               value={newTotalBudgetLimit}
+              error={newTotalBudgetLimit === '' ? limitAttempted : !(parseFloat(newTotalBudgetLimit) > 0)}
               onChange={(e) => setNewTotalBudgetLimit(e.target.value)}
               fullWidth
               autoFocus

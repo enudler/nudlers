@@ -54,7 +54,7 @@ const MinimalBudgetRow: React.FC<{
     const color = getProgressColor(budget.percent_used);
     // Cap visual progress at 100% to keep bar contained.
     // For unbudgeted, show a small static bar or activity indicator
-    const visualProgress = hasBudget ? Math.min(budget.percent_used, 100) : (budget.actual_spent > 0 ? 100 : 0);
+    const visualProgress = hasBudget ? Math.max(0, Math.min(budget.percent_used, 100)) : (budget.actual_spent > 0 ? 100 : 0);
     // For unbudgeted, visual progress 100% but with very low opacity background makes it look like a full filled card distinctively
 
     return (
@@ -210,6 +210,7 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
     const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
     const [newBudgetCategory, setNewBudgetCategory] = useState('');
     const [newBudgetLimit, setNewBudgetLimit] = useState('');
+    const [limitAttempted, setLimitAttempted] = useState(false);
     const [savingBudget, setSavingBudget] = useState(false);
 
     const fetchBudgets = useCallback(async () => {
@@ -329,6 +330,7 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
     }, [selectedYear, selectedMonth, startDate, endDate, dateRangeMode, fetchBudgets, fetchAllCategories, fetchSpendingData]);
 
     const handleSaveBudget = async () => {
+        setLimitAttempted(true);
         if (!newBudgetLimit || parseFloat(newBudgetLimit) <= 0) {
             showNotification(t('budget.errorInvalidLimit'), 'error');
             return;
@@ -396,6 +398,7 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
         setEditingBudget(budget);
         setNewBudgetLimit(budget.budget_limit.toString());
         setIsAddModalOpen(true);
+        setLimitAttempted(false);
     };
 
 
@@ -450,6 +453,7 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
                                 setNewBudgetLimit('');
                                 setEditingBudget(null);
                                 setIsAddModalOpen(true);
+                                setLimitAttempted(false);
                             }}
                             sx={{
                                 color: 'primary.main',
@@ -492,6 +496,7 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
                                     setNewBudgetLimit('');
                                     setEditingBudget(null);
                                     setIsAddModalOpen(true);
+                                    setLimitAttempted(false);
                                 }}
                                 sx={{
                                     textAlign: 'center',
@@ -528,6 +533,7 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
                                             setNewBudgetLimit('');
                                             setEditingBudget(null);
                                             setIsAddModalOpen(true);
+                                            setLimitAttempted(false);
                                         }
                                     }}
                                     onViewTransactions={() => onViewTransactions?.(budget.category)}
@@ -619,6 +625,7 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
                             label={t('budget.monthlyLimit')}
                             type="number"
                             value={newBudgetLimit}
+                            error={newBudgetLimit === '' ? limitAttempted : !(parseFloat(newBudgetLimit) > 0)}
                             onChange={(e) => setNewBudgetLimit(e.target.value)}
                             variant="outlined"
                             slotProps={{

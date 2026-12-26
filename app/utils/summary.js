@@ -3,9 +3,9 @@ import logger from './logger.js';
 import { getBillingCycleSql } from "./transaction_logic.js";
 import { format, subDays } from 'date-fns';
 import { generateText } from './aiClient.js';
-import { BANK_VENDORS } from './constants.js';
+import { UNCATEGORIZED, spendRowSql, categorySpendSql } from './cardSpend.js';
 import { unwrapSettingValue } from './settingsValue.js';
-import { formatPlainSummary } from './summaryPlain.js';
+import { formatPlainSummary, formatSpent } from './summaryPlain.js';
 
 const AI_TIMEOUT_MS = 90_000;
 
@@ -105,10 +105,10 @@ export async function buildDailySummary() {
        FROM transactions
        WHERE (installments_number IS NULL OR installments_number = 1)
          AND date >= $1
-         AND vendor != ALL($2)
+         AND ${spendRowSql()}
        ORDER BY date DESC
        LIMIT 10`,
-            [sevenDaysAgoStr, BANK_VENDORS]
+            [sevenDaysAgoStr]
         );
 
         // Get actual spent for the calculated period
@@ -116,19 +116,7 @@ export async function buildDailySummary() {
             `SELECT category, budget_limit FROM budgets`
         );
 
-        const actualResult = await client.query(
-            `SELECT category, 
-            ABS(ROUND(SUM(price))) as actual_spent
-       FROM transactions
-       WHERE ${whereClause}
-         AND category IS NOT NULL 
-         AND category != ''
-         AND category != 'Bank'
-         AND vendor != ALL($${queryParams.length + 1})
-       GROUP BY category
-       ORDER BY actual_spent DESC`,
-            [...queryParams, BANK_VENDORS]
-        );
+        const actualResult = await client.query(categorySpendSql(whereClause), queryParams);
 
         const totalBudgetResult = await client.query(
             `SELECT budget_limit FROM total_budget LIMIT 1`
@@ -170,6 +158,9 @@ export async function buildDailySummary() {
             ? parseFloat(totalBudgetResult.rows[0].budget_limit)
             : null;
 
+        // Uncategorized spending gets its own line, unless a budget line already shows it
+        const uncategorizedSpent = budgetMap.get(UNCATEGORIZED) > 0 ? 0 : (actualMap.get(UNCATEGORIZED) || 0);
+
         // Sort by spending
         categoryBudgets.sort((a, b) => b.actual - a.actual);
         const top3 = categoryBudgets.slice(0, 3);
@@ -178,7 +169,9 @@ export async function buildDailySummary() {
         const last10Transactions = transactionsResult.rows
             .map(t => {
                 const dateStr = new Date(t.date).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' });
-                return `  • ${dateStr}: ${t.name} - ₪${Math.abs(parseFloat(t.price)).toFixed(0)} (${t.category || 'ללא קטגוריה'})`;
+                const price = parseFloat(t.price);
+                const refund = price > 0 ? ' (זיכוי)' : '';
+                return `  • ${dateStr}: ${t.name} - ₪${Math.abs(price).toFixed(0)} (${t.category || 'ללא קטגוריה'})${refund}`;
             })
             .join('\n');
 
@@ -207,7 +200,7 @@ export async function buildDailySummary() {
 
 💰 *סיכום הוצאות יומי* 💰
 
-1️⃣ *10 עסקאות אחרונות (אשראי בלבד):*
+1️⃣ *10 עסקאות אחרונות (אשראי והוצאות ידניות):*
 חובה להציג את כל 10 העסקאות הבאות ברשימה:
 ${last10Transactions}
 
@@ -215,11 +208,11 @@ ${last10Transactions}
 ${categoryBudgets.map(c => {
             const status = c.isOverBudget ? '⚠️ חריגה!' : (c.percentUsed > 80 ? '🟡 קרוב' : '✅ תקין');
             return `*${c.category}:* ₪${c.actual}/₪${c.budget} (${c.percentUsed}%) | ${status}`;
-        }).join('\n')}
+        }).join('\n')}${uncategorizedSpent ? `\nללא קטגוריה: ${formatSpent(uncategorizedSpent)}` : ''}
 
 3️⃣ *תמונת מצב תקציב כולל:*
 📊 *סיכום:*
-• *תקציב:* ₪${totalBudget || 0} | *הוצאות:* ₪${totalActual} (${totalBudget ? Math.round((totalActual / totalBudget) * 100) : 0}%)
+• *תקציב:* ₪${totalBudget || 0} | *הוצאות:* ${formatSpent(totalActual)} (${totalBudget ? Math.round((totalActual / totalBudget) * 100) : 0}%)
 • *ימים:* ${daysPassed}/${totalDays} | *קצב:* ₪${Math.round(burnRate)}/יום (יעד: ₪${Math.round(budgetRate)})
 
 🧨 *בורנדאון:* ${burndownStatus === 'GOOD' ? 'מצוין ✅' : 'חריגה צפויה ⚠️'}
@@ -249,18 +242,15 @@ ${categoryBudgets.map(c => {
                 logger.warn({ err: aiError.message }, 'AI summary failed; sending the plain version');
             }
             const yesterday = await getYesterdayTransactions(client, now);
-            // The plain month figures count uncategorized spending too, so they
-            // agree with the yesterday list. The prompt's figures do not.
-            const uncategorized = await getUncategorizedSpent(client, whereClause, queryParams);
-            const plainTotal = uncategorized === null ? null : totalActual + uncategorized;
             body = formatPlainSummary({
                 yesterday,
                 categoryBudgets,
-                totalActual: plainTotal,
+                totalActual,
+                uncategorizedSpent,
                 totalBudget,
                 daysPassed,
                 totalDays,
-                burnRate: plainTotal === null ? null : plainTotal / daysPassed,
+                burnRate,
                 budgetRate,
                 summaryMode,
                 aiFailed
@@ -287,35 +277,15 @@ ${categoryBudgets.map(c => {
 async function getYesterdayTransactions(client, now) {
     try {
         const result = await client.query(
-            `SELECT name, category, price FROM transactions
+            `SELECT name, category, price, vendor FROM transactions
        WHERE date = $1 AND (installments_number IS NULL OR installments_number = 1)
-         AND vendor != ALL($2) AND (category IS NULL OR category != 'Bank')
+         AND ${spendRowSql()}
        ORDER BY ABS(price) DESC`,
-            [format(subDays(now, 1), 'yyyy-MM-dd'), BANK_VENDORS]
+            [format(subDays(now, 1), 'yyyy-MM-dd')]
         );
         return result.rows;
     } catch (error) {
         logger.warn({ err: error.message }, "Failed to load yesterday's transactions; leaving them out");
-        return null;
-    }
-}
-
-/**
- * Net spending without a category in the period; refunds lower it.
- * @returns {Promise<number|null>} null when it could not be loaded
- */
-async function getUncategorizedSpent(client, whereClause, queryParams) {
-    try {
-        const result = await client.query(
-            `SELECT SUM(price) AS total FROM transactions
-       WHERE ${whereClause}
-         AND (category IS NULL OR category = '')
-         AND vendor != ALL($${queryParams.length + 1})`,
-            [...queryParams, BANK_VENDORS]
-        );
-        return 0 - (parseFloat(result.rows[0]?.total) || 0);
-    } catch (error) {
-        logger.warn({ err: error.message }, 'Failed to load uncategorized spending; leaving out the month figures');
         return null;
     }
 }

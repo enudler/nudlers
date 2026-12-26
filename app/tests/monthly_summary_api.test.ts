@@ -79,14 +79,8 @@ describe('Monthly Summary API Endpoint', () => {
             expect(mockClient.query).toHaveBeenCalledTimes(1);
             const [sql] = mockClient.query.mock.calls[0];
 
-            // Should exclude bank vendors using parameterized array
-            expect(sql).toContain('t.vendor != ALL(');
-            // Verify bank vendors are passed as a parameter
-            const [, queryParams] = mockClient.query.mock.calls[0];
-            const bankVendorsParam = queryParams.find((p: any) => Array.isArray(p));
-            expect(bankVendorsParam).toBeDefined();
-            expect(bankVendorsParam).toContain('hapoalim');
-            expect(bankVendorsParam).toContain('leumi');
+            // Card rows and manual expenses only, so bank rows and manual income are left out
+            expect(sql).toContain("t.vendor IN ('visaCal', 'max', 'isracard', 'amex')");
 
             // IMPORTANT: Should NOT contain category filtering (user requirement)
             expect(sql).not.toContain('category NOT IN');
@@ -248,7 +242,7 @@ describe('Monthly Summary API Endpoint', () => {
             await handler(mockReq, mockRes);
 
             const [sql] = mockClient.query.mock.calls[0];
-            expect(sql).toContain('GROUP BY COALESCE(NULLIF(t.category, \'\'), \'Uncategorized\')');
+            expect(sql).toContain("GROUP BY COALESCE(NULLIF(NULLIF(t.category, ''), 'N/A'), 'Uncategorized')");
             expect(sql).toContain('ORDER BY SUM(t.price) ASC');
 
             expect(mockRes.json).toHaveBeenCalledWith({
