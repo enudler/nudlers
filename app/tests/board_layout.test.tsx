@@ -19,11 +19,11 @@ describe('board grid', () => {
             expect(template).not.toMatch(/\d(em|rem)\b/);
             expect(template).toContain('minmax(0, 1fr)');
         }
-        expect(BOARD_COLUMNS.lg).toBe('120px 72px minmax(0, 1fr) 130px 150px');
+        expect(BOARD_COLUMNS.wide).toBe('120px 72px minmax(0, 1fr) 130px 150px');
     });
 
     it('writes the weekday without "יום"', () => {
-        render(<DepartureBoard rows={[{ date: '2030-01-07', name: 'made up', amount: -10, kind: 'recurring', remains: 5, isNext: true }]} />);
+        render(<DepartureBoard rows={[{ date: '2030-01-07', name: 'made up', amount: -10, kind: 'recurring', remainsAfter: 5, isNext: true }]} />);
         expect(document.body.textContent).not.toContain('יום');
         expect(screen.getByText('made up')).toBeTruthy();
     });

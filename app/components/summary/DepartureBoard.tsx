@@ -6,25 +6,33 @@ import type { BoardRow } from '../../utils/board';
 import { Balance, money } from './format';
 
 // One grid for the heading and the rows, in px: em would follow each row's own font size.
+// The board's own width picks the columns, not the window's: side panels narrow the board.
 export const BOARD_COLUMNS = {
-    xs: '64px minmax(0, 1fr) 96px',
-    /** 900 to 1199px: the day is dropped so the name keeps its room. */
-    md: '88px minmax(0, 1fr) 100px 130px',
-    lg: '120px 72px minmax(0, 1fr) 130px 150px',
+    /** A phone, or a board squeezed by a side panel: "remains" goes under the name. */
+    narrow: '64px minmax(0, 1fr) 96px',
+    /** The day is dropped so the name keeps its room. */
+    mid: '88px minmax(0, 1fr) 100px 130px',
+    wide: '120px 72px minmax(0, 1fr) 130px 150px',
 } as const;
-const columns = (action: boolean) => Object.fromEntries(
-    Object.entries(BOARD_COLUMNS).map(([size, value]) => [size, action ? `${value} 44px` : value]),
-);
-const grid = (action: boolean) => ({
-    display: 'grid',
-    gridTemplateColumns: columns(action),
-    columnGap: { xs: '12px', lg: '20px' },
-    alignItems: 'center',
-    paddingInline: 'var(--n-edge, 16px)',
-});
-const wide = { display: { xs: 'none', md: 'block' } };
-const dayCell = { display: { xs: 'none', lg: 'block' } };
-const narrow = { display: { xs: 'block', md: 'none' } };
+const MID = '@container (min-width: 800px)';
+/** From these board widths the name keeps at least 260px with all five columns. */
+const wideFrom = (action: boolean) => `@container (min-width: ${action ? 920 : 860}px)`;
+const grid = (action: boolean) => {
+    const columns = (value: string) => (action ? `${value} 44px` : value);
+    return {
+        display: 'grid',
+        // on a narrow board the row's action sits under the name, not in its own column
+        gridTemplateColumns: BOARD_COLUMNS.narrow,
+        columnGap: '12px',
+        alignItems: 'center',
+        paddingInline: 'var(--n-edge, 16px)',
+        [MID]: { gridTemplateColumns: columns(BOARD_COLUMNS.mid), columnGap: '20px' },
+        [wideFrom(action)]: { gridTemplateColumns: columns(BOARD_COLUMNS.wide) },
+    };
+};
+const wide = { display: 'none', [MID]: { display: 'block' } };
+const dayCell = (action: boolean) => ({ display: 'none', [wideFrom(action)]: { display: 'block' } });
+const narrow = { display: 'block', [MID]: { display: 'none' } };
 
 /** The next payment is the amber row; the ones after it follow on the board surface. */
 const DepartureBoard: React.FC<{ rows: BoardRow[]; action?: (row: BoardRow) => React.ReactNode }> = ({ rows, action }) => {
@@ -35,14 +43,14 @@ const DepartureBoard: React.FC<{ rows: BoardRow[]; action?: (row: BoardRow) => R
         new Date(`${date}T00:00:00Z`).toLocaleDateString(tag, { ...options, timeZone: 'UTC' });
 
     return (
-        <Box role="table" aria-label={t('board.title')}>
+        <Box role="table" aria-label={t('board.title')} sx={{ containerType: 'inline-size' }}>
             <Box role="row" sx={{ ...grid(Boolean(action)), fontSize: '14px', color: 'text.secondary', paddingBlock: '4px', borderBottom: '1px solid', borderColor: 'divider' }}>
                 <span role="columnheader">{t('board.when')}</span>
-                <Box role="columnheader" sx={dayCell}>{t('board.day')}</Box>
+                <Box role="columnheader" sx={dayCell(Boolean(action))}>{t('board.day')}</Box>
                 <span role="columnheader">{t('board.what')}</span>
                 <Box role="columnheader" sx={wide}><div className="n-amount">{t('board.remains')}</div></Box>
                 <span role="columnheader"><div className="n-amount">{t('board.amount')}</div></span>
-                {action && <span role="columnheader" />}
+                {action && <Box component="span" role="columnheader" sx={wide} />}
             </Box>
             {rows.map((row, index) => {
                 const incoming = row.amount > 0;
@@ -55,9 +63,10 @@ const DepartureBoard: React.FC<{ rows: BoardRow[]; action?: (row: BoardRow) => R
                         data-next={row.isNext || undefined}
                         sx={{
                             ...grid(Boolean(action)),
-                            minHeight: { xs: 56, md: 68 },
+                            minHeight: 56,
+                            [MID]: { minHeight: 68 },
                             paddingBlock: '6px',
-                            fontSize: { xs: '28px', md: '44px' },
+                            '& .n-board-figure': { fontSize: '28px', [MID]: { fontSize: '44px' } },
                             lineHeight: 1.1,
                             borderBottom: '1px solid',
                             borderColor: 'divider',
@@ -67,13 +76,14 @@ const DepartureBoard: React.FC<{ rows: BoardRow[]; action?: (row: BoardRow) => R
                         }}
                     >
                         {/* the isolate keeps the date's order while the cell stays at the start edge */}
-                        <span role="cell"><bdi dir="ltr">{day(row.date, { day: '2-digit', month: '2-digit' })}</bdi></span>
-                        <Box role="cell" sx={{ ...dayCell, fontSize: '17px', fontStretch: 'normal', fontWeight: 400, color: 'text.secondary' }}>
+                        <span role="cell" className="n-board-figure"><bdi dir="ltr">{day(row.date, { day: '2-digit', month: '2-digit' })}</bdi></span>
+                        <Box role="cell" sx={{ ...dayCell(Boolean(action)), fontSize: '17px', fontStretch: 'normal', fontWeight: 400, color: 'text.secondary' }}>
                             {day(row.date, { weekday: 'short' }).replace(/^יום\s+/, '')}
                         </Box>
                         <Box role="cell" sx={{ minWidth: 0 }}>
                             {row.isNext && <Box component="span" sx={{ display: 'block', fontSize: '14px', fontStretch: 'normal', whiteSpace: 'nowrap' }}>{t('board.next')}</Box>}
-                            <Box component="span" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>
+                            {/* break-word splits a word only when it alone is wider than the column */}
+                            <Box component="span" className="n-board-figure" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'break-word' }}>
                                 {row.name}
                             </Box>
                             {row.manual && <Box component="span" sx={{ display: 'block', fontSize: '14px', fontStretch: 'normal', fontWeight: 400 }}>{t('projection.manualBadge')}</Box>}
@@ -82,10 +92,10 @@ const DepartureBoard: React.FC<{ rows: BoardRow[]; action?: (row: BoardRow) => R
                             </Box>
                         </Box>
                         <Box role="cell" sx={{ ...wide, fontSize: '32px', fontWeight: 500, color: 'text.secondary' }}><div className="n-amount">{remains}</div></Box>
-                        <Box role="cell" sx={{ color: incoming ? 'var(--n-income)' : undefined, fontSize: { xs: '28px', md: '48px' }, fontWeight: 750 }}>
+                        <Box role="cell" sx={{ color: incoming ? 'var(--n-income)' : undefined, fontSize: '28px', [MID]: { fontSize: '48px' }, fontWeight: 750 }}>
                             <div className="n-amount">{money(row.amount, tag, true)}</div>
                         </Box>
-                        {action && <span role="cell">{action(row)}</span>}
+                        {action && <Box component="span" role="cell" sx={{ gridColumn: '2', justifySelf: 'start', [MID]: { gridColumn: 'auto' } }}>{action(row)}</Box>}
                     </Box>
                 );
             })}
