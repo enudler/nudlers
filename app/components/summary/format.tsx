@@ -23,7 +23,7 @@ export const amountColumn = (amounts: string[]) => {
 };
 export const SIZED_AMOUNT = {
     whiteSpace: 'nowrap',
-    '&::before': { content: 'var(--n-longest)', display: 'block', height: 0, overflow: 'hidden', visibility: 'hidden' },
+    '&::before': { content: 'var(--n-longest)', display: 'block', height: 0, visibility: 'hidden' },
 } as const;
 
 /** A balance. Below zero it says so with a sign, an icon and a word. */
