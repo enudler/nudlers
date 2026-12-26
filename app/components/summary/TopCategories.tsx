@@ -16,7 +16,7 @@ const TopCategories: React.FC<{ categories: CategoryTotal[] }> = ({ categories }
                 <Box component="li" key={c.name} sx={{ paddingBlock: '8px', borderBottom: '1px solid', borderColor: 'divider' }}>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2 }}>
                         <span>{c.name}</span>
-                        <Box component="span" className="n-figure" sx={{ fontSize: '24px' }}><div className="n-amount">{money(c.total, tag)}</div></Box>
+                        <Box component="span" className="n-figure" sx={{ fontSize: '24px' }}><div className="n-amount">{money(c.total, tag, false, 2)}</div></Box>
                     </Box>
                     <Box aria-hidden sx={{ height: 3, width: `${(Math.abs(c.total) / largest) * 100}%`, backgroundColor: 'text.primary' }} />
                 </Box>

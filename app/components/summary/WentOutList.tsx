@@ -21,7 +21,7 @@ const WentOutList: React.FC<{ rows: SpentRow[] }> = ({ rows }) => {
                         {new Date(tx.date).toLocaleDateString(tag, { day: '2-digit', month: '2-digit' })}
                     </Box>
                     <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tx.name}</Box>
-                    <Box component="span" className="n-figure" sx={{ fontSize: '24px' }}><div className="n-amount">{money(tx.price, tag)}</div></Box>
+                    <Box component="span" className="n-figure" sx={{ fontSize: '24px' }}><div className="n-amount">{money(tx.price, tag, false, 2)}</div></Box>
                 </Box>
             ))}
         </Box>

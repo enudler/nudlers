@@ -8,9 +8,9 @@ import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import { useTranslation } from 'react-i18next';
 import type { PhoneNavProps } from './layouts/registry';
 
-const ITEMS = [
+export const ITEMS = [
     { view: 'summary', label: 'view.summary', Icon: SummarizeIcon },
-    { view: 'budget', label: 'view.transactions', Icon: ReceiptLongIcon },
+    { view: 'dashboard', label: 'view.transactions', Icon: ReceiptLongIcon },
     { view: 'breakdown', label: 'view.breakdown', Icon: DonutSmallIcon },
     { view: 'projection', label: 'view.projection', Icon: ShowChartIcon },
 ] as const;
