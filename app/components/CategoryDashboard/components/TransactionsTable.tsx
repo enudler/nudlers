@@ -11,6 +11,7 @@ import { formatNumber } from '../utils/format';
 import { dateUtils } from '../utils/dateUtils';
 import { useCategories } from '../utils/useCategories';
 import { useCardVendors } from '../utils/useCardVendors';
+import { isCardBillPayment } from '../../../utils/cardBillPayments.js';
 import StarIcon from '@mui/icons-material/Star';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
 import NotesIcon from '@mui/icons-material/Notes';
@@ -69,6 +70,25 @@ export interface TransactionsTableProps {
   showProcessedDate?: boolean;
   isBankView?: boolean;
 }
+
+const isShekel = (currency?: string) => !currency || ['ILS', '₪', 'NIS'].includes(currency);
+
+/** A payment of another card company's bill that counts less, or more, than was charged. */
+const isAdjustedBillPayment = (transaction: Transaction) =>
+  isCardBillPayment(transaction.vendor, transaction.name) && isShekel(transaction.original_currency) &&
+  transaction.original_amount != null &&
+  Math.abs(Math.abs(transaction.price) - Math.abs(transaction.original_amount)) >= 0.005;
+
+/** The amount as sent, under the counted one, where the two differ in a way worth showing. */
+const SentAmount = ({ transaction }: { transaction: Transaction }) => {
+  const foreign = !isShekel(transaction.original_currency);
+  if (!transaction.original_amount || !(foreign || isAdjustedBillPayment(transaction))) return null;
+  return (
+    <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', fontSize: 'max(var(--n-font-min, 0px), 0.7rem)' }}>
+      ({getCurrencySymbol(transaction.original_currency)}{formatNumber(Math.abs(transaction.original_amount))})
+    </Typography>
+  );
+};
 
 const isValidPrice = (raw: string) => raw.trim() !== '' && Number.isFinite(Number(raw)) && Number(raw) >= 0;
 
@@ -139,7 +159,8 @@ const TransactionsTable: React.FC<TransactionsTableProps> = ({
     // an empty or negative price keeps the row in edit mode, with the field marked
     if (editingTransaction && isValidPrice(editPrice)) {
       const newPrice = Number(editPrice);
-      const sign = isBankView ? (editingTransaction.price >= 0 ? 1 : -1) : (editingTransaction.price < 0 ? -1 : 1);
+      // A price of 0 has no sign: the sent amount has it, so that restoring a charge is no refund.
+      const sign = Math.sign(Number(editingTransaction.price) || Number(editingTransaction.original_amount) || -1);
       const priceWithSign = sign * newPrice;
       const categoryChanged = editCategory !== editingTransaction.category;
       const priceChanged = priceWithSign !== editingTransaction.price;
@@ -180,7 +201,7 @@ const TransactionsTable: React.FC<TransactionsTableProps> = ({
       }
       setEditingTransaction(null);
     }
-  }, [editingTransaction, editPrice, editCategory, applyToAll, onUpdate, isBankView, showSnackbar, t]);
+  }, [editingTransaction, editPrice, editCategory, applyToAll, onUpdate, showSnackbar, t]);
 
   // Stable refs so row handlers keep a constant identity and React.memo on rows stays effective
   const saveClickRef = React.useRef(saveClick);
@@ -300,6 +321,7 @@ const TransactionsTable: React.FC<TransactionsTableProps> = ({
             return PhoneRow ? (
               <PhoneRow
                 date={t.date} name={t.name} amount={t.price}
+                sent={isAdjustedBillPayment(t) ? <SentAmount transaction={t} /> : undefined}
                 open={editingTransaction?.identifier === t.identifier && editingTransaction?.vendor === t.vendor}
               >
                 {details}
@@ -539,11 +561,7 @@ const TransactionRow = React.memo(({
         ) : (
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
             <span>{isBankView && transaction.price >= 0 ? '+' : ''}₪{formatNumber(Math.abs(transaction.price))}</span>
-            {transaction.original_currency && !['ILS', '₪', 'NIS'].includes(transaction.original_currency) && transaction.original_amount && (
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: 'max(var(--n-font-min, 0px), 0.7rem)' }}>
-                ({getCurrencySymbol(transaction.original_currency)}{formatNumber(Math.abs(transaction.original_amount))})
-              </Typography>
-            )}
+            <SentAmount transaction={transaction} />
           </Box>
         )}
       </TableCell>
@@ -688,9 +706,12 @@ const TransactionMobileCardContent = ({
               }}>{transaction.notes}</Typography>}
           </Box>
         </Box>
-        <Typography variant="subtitle2" sx={{ fontWeight: 800, color: transaction.price < 0 ? 'var(--n-error)' : 'var(--n-success)' }}>
-          {isBankView && transaction.price >= 0 ? '+' : ''}₪{formatNumber(Math.abs(transaction.price))}
-        </Typography>
+        <Box sx={{ textAlign: 'right' }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 800, color: transaction.price < 0 ? 'var(--n-error)' : 'var(--n-success)' }}>
+            {isBankView && transaction.price >= 0 ? '+' : ''}₪{formatNumber(Math.abs(transaction.price))}
+          </Typography>
+          {isAdjustedBillPayment(transaction) && <SentAmount transaction={transaction} />}
+        </Box>
       </Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
         {isEditing ? (

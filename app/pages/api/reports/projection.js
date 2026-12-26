@@ -4,6 +4,7 @@ import logger from "../../../utils/logger";
 import { normalizeTransactionDates, generateProjection } from "../../../utils/projectionUtils";
 import { BANK_VENDORS } from "../../../utils/constants";
 import { loadInternalMovements } from "../../../utils/internalMovements";
+import { debitedAmountSql } from "../../../utils/cardBillPayments";
 
 export default async function handler(req, res) {
     if (req.method !== 'GET') {
@@ -57,7 +58,7 @@ export default async function handler(req, res) {
             // 4. Get Future CC Payments
             client.query(`
                 SELECT 
-                    t.name, t.price, t.date, t.processed_date, t.vendor, t.account_number, t.category,
+                    t.name, ${debitedAmountSql('t.')} as price, t.date, t.processed_date, t.vendor, t.account_number, t.category,
                     co.linked_bank_account_id,
                     COALESCE(cv.card_nickname, vc_card.nickname, t.vendor) as card_name,
                     RIGHT(t.account_number, 4) as last4
