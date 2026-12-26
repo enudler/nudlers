@@ -3,6 +3,22 @@ import { decrypt, encrypt, safeDecrypt } from "../utils/encryption";
 
 const ALLOWED_METHODS = ['DELETE', 'GET', 'PATCH', 'PUT'];
 
+const LOGIN_FIELDS = ['username', 'id_number', 'card6_digits', 'phone_number'];
+
+// Compares plain text: the same value encrypts differently every time.
+async function credentialsChanged(client, id, body) {
+  const result = await client.query('SELECT * FROM vendor_credentials WHERE id = $1', [id]);
+  const row = result.rows[0];
+  if (!row) return false;
+  const plain = (value) => (value ? safeDecrypt(value) : '');
+  const differs = (stored, sent) => (stored || '') !== (sent || '');
+
+  return differs(row.vendor, body.vendor)
+    || differs(row.bank_account_number, body.bank_account_number)
+    || LOGIN_FIELDS.some((field) => differs(plain(row[field]), body[field]))
+    || (!!body.password && differs(plain(row.password), body.password));
+}
+
 const innerHandler = createApiHandler({
   validate: (req) => {
     if (!req.query.id) {
@@ -18,7 +34,7 @@ const innerHandler = createApiHandler({
       if (!req.body?.nickname) return "Nickname is required";
     }
   },
-  query: async (req) => {
+  query: async (req, client) => {
     const { id } = req.query;
 
     if (req.method === 'DELETE') {
@@ -83,6 +99,11 @@ const innerHandler = createApiHandler({
         params.push(encrypt(password));
         paramIndex++;
         updates.push('otp_long_term_token = NULL');
+      }
+
+      // A refused login may work with the new credentials.
+      if (await credentialsChanged(client, id, req.body)) {
+        updates.push('login_refused_type = NULL', 'login_refused_at = NULL');
       }
 
       return {

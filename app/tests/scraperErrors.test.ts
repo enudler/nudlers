@@ -93,3 +93,16 @@ describe('classifyScrapeError', () => {
         expect(result.type).toBe(ScrapeErrorTypes.PROVIDER_ERROR);
     });
 });
+
+describe('classifyScrapeError after our own time limit', () => {
+    const thrownError = new Error('Scraping timed out after 90000ms (full process limit reached)');
+
+    it.each([401, 403, 500])('is a timeout despite an earlier %s', (status) => {
+        expect(classifyScrapeError({ thrownError, capturedResponse: { status, body: '' } }).type).toBe('TIMEOUT');
+    });
+
+    it('is a refusal when the response body says so', () => {
+        const capturedResponse = { status: 403, body: '{"error":"invalid_grant"}' };
+        expect(classifyScrapeError({ thrownError, capturedResponse }).type).toBe('INVALID_CREDENTIALS');
+    });
+});

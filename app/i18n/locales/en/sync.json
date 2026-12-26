@@ -80,7 +80,8 @@
     "title": "Sync Report",
     "closeReport": "Close Report",
     "noNew": "No new transactions found during this sync.",
-    "backToStatus": "Back to Status"
+    "backToStatus": "Back to Status",
+    "accountCounts": "Accounts synced: {{succeeded}}. Failed: {{failed}}."
   },
   "progress": {
     "stoppingSync": "Stopping Sync...",

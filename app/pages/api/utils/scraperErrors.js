@@ -12,7 +12,7 @@ export const ScrapeErrorTypes = {
   UNKNOWN: 'UNKNOWN',
 };
 
-const USER_MESSAGES = {
+export const USER_MESSAGES = {
   INVALID_CREDENTIALS: 'Login failed. Please verify the credentials for this account.',
   ACCOUNT_BLOCKED: 'This account appears to be locked. Please log in via the provider’s app or website to unlock it.',
   CHANGE_PASSWORD_REQUIRED: 'The provider is asking you to change your password before continuing.',
@@ -62,15 +62,21 @@ function classifyByMessage(rawMessage) {
   return null;
 }
 
-function classifyByCapturedResponse(captured) {
-  if (!captured) return null;
-  const { status, body } = captured;
+function classifyByCapturedBody(body) {
   const lower = (body || '').toLowerCase();
   if (lower.includes('errorloginfailed') || lower.includes('invalid_grant') || lower.includes('invalid credentials') || lower.includes('"invalidpassword"')) {
     return ScrapeErrorTypes.INVALID_CREDENTIALS;
   }
   if (lower.includes('account_blocked') || lower.includes('account is locked') || lower.includes('accountblocked')) return ScrapeErrorTypes.ACCOUNT_BLOCKED;
   if (lower.includes('change_password') || lower.includes('changepassword')) return ScrapeErrorTypes.CHANGE_PASSWORD_REQUIRED;
+  return null;
+}
+
+function classifyByCapturedResponse(captured) {
+  if (!captured) return null;
+  const { status, body } = captured;
+  const fromBody = classifyByCapturedBody(body);
+  if (fromBody) return fromBody;
   if (status === 401 || status === 403) return ScrapeErrorTypes.INVALID_CREDENTIALS;
   if (status === 408 || status === 504) return ScrapeErrorTypes.TIMEOUT;
   if (status >= 500) return ScrapeErrorTypes.PROVIDER_ERROR;
@@ -91,6 +97,11 @@ export function classifyScrapeError({ thrownError, libResult, capturedResponse }
   // 1. Most explicit: structured library errorType.
   if (libResult && libResult.success === false && libResult.errorType && LIB_ERROR_TYPE_MAP[libResult.errorType]) {
     return buildResult(LIB_ERROR_TYPE_MAP[libResult.errorType], libResult.errorMessage);
+  }
+  // Our own time limit: an earlier 401/403 alone does not make it a refused login.
+  if (thrownError?.message?.startsWith('Scraping timed out after')) {
+    const type = classifyByCapturedBody(capturedResponse?.body) || ScrapeErrorTypes.TIMEOUT;
+    return buildResult(type, thrownError.message);
   }
   // 2. Wire-level response from the provider — higher signal than parsing message strings,
   //    especially when the library swallowed the response (e.g. destructure crashes).
