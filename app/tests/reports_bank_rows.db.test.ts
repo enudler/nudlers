@@ -78,6 +78,40 @@ describe('reports over bank rows', () => {
     });
 });
 
+describe('card totals', () => {
+    const MONTHS = [80, 50, 20];
+
+    beforeEach(async () => { await db.client.query('DELETE FROM transactions'); });
+
+    const calRow = (name: string, price: number, ago: number, sent: number) => add(name, price, ago + 10, {
+        vendor: 'visaCal', account_number: '4321', transaction_type: 'credit_card', processed_date: daysAgo(ago),
+        original_amount: sent, original_currency: 'ILS'
+    });
+    const listed = async () => {
+        const { recurring } = await get(recurringPayments, { type: 'recurring' });
+        return recurring.map((item: any) => item.name);
+    };
+
+    it.each([0, -12])('takes a bill payment that counts %i at the amount the bank is debited for', async (price) => {
+        for (const ago of MONTHS) {
+            await add('Demo debit', -5012, ago);
+            await calRow('Demo purchase', -2000, ago, -2000);
+            await calRow('ישראכרט גביה', price, ago, -3012);
+        }
+        expect(await listed()).not.toContain('Demo debit');
+    });
+
+    it('does not take a manual expense for the bill of a bank debit', async () => {
+        for (const ago of MONTHS) {
+            await add('Demo rent', -3000, ago);
+            await add('Demo cash', -3000, ago, {
+                vendor: 'manual', account_number: 'manual', transaction_type: 'credit_card'
+            });
+        }
+        expect(await listed()).toContain('Demo rent');
+    });
+});
+
 describe('card bills per series', () => {
     const MONTHS = [170, 140, 110, 80, 50, 20];
 

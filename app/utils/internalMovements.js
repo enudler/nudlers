@@ -4,6 +4,8 @@
  * whose purchases are stored already. Computed on read; nothing is changed.
  */
 import { classifyFee } from './bankFees';
+import { debitedAmountSql } from './cardBillPayments.js';
+import { CREDIT_CARD_VENDORS } from './constants.js';
 
 /** How far apart the two legs of an own transfer may be dated. */
 const TRANSFER_MAX_DAYS = 3;
@@ -204,12 +206,13 @@ export async function loadInternalMovements(client, sinceDays, linkedCredentialI
      WHERE transaction_type = 'bank' AND date >= CURRENT_DATE - $1::int`,
     [sinceDays + BILL_MAX_DAYS]
   );
+  // Card companies only: a manual expense is stored as 'credit_card' too.
   const totals = await client.query(
-    `SELECT vendor, account_number, processed_date::date::text AS processed_date, SUM(price) AS total
+    `SELECT vendor, account_number, processed_date::date::text AS processed_date, SUM(${debitedAmountSql()}) AS total
      FROM transactions
-     WHERE transaction_type = 'credit_card' AND processed_date >= CURRENT_DATE - $1::int
+     WHERE transaction_type = 'credit_card' AND vendor = ANY($2) AND processed_date >= CURRENT_DATE - $1::int
      GROUP BY vendor, account_number, processed_date::date`,
-    [sinceDays + 2 * BILL_MAX_DAYS]
+    [sinceDays + 2 * BILL_MAX_DAYS, CREDIT_CARD_VENDORS]
   );
   const cards = await client.query('SELECT vendor, account_number, linked_bank_account_id FROM card_ownership');
   return findInternalMovements({

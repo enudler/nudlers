@@ -31,6 +31,8 @@ import {
   sameName, isPendingOpposite, findPendingRows, pairPending, promotePending, redate, moveCachedRow,
   completesPendingRows, isSameBankMovement, findBankPendingRows, pairBankPending
 } from './purchaseUpdates.js';
+import { isCardBillPayment } from '../../../utils/cardBillPayments.js';
+import { findHeldBillRow, settleCardBills } from './cardBillSettlement.js';
 import { createScraper } from 'israeli-bank-scrapers';
 import { handleHapoalimOtp, isOtpPage } from '../../../scrapers/hapoalimOtp.js';
 import { clearPendingOtp, waitForOtp } from '../scrapers/otp.js';
@@ -563,10 +565,11 @@ async function saveTransaction(client, transaction, vendor, accountNumber, defau
   const isOpposite = (row) => updatesPurchases(vendor) && isPendingOpposite(row, incoming);
 
   // Null if the pending row could not be taken.
-  const promote = async (row) => {
-    const stored = await promotePending(client, row, incoming);
+  const promote = async (row, overrides = {}) => {
+    const sent = { ...incoming, ...overrides };
+    const stored = await promotePending(client, row, sent);
     if (!stored) return null;
-    moveCachedRow(historyCache, row, txId, { ...incoming, name: stored.name }, stored.category, stored.category_source);
+    moveCachedRow(historyCache, row, txId, { ...sent, name: stored.name }, stored.category, stored.category_source);
     return { success: true, duplicated: true, updated: true, category: stored.category, categorySource: stored.category_source };
   };
 
@@ -582,6 +585,22 @@ async function saveTransaction(client, transaction, vendor, accountNumber, defau
       // The row that would break the unique index.
       rows.some(row => Number(row.price) === Number(finalPrice) && (row.provider_id || '') === (ownProviderId || ''));
   };
+
+  // A bill payment whose price was changed is found by the amount that was sent,
+  // before the lookups by price would save the full amount a second time.
+  if (isCardBillPayment(vendor, description)) {
+    const identifiers = [txId, generateTransactionIdentifier(transaction, vendor, accountNumber)];
+    const held = await findHeldBillRow(client, incoming, identifiers, syncContext);
+    if (held) {
+      if (held.status === 'pending' && completesPending) {
+        const promoted = await promote(held, { price: held.price });
+        if (promoted) return promoted;
+      } else if (providerId !== null && held.provider_id === '') {
+        await claimRow(client, held.identifier, vendor, providerId, historyCache);
+      }
+      return { success: true, duplicated: true, category: held.category, categorySource: held.category_source };
+    }
+  }
 
   let existingTx = null;
   const cachedTx = historyCache?.idMap.get(txId);
@@ -1779,6 +1798,19 @@ async function fetchHistoryCache(client, vendor) {
   }
 }
 
+/** Runs inside the sync's transaction; a failure must not lose what was synced. */
+async function settleStoredCardBills(client) {
+  await client.query('SAVEPOINT card_bills');
+  try {
+    const settled = await settleCardBills(client);
+    await client.query('RELEASE SAVEPOINT card_bills');
+    if (settled > 0) logger.info({ settled }, '[Card Bills] Settled payments of stored card bills');
+  } catch (err) {
+    await client.query('ROLLBACK TO SAVEPOINT card_bills');
+    logger.error({ error: err.message }, '[Card Bills] Settlement failed, rows left as they are');
+  }
+}
+
 export async function processScrapedAccounts({
   client,
   accounts,
@@ -1962,6 +1994,9 @@ export async function processScrapedAccounts({
         }
       }
     }
+
+    // After any card company: either of the two can be synced first.
+    if (CREDIT_CARD_VENDORS.includes(companyId)) await settleStoredCardBills(client);
 
     await client.query('COMMIT');
   } catch (err) {

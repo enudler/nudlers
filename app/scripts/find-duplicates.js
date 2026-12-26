@@ -1,5 +1,6 @@
 /**
- * Lists card purchases that were probably saved twice, and the pending bank rows
+ * Lists card purchases that were probably saved twice (also a payment of another
+ * card company's bill, saved again in full beside the corrected row), and the pending bank rows
  * that are left: those that have a completed copy, and those that have none.
  * Read only: it changes nothing, and you decide what to delete in the app.
  *
@@ -8,6 +9,7 @@
 import pg from 'pg';
 import { BANK_VENDORS, CREDIT_CARD_VENDORS } from '../utils/constants.js';
 import { generateTransactionIdentifier } from '../pages/api/utils/transactionUtils.js';
+import { BILL_VENDOR, PAYMENT_NAME_PATTERN } from '../utils/cardBillPayments.js';
 import { BANK_PENDING_MAX_DAYS, PENDING_MAX_DAYS, canReplacePending, normalizeName, sameName } from '../pages/api/utils/purchaseUpdates.js';
 
 const COLUMNS = `identifier, vendor, date::text AS date, name, price, original_amount, original_currency,
@@ -31,6 +33,22 @@ export async function findDuplicates(client) {
   const found = [];
   await client.query('BEGIN READ ONLY');
   try {
+    // A bill payment whose price was changed, sent again and saved in full.
+    const bills = await client.query(
+      `SELECT row_to_json(a) AS a, row_to_json(b) AS b
+       FROM (SELECT ${COLUMNS} FROM transactions WHERE vendor = $1 AND name ~ $2) a
+       JOIN (SELECT ${COLUMNS} FROM transactions WHERE vendor = $1 AND name ~ $2) b
+         ON ${sameCard} AND a.original_amount = b.original_amount
+           AND ABS(a.price) < ABS(a.original_amount) - 0.005 AND ABS(ABS(b.price) - ABS(b.original_amount)) < 0.005
+       ORDER BY a.date, a.identifier, b.identifier`,
+      [BILL_VENDOR, PAYMENT_NAME_PATTERN]
+    );
+    for (const { a, b } of bills.rows) {
+      if (isHashOf(b, a) && !found.some(({ double }) => double.identifier === b.identifier)) {
+        found.push({ kind: 'card bill saved twice', keep: a, double: b });
+      }
+    }
+
     const nextDay = await client.query(
       `SELECT row_to_json(a) AS a, row_to_json(b) AS b
        FROM (SELECT ${COLUMNS} FROM transactions WHERE vendor = ANY($1)) a
