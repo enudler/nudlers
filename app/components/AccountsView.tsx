@@ -296,7 +296,7 @@ const AccountsView: React.FC = () => {
             <PageHeader
                 title={t('accounts.title')}
                 description={t('accounts.description')}
-                icon={<ManageAccountsIcon sx={{ fontSize: '32px', color: '#fff' }} />}
+                icon={<ManageAccountsIcon sx={{ fontSize: '32px', color: 'var(--n-ink-30)' }} />}
                 actions={
                     <Box sx={{ display: 'flex', gap: 1.5 }}>
                         <Button
@@ -308,9 +308,9 @@ const AccountsView: React.FC = () => {
                                 textTransform: 'none',
                                 borderColor: alpha(theme.palette.divider, 0.1),
                                 backdropFilter: 'blur(10px)',
-                                background: alpha('#fff', 0.05),
+                                background: 'var(--n-fill-22)',
                                 color: theme.palette.text.primary,
-                                '&:hover': { background: alpha('#fff', 0.1), borderColor: alpha(theme.palette.divider, 0.2) }
+                                '&:hover': { background: 'var(--n-fill-23)', borderColor: alpha(theme.palette.divider, 0.2) }
                             }}
                         >
                             {t('accounts.history')}
@@ -327,9 +327,9 @@ const AccountsView: React.FC = () => {
                                         textTransform: 'none',
                                         background: isVaultLocked
                                             ? alpha(theme.palette.text.disabled, 0.1)
-                                            : 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)',
-                                        boxShadow: isVaultLocked ? 'none' : '0 4px 15px rgba(99, 102, 241, 0.3)',
-                                        '&:hover': { background: isVaultLocked ? 'none' : 'linear-gradient(135deg, #4f46e5 0%, #9333ea 100%)' }
+                                            : 'var(--n-grad-43)',
+                                        boxShadow: isVaultLocked ? 'none' : 'var(--n-shadow-44)',
+                                        '&:hover': { background: isVaultLocked ? 'none' : 'var(--n-grad-45)' }
                                     }}
                                 >
                                     {t('accounts.addConnection')}
@@ -390,7 +390,7 @@ const AccountsView: React.FC = () => {
                         {/* Credit Cards Section */}
                         <Box sx={{ mb: 6 }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
-                                <CreditCardIcon sx={{ color: '#8b5cf6' }} />
+                                <CreditCardIcon sx={{ color: 'var(--n-ink-46)' }} />
                                 <Typography variant="h5" sx={{
                                     fontWeight: 700
                                 }}>{t('accounts.creditCards')}</Typography>
@@ -546,7 +546,7 @@ const AccountsView: React.FC = () => {
                         sx={{
                             borderRadius: '12px',
                             px: 4,
-                            background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)',
+                            background: 'var(--n-grad-43)',
                         }}
                     >
                         {isEditing ? t('accounts.actions.saveChanges') : t('accounts.actions.connect')}

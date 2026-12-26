@@ -1,0 +1,185 @@
+/** Departures: a station board. Flat ground, thin rules, square corners, one amber for what leaves next. */
+import type { ThemeOptions } from '@mui/material/styles';
+import type { ColorMode, RoleColours, ThemeDefinition, TokenSet } from './types';
+import { CLASSIC_COLOURS } from './classicColours';
+import { BASE, LIGHT } from './classicVars';
+import { recolour } from './recolour';
+
+const FONT = "'Noto Sans Hebrew Variable', sans-serif";
+const AMBER = '#F2B441';
+const INK = '#0F2C35';
+
+const darkColours: RoleColours = {
+    ground: '#0F2C35', surface: '#163A45', text: '#E9F0EE', textQuiet: '#A3BCC1', textMuted: '#A3BCC1',
+    rule: '#2D5866', controlBorder: '#7A9EA8', primary: '#E9F0EE', onPrimary: '#0F2C35',
+    income: '#7BD8A6', warning: '#EDAEDD', error: '#FFABA1', info: '#82C8EE',
+    accent: AMBER, onAccent: INK,
+    series: ['#E9F0EE', '#82C8EE', '#7BD8A6', '#EDAEDD', '#FFABA1', '#BFC2FF'],
+};
+
+const lightColours: RoleColours = {
+    ground: '#FFFFFF', surface: '#EEF3F3', text: INK, textQuiet: '#4A646B', textMuted: '#4A646B',
+    rule: '#C3D2D5', controlBorder: '#5E7C84', primary: INK, onPrimary: '#FFFFFF',
+    income: '#11663F', warning: '#862A70', error: '#B0231C', info: '#1D6996',
+    accent: AMBER, onAccent: INK,
+    series: [INK, '#1D6996', '#11663F', '#862A70', '#B0231C', '#544E9E'],
+};
+
+function vars(c: RoleColours, mode: ColorMode): Record<string, string> {
+    const painted = Object.entries(CLASSIC_COLOURS).map(([name, [l, d]]) => {
+        const role = name.split('-')[3];
+        return [name, recolour(mode === 'light' ? l : d, role, l === d, c)];
+    });
+    const scales: Record<string, string> = {};
+    // every shadow, gradient and named shade Classic defines gets a flat value here
+    for (const key of Object.keys({ ...BASE, ...LIGHT })) {
+        if (key.startsWith('--n-shadow')) scales[key] = 'none';
+        else if (key.startsWith('--n-gradient')) scales[key] = `linear-gradient(${c.text}, ${c.text})`;
+        else if (key.startsWith('--n-zinc')) scales[key] = Number(key.slice(9)) >= 600 ? c.surface : c.textQuiet;
+        else if (key.startsWith('--n-primary')) scales[key] = c.primary;
+    }
+    const status = {
+        success: c.income, error: c.error, warning: c.warning, info: c.info, syncing: c.info,
+    };
+    return {
+        ...scales,
+        ...Object.fromEntries(painted),
+        '--n-bg-main': c.ground,
+        '--n-bg-surface': c.surface,
+        '--n-bg-surface-alt': c.surface,
+        '--n-text-primary': c.text,
+        '--n-text-secondary': c.textQuiet,
+        '--n-text-muted': c.textMuted,
+        '--n-border': c.rule,
+        '--n-border-hover': c.controlBorder,
+        '--n-glass-bg': c.surface,
+        '--n-glass-border': c.rule,
+        '--n-primary': c.primary,
+        '--n-primary-hover': c.primary,
+        '--n-primary-foreground': c.onPrimary,
+        '--n-accent': c.accent,
+        '--n-on-accent': c.onAccent,
+        '--n-income': c.income,
+        '--n-success': c.income,
+        '--n-error': c.error,
+        '--n-warning': c.warning,
+        '--n-info': c.info,
+        ...Object.fromEntries(Object.entries(status).map(([k, v]) => [`--status-${k}`, v])),
+        '--modal-backdrop': c.surface,
+        '--modal-backdrop-alt': c.surface,
+        '--table-header-bg': c.ground,
+        '--table-header-text': c.textQuiet,
+        '--chip-background': c.surface,
+        '--chip-border': c.rule,
+        '--card-bg': c.ground,
+        '--card-bg-alt': c.surface,
+        '--action-card-bg': c.surface,
+        '--action-card-border': c.rule,
+        '--action-card-hover-border': c.controlBorder,
+        '--action-card-hover-bg': c.surface,
+        '--error-bg': c.surface,
+        '--error-border': c.error,
+        '--error-text': c.error,
+        '--info-bg': c.surface,
+        '--info-border': c.info,
+        '--info-text': c.info,
+        '--n-font-min': '14px',
+    };
+}
+
+const tokens = (c: RoleColours, mode: ColorMode): TokenSet => ({ colours: c, vars: vars(c, mode) });
+
+// Every element here, except inside a nested preview of another theme.
+const css = (scope: string, own = `*:not([data-look]:not(:root):not(${scope}) *)`) => `
+${scope}, ${scope} body { font-family: ${FONT}; }
+${scope} body { background: var(--n-bg-main); }
+${scope} ${own}, ${scope} ${own}::before, ${scope} ${own}::after {
+  border-radius: 0 !important; box-shadow: none !important; text-shadow: none !important;
+  backdrop-filter: none !important; letter-spacing: 0 !important; text-transform: none !important;
+}
+${scope} input[type='radio'], ${scope} .MuiCircularProgress-root { border-radius: 50% !important; }
+${scope} h1, ${scope} h2, ${scope} h3, ${scope} h4, ${scope} h5, ${scope} h6 { font-family: ${FONT}; }
+${scope} .n-figure, ${scope} td.MuiTableCell-root { font-variant-numeric: tabular-nums; }
+${scope} .n-figure { font-family: ${FONT}; font-stretch: 62.5%; font-weight: 750; }
+${scope} .n-amount { text-align: right !important; direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+${scope} .MuiButton-root, ${scope} .MuiIconButton-root, ${scope} .MuiMenuItem-root, ${scope} .MuiTab-root,
+${scope} .MuiListItemButton-root, ${scope} .MuiToggleButton-root, ${scope} .MuiTableSortLabel-root,
+${scope} .MuiChip-clickable { min-height: 44px; }
+${scope} .MuiIconButton-root:not(.MuiSwitch-switchBase) { min-width: 44px; }
+${scope} :focus-visible, ${scope} .Mui-focusVisible { outline: 3px solid var(--n-text-primary) !important; outline-offset: 2px; }
+${scope} .n-accent :focus-visible { outline-color: var(--n-on-accent) !important; }
+${scope} .n-nav-item[aria-current='page'] { border-inline-start: 3px solid var(--n-accent); font-weight: 800; }
+${scope} .n-nav-item[aria-current='page'] .MuiTypography-root { font-weight: 800; }
+${scope} .n-vault .MuiBackdrop-root { background-color: var(--n-bg-main) !important; }
+${scope} .n-glow { display: none; }
+${scope} .MuiLinearProgress-root { height: 8px !important; background-color: var(--n-border) !important; }
+${scope} a { color: var(--n-text-primary); text-decoration: underline; }
+${scope} ::selection { background: var(--n-text-primary); color: var(--n-bg-main); }
+@media (prefers-reduced-motion: reduce) {
+  ${scope} *, ${scope} *::before, ${scope} *::after { animation: none !important; transition: none !important; }
+}
+`;
+
+function mui({ colours: c }: TokenSet, mode: ColorMode): ThemeOptions {
+    const figure = { fontStretch: '62.5%', fontWeight: 750, fontVariantNumeric: 'tabular-nums' } as const;
+    return {
+        palette: {
+            mode,
+            primary: { main: c.primary, light: c.primary, dark: c.primary, contrastText: c.onPrimary },
+            secondary: { main: c.textQuiet, contrastText: c.ground },
+            success: { main: c.income, contrastText: c.ground },
+            warning: { main: c.warning, contrastText: c.ground },
+            error: { main: c.error, contrastText: c.ground },
+            info: { main: c.info, contrastText: c.ground },
+            background: { default: c.ground, paper: c.surface },
+            text: { primary: c.text, secondary: c.textQuiet },
+            divider: c.rule,
+        },
+        shape: { borderRadius: 0 },
+        typography: {
+            fontFamily: FONT,
+            h1: figure, h2: figure, h3: figure, h4: figure,
+            h5: { fontWeight: 700 }, h6: { fontWeight: 700 },
+            body1: { fontSize: '1.0625rem' }, body2: { fontSize: '1rem' },
+            caption: { fontSize: '0.875rem' }, overline: { fontSize: '0.875rem' },
+            button: { textTransform: 'none', fontWeight: 700 },
+        },
+        components: {
+            MuiButton: { defaultProps: { disableElevation: true } },
+            MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
+            MuiCard: {
+                styleOverrides: {
+                    root: { backgroundImage: 'none', backgroundColor: c.ground, boxShadow: 'none', borderBottom: `1px solid ${c.rule}` },
+                },
+            },
+            MuiOutlinedInput: { styleOverrides: { notchedOutline: { borderColor: c.controlBorder } } },
+            MuiChip: { styleOverrides: { root: { fontSize: '0.875rem', fontWeight: 600 } } },
+            MuiTooltip: {
+                styleOverrides: { tooltip: { fontSize: '0.875rem', backgroundColor: c.text, color: c.ground }, arrow: { color: c.text } },
+            },
+            MuiMenu: { styleOverrides: { paper: { border: `1px solid ${c.controlBorder}` } } },
+            MuiTableCell: {
+                styleOverrides: {
+                    root: { borderBottom: `1px solid ${c.rule}`, fontSize: '1rem' },
+                    head: { fontSize: '0.875rem', fontWeight: 600, color: c.textQuiet, backgroundColor: c.ground },
+                },
+            },
+            MuiDialog: { styleOverrides: { paper: { backgroundColor: c.surface, border: `1px solid ${c.controlBorder}` } } },
+            MuiDialogTitle: { styleOverrides: { root: { borderBottom: `1px solid ${c.rule}` } } },
+            MuiBackdrop: {
+                styleOverrides: {
+                    root: { backgroundColor: `${c.ground}cc`, '&.MuiBackdrop-invisible': { backgroundColor: 'transparent' } },
+                },
+            },
+        },
+    };
+}
+
+export const departures: ThemeDefinition = {
+    id: 'departures',
+    nameKey: 'theme.departures',
+    layout: 'board',
+    tokens: { light: tokens(lightColours, 'light'), dark: tokens(darkColours, 'dark') },
+    css,
+    mui,
+};

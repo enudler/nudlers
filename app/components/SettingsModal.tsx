@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import ThemePicker from './ThemePicker';
 import { logger } from '../utils/client-logger';
 import {
   Dialog,
@@ -54,35 +55,27 @@ interface SettingsModalProps {
 
 const StyledDialog = styled(Dialog)(({ theme }) => ({
   '& .MuiDialog-paper': {
-    background: theme.palette.mode === 'dark'
-      ? 'linear-gradient(135deg, rgba(15, 23, 42, 0.98) 0%, rgba(30, 41, 59, 0.98) 100%)'
-      : 'rgba(255, 255, 255, 0.95)',
+    background: 'var(--n-grad-312)',
     backdropFilter: 'blur(20px)',
-    border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : theme.palette.divider}`,
+    border: `1px solid ${'var(--n-line-313)'}`,
     borderRadius: '16px',
     color: theme.palette.text.primary,
     minWidth: '500px',
     maxHeight: '90vh',
-    boxShadow: theme.palette.mode === 'dark'
-      ? '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
-      : '0 25px 50px -12px rgba(0, 0, 0, 0.1)',
+    boxShadow: 'var(--n-shadow-314)',
   }
 }));
 
 const SettingSection = styled(Box)(({ theme }) => ({
   padding: '24px',
   borderRadius: '16px',
-  border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : theme.palette.divider}`,
-  background: theme.palette.mode === 'dark'
-    ? 'rgba(30, 41, 59, 0.4)'
-    : 'rgba(241, 245, 249, 0.6)',
+  border: `1px solid ${'var(--n-line-315)'}`,
+  background: 'var(--n-fill-316)',
   marginBottom: '20px',
   transition: 'all 0.2s ease-in-out',
   '&:hover': {
-    background: theme.palette.mode === 'dark'
-      ? 'rgba(30, 41, 59, 0.5)'
-      : 'rgba(241, 245, 249, 0.8)',
-    borderColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : theme.palette.divider,
+    background: 'var(--n-fill-317)',
+    borderColor: 'var(--n-line-313)',
   }
 }));
 
@@ -92,29 +85,29 @@ const SettingRow = styled(Box)(({ theme }) => ({
   alignItems: 'center',
   padding: '16px 0',
   '&:not(:last-child)': {
-    borderBottom: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(148, 163, 184, 0.1)'}`
+    borderBottom: `1px solid ${'var(--n-line-318)'}`
   }
 }));
 
 const StyledTextField = styled(TextField)(({ theme }) => ({
   '& .MuiOutlinedInput-root': {
     color: theme.palette.text.primary,
-    backgroundColor: theme.palette.mode === 'dark' ? 'rgba(15, 23, 42, 0.3)' : 'transparent',
+    backgroundColor: 'var(--n-fill-319)',
     transition: 'all 0.2s ease-in-out',
     '& fieldset': {
-      borderColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : theme.palette.divider,
+      borderColor: 'var(--n-line-313)',
       transition: 'all 0.2s ease-in-out',
     },
     '&:hover fieldset': {
       borderColor: theme.palette.primary.main,
     },
     '&.Mui-focused': {
-      backgroundColor: theme.palette.mode === 'dark' ? 'rgba(15, 23, 42, 0.5)' : 'transparent',
+      backgroundColor: 'var(--n-fill-320)',
     },
     '&.Mui-focused fieldset': {
       borderColor: theme.palette.primary.main,
       borderWidth: '1.5px',
-      boxShadow: `0 0 0 4px ${theme.palette.mode === 'dark' ? 'rgba(99, 102, 241, 0.15)' : 'rgba(99, 102, 241, 0.1)'}`,
+      boxShadow: `0 0 0 4px ${'var(--n-shadow-321)'}`,
     },
   },
   '& .MuiInputBase-input': {
@@ -133,10 +126,10 @@ const StyledTextField = styled(TextField)(({ theme }) => ({
 const StyledAutocomplete = styled(Autocomplete<string, true, false, true>)(({ theme }) => ({
   '& .MuiOutlinedInput-root': {
     padding: '4px 8px',
-    backgroundColor: theme.palette.mode === 'dark' ? 'rgba(15, 23, 42, 0.3)' : 'transparent',
+    backgroundColor: 'var(--n-fill-319)',
     transition: 'all 0.2s ease-in-out',
     '& fieldset': {
-      borderColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : theme.palette.divider,
+      borderColor: 'var(--n-line-313)',
     },
     '&:hover fieldset': {
       borderColor: theme.palette.primary.main,
@@ -146,17 +139,17 @@ const StyledAutocomplete = styled(Autocomplete<string, true, false, true>)(({ th
     },
   },
   '& .MuiChip-root': {
-    backgroundColor: theme.palette.mode === 'dark' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(16, 185, 129, 0.05)',
+    backgroundColor: 'var(--n-fill-208)',
     color: 'var(--n-success)',
     borderRadius: '8px',
     height: '28px',
     fontWeight: 500,
-    border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(16, 185, 129, 0.1)'}`,
+    border: `1px solid ${'var(--n-line-322)'}`,
     '& .MuiChip-deleteIcon': {
       color: 'var(--n-success)',
       fontSize: '16px',
       '&:hover': {
-        color: '#059669',
+        color: 'var(--n-ink-323)',
       },
     },
   },
@@ -164,22 +157,22 @@ const StyledAutocomplete = styled(Autocomplete<string, true, false, true>)(({ th
 
 const StyledSelect = styled(Select)(({ theme }) => ({
   color: theme.palette.text.primary,
-  backgroundColor: theme.palette.mode === 'dark' ? 'rgba(15, 23, 42, 0.3)' : 'transparent',
+  backgroundColor: 'var(--n-fill-319)',
   transition: 'all 0.2s ease-in-out',
   '& .MuiOutlinedInput-notchedOutline': {
-    borderColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : theme.palette.divider,
+    borderColor: 'var(--n-line-313)',
     transition: 'all 0.2s ease-in-out',
   },
   '&:hover .MuiOutlinedInput-notchedOutline': {
     borderColor: theme.palette.primary.main,
   },
   '&.Mui-focused': {
-    backgroundColor: theme.palette.mode === 'dark' ? 'rgba(15, 23, 42, 0.5)' : 'transparent',
+    backgroundColor: 'var(--n-fill-320)',
   },
   '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
     borderColor: theme.palette.primary.main,
     borderWidth: '1.5px',
-    boxShadow: `0 0 0 4px ${theme.palette.mode === 'dark' ? 'rgba(99, 102, 241, 0.15)' : 'rgba(99, 102, 241, 0.1)'}`,
+    boxShadow: `0 0 0 4px ${'var(--n-shadow-321)'}`,
   },
   '& .MuiSelect-select': {
     padding: '8.5px 14px',
@@ -393,7 +386,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
     }
     if (status === 'pending') return caption(theme.palette.text.secondary, t('settings:save.unsaved'));
     if (status === 'saved') {
-      return caption('#22c55e', <><CheckCircleIcon sx={{ fontSize: '14px' }} /> {t('common:status.saved')}</>);
+      return caption('var(--n-ink-101)', <><CheckCircleIcon sx={{ fontSize: '14px' }} /> {t('common:status.saved')}</>);
     }
     return null;
   };
@@ -471,12 +464,12 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        borderBottom: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : theme.palette.divider}`,
+        borderBottom: `1px solid ${'var(--n-line-315)'}`,
         px: 3,
         py: 2.5
       }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <SettingsIcon sx={{ color: '#60a5fa' }} />
+          <SettingsIcon sx={{ color: 'var(--n-ink-259)' }} />
           <Typography variant="h6" sx={{ fontWeight: 600 }}>
             {t('settings:title')}
           </Typography>
@@ -507,6 +500,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
       )}
 
       <DialogContent sx={{ pt: 3 }}>
+        <ThemePicker />
         {loadFailed ? (
           <Alert
             severity="error"
@@ -521,14 +515,14 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
           </Alert>
         ) : loading || !settings ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-            <CircularProgress sx={{ color: '#60a5fa' }} />
+            <CircularProgress sx={{ color: 'var(--n-ink-259)' }} />
           </Box>
         ) : (
           <>
             {/* Language & Region */}
             <SettingSection>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                <LanguageIcon sx={{ color: '#a78bfa' }} />
+                <LanguageIcon sx={{ color: 'var(--n-ink-324)' }} />
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                   {t('settings:language.section')}
                 </Typography>
@@ -556,7 +550,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
             {/* Sync Settings */}
             <SettingSection>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                <SyncIcon sx={{ color: '#22c55e' }} />
+                <SyncIcon sx={{ color: 'var(--n-ink-101)' }} />
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                   {t('settings:sync.section')}
                 </Typography>
@@ -576,10 +570,10 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                   onChange={(e) => update({ sync_enabled: e.target.checked })}
                   sx={{
                     '& .MuiSwitch-switchBase.Mui-checked': {
-                      color: '#22c55e',
+                      color: 'var(--n-ink-101)',
                     },
                     '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
-                      backgroundColor: '#22c55e',
+                      backgroundColor: 'var(--n-fill-248)',
                     },
                   }}
                 />
@@ -621,7 +615,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
             {/* Date & Currency Settings */}
             <SettingSection>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                <CalendarTodayIcon sx={{ color: '#a78bfa' }} />
+                <CalendarTodayIcon sx={{ color: 'var(--n-ink-324)' }} />
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                   {t('settings:display.section')}
                 </Typography>
@@ -682,7 +676,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
             {/* Scraper Settings */}
             <SettingSection>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                <SyncIcon sx={{ color: '#60a5fa' }} />
+                <SyncIcon sx={{ color: 'var(--n-ink-259)' }} />
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                   {t('settings:scraper.section')}
                 </Typography>
@@ -711,10 +705,10 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                   onChange={(e) => update({ update_category_on_rescrape: e.target.checked })}
                   sx={{
                     '& .MuiSwitch-switchBase.Mui-checked': {
-                      color: '#60a5fa',
+                      color: 'var(--n-ink-259)',
                     },
                     '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
-                      backgroundColor: '#60a5fa',
+                      backgroundColor: 'var(--n-fill-325)',
                     },
                   }}
                 />
@@ -764,10 +758,10 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                   onChange={(e) => update({ scraper_log_http_requests: e.target.checked })}
                   sx={{
                     '& .MuiSwitch-switchBase.Mui-checked': {
-                      color: '#60a5fa',
+                      color: 'var(--n-ink-259)',
                     },
                     '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
-                      backgroundColor: '#60a5fa',
+                      backgroundColor: 'var(--n-fill-325)',
                     },
                   }}
                 />
@@ -804,7 +798,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
             {/* Debug Settings */}
             <SettingSection>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                <BugReportIcon sx={{ color: '#f43f5e' }} />
+                <BugReportIcon sx={{ color: 'var(--n-ink-326)' }} />
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                   {t('settings:debug.section')}
                 </Typography>
@@ -832,7 +826,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
             {/* AI Provider */}
             <SettingSection>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                <AutoAwesomeIcon sx={{ color: '#ec4899' }} />
+                <AutoAwesomeIcon sx={{ color: 'var(--n-ink-186)' }} />
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                   {t('settings:ai.section')}
                 </Typography>
@@ -965,11 +959,11 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
 
               {/* QR Code Section */}
               {whatsappStatus.status === 'QR_READY' && whatsappStatus.qr && (
-                <Box sx={{ mb: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', p: 2, bgcolor: theme.palette.mode === 'dark' ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.05)', borderRadius: 2 }}>
+                <Box sx={{ mb: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', p: 2, bgcolor: 'var(--n-fill-327)', borderRadius: 2 }}>
                   <Typography variant="body2" sx={{ mb: 2, textAlign: 'center' }}>
                     {t('settings:whatsapp.scanInstruction')}
                   </Typography>
-                  <Box sx={{ p: 2, bgcolor: 'white', borderRadius: 2 }}>
+                  <Box sx={{ p: 2, bgcolor: 'var(--n-fill-328)', borderRadius: 2 }}>
                     <QRCode value={whatsappStatus.qr} size={200} />
                   </Box>
                 </Box>
@@ -984,9 +978,9 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                     onClick={() => handleWhatsAppAction('connect')}
                     startIcon={<SyncIcon />}
                     sx={{
-                      background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                      background: 'var(--n-grad-329)',
                       '&:hover': {
-                        background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                        background: 'var(--n-grad-330)',
                       },
                     }}
                   >
@@ -1026,8 +1020,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                         borderColor: 'var(--n-warning)',
                         color: 'var(--n-warning)',
                         '&:hover': {
-                          borderColor: '#d97706',
-                          backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                          borderColor: 'var(--n-line-331)',
+                          backgroundColor: 'var(--n-fill-233)',
                         },
                       }}
                     >
@@ -1136,7 +1130,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                   <Typography variant="caption" sx={{ color: theme.palette.text.secondary }}>
                     {t('settings:whatsapp.recipientsDescNumbers')}<br />
                     {t('settings:whatsapp.recipientsDescGroups')}<br />
-                    <span style={{ fontStyle: 'italic', fontSize: '0.75rem', opacity: 0.8 }}>{t('settings:whatsapp.recipientsDescHint')}</span>
+                    <span style={{ fontStyle: 'italic', fontSize: 'max(var(--n-font-min, 0px), 0.75rem)', opacity: 0.8 }}>{t('settings:whatsapp.recipientsDescHint')}</span>
                   </Typography>
                 </Box>
                 <Box sx={{ width: '450px' }}>
@@ -1177,19 +1171,19 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
 
 
               {/* Test Message Button */}
-              <Box sx={{ mt: 3, pt: 2, borderTop: '1px solid rgba(148, 163, 184, 0.2)' }}>
+              <Box sx={{ mt: 3, pt: 2, borderTop: '1px solid var(--n-line-177)' }}>
                 <Button
                   variant="contained"
                   startIcon={testingWhatsApp ? <CircularProgress size={20} color="inherit" /> : <SendIcon />}
                   onClick={handleTestWhatsApp}
                   disabled={testingWhatsApp || !settings.whatsapp_to}
                   sx={{
-                    background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                    background: 'var(--n-grad-329)',
                     '&:hover': {
-                      background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                      background: 'var(--n-grad-330)',
                     },
                     '&:disabled': {
-                      background: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+                      background: 'var(--n-fill-50)',
                       color: theme.palette.text.disabled
                     }
                   }}
@@ -1218,7 +1212,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                     <Box sx={{
                       p: 2,
                       borderRadius: '8px',
-                      background: theme.palette.mode === 'dark' ? 'rgba(0,0,0,0.3)' : 'rgba(0,0,0,0.05)',
+                      background: 'var(--n-fill-332)',
                       border: `1px solid ${theme.palette.divider}`,
                       maxHeight: '300px',
                       overflow: 'auto'
@@ -1231,7 +1225,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                         sx={{
                           whiteSpace: 'pre-wrap',
                           fontFamily: 'monospace',
-                          fontSize: '12px',
+                          fontSize: 'max(var(--n-font-min, 0px), 12px)',
                           color: theme.palette.text.secondary
                         }}
                       >
@@ -1246,7 +1240,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
             {/* Telegram */}
             <SettingSection>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                <SendIcon sx={{ color: '#0088cc' }} />
+                <SendIcon sx={{ color: 'var(--n-ink-333)' }} />
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                   {t('settings:telegram.section')}
                 </Typography>
@@ -1263,8 +1257,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                   checked={settings.telegram_enabled}
                   onChange={(e) => update({ telegram_enabled: e.target.checked })}
                   sx={{
-                    '& .MuiSwitch-switchBase.Mui-checked': { color: '#0088cc' },
-                    '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: '#0088cc' },
+                    '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--n-ink-333)' },
+                    '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: 'var(--n-fill-334)' },
                   }}
                 />
               </SettingRow>
@@ -1280,8 +1274,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                   checked={settings.telegram_notify_on_restart}
                   onChange={(e) => update({ telegram_notify_on_restart: e.target.checked })}
                   sx={{
-                    '& .MuiSwitch-switchBase.Mui-checked': { color: '#0088cc' },
-                    '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: '#0088cc' },
+                    '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--n-ink-333)' },
+                    '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: 'var(--n-fill-334)' },
                   }}
                 />
               </SettingRow>
@@ -1311,7 +1305,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                   <Typography variant="body1">{t('settings:telegram.recipientsLabel')}</Typography>
                   <Typography variant="caption" sx={{ color: theme.palette.text.secondary }}>
                     {t('settings:telegram.recipientsDesc')}<br />
-                    <span style={{ fontStyle: 'italic', fontSize: '0.75rem', opacity: 0.8 }}>
+                    <span style={{ fontStyle: 'italic', fontSize: 'max(var(--n-font-min, 0px), 0.75rem)', opacity: 0.8 }}>
                       {t('settings:telegram.recipientsHint')}
                     </span>
                   </Typography>
@@ -1346,13 +1340,13 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                 </Box>
               </SettingRow>
 
-              <Box sx={{ mt: 3, pt: 2, borderTop: '1px solid rgba(148, 163, 184, 0.2)', display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+              <Box sx={{ mt: 3, pt: 2, borderTop: '1px solid var(--n-line-177)', display: 'flex', gap: 2, flexWrap: 'wrap' }}>
                 <Button
                   variant="outlined"
                   onClick={() => handleTestTelegram('verify')}
                   disabled={testingTelegram || !settings.telegram_bot_token}
                   startIcon={testingTelegram ? <CircularProgress size={20} /> : null}
-                  sx={{ borderColor: '#0088cc', color: '#0088cc' }}
+                  sx={{ borderColor: 'var(--n-line-335)', color: 'var(--n-ink-333)' }}
                 >
                   {t('settings:telegram.verifyToken')}
                 </Button>
@@ -1362,8 +1356,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                   onClick={() => handleTestTelegram('send')}
                   disabled={testingTelegram || !settings.telegram_bot_token || !settings.telegram_to}
                   sx={{
-                    background: 'linear-gradient(135deg, #0088cc 0%, #0066aa 100%)',
-                    '&:hover': { background: 'linear-gradient(135deg, #0066aa 0%, #004488 100%)' },
+                    background: 'var(--n-grad-336)',
+                    '&:hover': { background: 'var(--n-grad-337)' },
                   }}
                 >
                   {t('settings:telegram.sendTest')}
@@ -1390,7 +1384,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
             {/* Vault Settings */}
             <SettingSection>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
-                <LockIcon sx={{ color: '#818cf8' }} />
+                <LockIcon sx={{ color: 'var(--n-ink-338)' }} />
                 <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                   {t('settings:vault.section')}
                 </Typography>
@@ -1662,18 +1656,18 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                           setConfirmNewPass('');
                         }}
                         sx={{
-                          borderColor: '#818cf8',
-                          color: '#818cf8',
+                          borderColor: 'var(--n-line-339)',
+                          color: 'var(--n-ink-338)',
                           '&:hover': {
                             borderColor: 'var(--n-primary-500)',
-                            backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                            backgroundColor: 'var(--n-fill-70)',
                           },
                         }}
                       >
                         {showChangePassphrase ? t('common:actions.cancel') : t('settings:vault.change')}
                       </Button>
                     ) : (
-                      <Typography variant="caption" sx={{ color: '#f87171', fontWeight: 600 }}>
+                      <Typography variant="caption" sx={{ color: 'var(--n-ink-340)', fontWeight: 600 }}>
                         {t('settings:vault.unlockFirst')}
                       </Typography>
                     )}
@@ -1736,9 +1730,9 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                         setChangingPassphrase(false);
                       }}
                       sx={{
-                        background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
+                        background: 'var(--n-grad-341)',
                         '&:hover': {
-                          background: 'linear-gradient(135deg, #4f46e5 0%, #4338ca 100%)',
+                          background: 'var(--n-grad-342)',
                         },
                         alignSelf: 'flex-start',
                       }}
@@ -1753,9 +1747,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
             {/* Danger Zone */}
             <SettingSection sx={{
               borderColor: theme.palette.error.main,
-              background: theme.palette.mode === 'dark'
-                ? 'rgba(239, 68, 68, 0.1)'
-                : 'rgba(239, 68, 68, 0.05)'
+              background: 'var(--n-fill-343)'
             }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
                 <WarningAmberIcon sx={{ color: theme.palette.error.main }} />
@@ -1781,7 +1773,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
                     color: theme.palette.error.main,
                     '&:hover': {
                       borderColor: theme.palette.error.dark,
-                      backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                      backgroundColor: 'var(--n-fill-11)',
                     },
                   }}
                 >
@@ -1794,14 +1786,14 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) => {
       </DialogContent>
 
       <DialogActions sx={{
-        borderTop: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : theme.palette.divider}`,
+        borderTop: `1px solid ${'var(--n-line-315)'}`,
         p: 2.5,
         px: 3,
         justifyContent: 'space-between',
         alignItems: 'center',
-        background: theme.palette.mode === 'dark' ? 'rgba(15, 23, 42, 0.2)' : 'transparent'
+        background: 'var(--n-fill-344)'
       }}>
-        <Typography variant="caption" sx={{ color: theme.palette.text.disabled, fontSize: '11px' }}>
+        <Typography variant="caption" sx={{ color: theme.palette.text.disabled, fontSize: 'max(var(--n-font-min, 0px), 11px)' }}>
           v{packageJson.version}
         </Typography>
         <Button

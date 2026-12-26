@@ -24,7 +24,7 @@ export default function ModalHeader({ title, onClose, actions, startAction }: Mo
         justifyContent: 'space-between',
         alignItems: 'center',
         padding: { xs: '16px', sm: '24px 24px 16px', md: '32px 32px 24px' },
-        background: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.4)' : 'linear-gradient(135deg, rgba(248, 250, 252, 0.5) 0%, rgba(241, 245, 249, 0.5) 100%)',
+        background: 'var(--n-grad-195)',
         borderBottom: `1px solid ${theme.palette.divider}`
       }}
     >
@@ -50,12 +50,12 @@ export default function ModalHeader({ title, onClose, actions, startAction }: Mo
           onClick={onClose}
           sx={{
             color: 'text.secondary',
-            background: theme.palette.mode === 'dark' ? 'rgba(148, 163, 184, 0.1)' : 'rgba(148, 163, 184, 0.1)',
+            background: 'var(--n-fill-179)',
             transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
             minWidth: { xs: 40, md: 'auto' },
             minHeight: { xs: 40, md: 'auto' },
             '&:hover': {
-              background: 'rgba(239, 68, 68, 0.15)',
+              background: 'var(--n-fill-196)',
               color: 'var(--n-error)',
               transform: 'scale(1.1)',
             }

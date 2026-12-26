@@ -56,11 +56,11 @@ const AccountDisplay: React.FC<AccountDisplayProps & { compact?: boolean }> = Re
                         width: '32px',
                         height: '32px',
                         borderRadius: '10px',
-                        background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
+                        background: 'var(--n-grad-15)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        boxShadow: '0 2px 6px rgba(14, 165, 233, 0.2)'
+                        boxShadow: 'var(--n-shadow-39)'
                     }}>
                         <CardVendorIcon vendor={vendor} size={18} />
                     </div>
@@ -71,7 +71,7 @@ const AccountDisplay: React.FC<AccountDisplayProps & { compact?: boolean }> = Re
                 <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                     <span style={{
                         fontWeight: 700,
-                        fontSize: compact ? '11px' : '13px',
+                        fontSize: compact ? 'max(var(--n-font-min, 0px), 11px)' : 'max(var(--n-font-min, 0px), 13px)',
                         color: theme.palette.text.primary,
                         whiteSpace: 'nowrap'
                     }}>
@@ -79,7 +79,7 @@ const AccountDisplay: React.FC<AccountDisplayProps & { compact?: boolean }> = Re
                     </span>
                     {bankAccount && (
                         <span style={{
-                            fontSize: compact ? '10px' : '11px',
+                            fontSize: compact ? 'max(var(--n-font-min, 0px), 10px)' : 'max(var(--n-font-min, 0px), 11px)',
                             color: theme.palette.text.secondary,
                             fontWeight: 500
                         }}>
@@ -104,11 +104,11 @@ const AccountDisplay: React.FC<AccountDisplayProps & { compact?: boolean }> = Re
                         width: '32px',
                         height: '32px',
                         borderRadius: '10px',
-                        background: 'linear-gradient(135deg, #334155 0%, #1e293b 100%)',
+                        background: 'var(--n-grad-40)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        boxShadow: '0 2px 6px rgba(15, 23, 42, 0.2)'
+                        boxShadow: 'var(--n-shadow-41)'
                     }}>
                         <CardVendorIcon vendor={vendor} size={18} />
                     </div>
@@ -121,7 +121,7 @@ const AccountDisplay: React.FC<AccountDisplayProps & { compact?: boolean }> = Re
                         {!compact && (
                             <span style={{
                                 fontWeight: 700,
-                                fontSize: '13px',
+                                fontSize: 'max(var(--n-font-min, 0px), 13px)',
                                 color: theme.palette.text.primary,
                                 whiteSpace: 'nowrap',
                                 overflow: 'hidden',
@@ -132,7 +132,7 @@ const AccountDisplay: React.FC<AccountDisplayProps & { compact?: boolean }> = Re
                             </span>
                         )}
                         <span style={{
-                            fontSize: '11px',
+                            fontSize: 'max(var(--n-font-min, 0px), 11px)',
                             color: theme.palette.text.secondary,
                             fontFamily: 'monospace',
                             fontWeight: 500
@@ -146,7 +146,7 @@ const AccountDisplay: React.FC<AccountDisplayProps & { compact?: boolean }> = Re
                             <span style={{
                                 fontWeight: 700,
                                 color: theme.palette.text.primary,
-                                fontSize: compact ? '10px' : '12px',
+                                fontSize: compact ? 'max(var(--n-font-min, 0px), 10px)' : 'max(var(--n-font-min, 0px), 12px)',
                                 lineHeight: 1.1
                             }}>
                                 {nickname}
@@ -155,10 +155,10 @@ const AccountDisplay: React.FC<AccountDisplayProps & { compact?: boolean }> = Re
                         <span style={{
                             fontWeight: '500',
                             color: theme.palette.text.secondary,
-                            backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(148, 163, 184, 0.1)',
+                            backgroundColor: 'var(--n-fill-42)',
                             padding: compact ? '2px 4px' : '4px 8px',
                             borderRadius: '6px',
-                            fontSize: compact ? '10px' : '11px',
+                            fontSize: compact ? 'max(var(--n-font-min, 0px), 10px)' : 'max(var(--n-font-min, 0px), 11px)',
                             display: 'inline-block',
                             width: 'fit-content'
                         }}>

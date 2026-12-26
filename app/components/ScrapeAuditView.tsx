@@ -93,7 +93,7 @@ export default function ScrapeAuditView() {
             <PageHeader
                 title={t('audit.title')}
                 description={t('audit.description')}
-                icon={<HistoryIcon sx={{ fontSize: '32px', color: '#ffffff' }} />}
+                icon={<HistoryIcon sx={{ fontSize: '32px', color: 'var(--n-ink-47)' }} />}
                 onRefresh={fetchEvents}
             />
             <Box sx={{ mb: 3 }}>
@@ -118,7 +118,7 @@ export default function ScrapeAuditView() {
             </Box>
             {/* Content Section */}
             <Box sx={{
-                background: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.7)' : 'rgba(255, 255, 255, 0.95)',
+                background: 'var(--n-fill-243)',
                 backdropFilter: 'blur(20px)',
                 borderRadius: '24px',
                 padding: '24px',
@@ -183,11 +183,11 @@ export default function ScrapeAuditView() {
                         renderSubRow={(row) => {
                             if (!row.report_json && !row.message) return null;
                             return (
-                                <Box sx={{ p: 3, bgcolor: theme.palette.mode === 'dark' ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.03)', borderRadius: 2, m: 2 }}>
+                                <Box sx={{ p: 3, bgcolor: 'var(--n-fill-244)', borderRadius: 2, m: 2 }}>
                                     <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 700, opacity: 0.7 }}>
                                         {row.vendor === 'whatsapp_summary' ? t('audit.fullMessageBody') : t('audit.scrapeResultDetails')}
                                     </Typography>
-                                    <Typography variant="body2" component="pre" sx={{ whiteSpace: 'pre-wrap', fontFamily: 'monospace', overflowX: 'auto', fontSize: '0.8125rem' }}>
+                                    <Typography variant="body2" component="pre" sx={{ whiteSpace: 'pre-wrap', fontFamily: 'monospace', overflowX: 'auto', fontSize: 'max(var(--n-font-min, 0px), 0.8125rem)' }}>
                                         {scrapeEventDetails(row)}
                                     </Typography>
                                 </Box>
@@ -203,7 +203,7 @@ export default function ScrapeAuditView() {
                                         label={row.status === 'success' ? t('audit.success') : row.status === 'failed' ? t('audit.failed') : row.status === 'started' ? t('audit.running') : row.status}
                                         color={statusColor(row.status)}
                                         size="small"
-                                        sx={{ height: 20, fontSize: '10px' }}
+                                        sx={{ height: 20, fontSize: 'max(var(--n-font-min, 0px), 10px)' }}
                                     />
                                 </Box>
                                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

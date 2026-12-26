@@ -59,7 +59,7 @@ const BudgetRow: React.FC<BudgetRowProps> = ({
                 position: 'relative',
                 border: isOverBudget ? '1px solid var(--n-error-opacity)' : '1px solid var(--n-border)',
                 background: isOverBudget
-                    ? 'linear-gradient(90deg, var(--n-bg-surface) 0%, rgba(239, 68, 68, 0.05) 100%)'
+                    ? 'var(--n-grad-61)'
                     : 'var(--n-bg-surface)'
             }}
         >
@@ -80,7 +80,7 @@ const BudgetRow: React.FC<BudgetRowProps> = ({
                 </Box>
 
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Box sx={{ textAlign: 'right' }}>
+                    <Box className="n-figure n-amount" sx={{ textAlign: 'right' }}>
                         <Typography variant="body2" sx={{ fontWeight: 800, color: isOverBudget ? 'var(--n-error)' : 'var(--n-text-primary)' }}>
                             {formatCurrency(spent)}
                         </Typography>
@@ -114,7 +114,7 @@ const BudgetRow: React.FC<BudgetRowProps> = ({
                         bgcolor: 'var(--n-bg-surface-alt)',
                         '& .MuiLinearProgress-bar': {
                             borderRadius: 3,
-                            background: `linear-gradient(90deg, ${progressColor}dd 0%, ${progressColor} 100%)`,
+                            background: `linear-gradient(90deg, color-mix(in srgb, ${progressColor} 86.67%, transparent) 0%, ${progressColor} 100%)`,
                         }
                     }}
                 />

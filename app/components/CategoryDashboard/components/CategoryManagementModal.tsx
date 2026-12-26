@@ -811,11 +811,9 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
       slotProps={{
         paper: {
           style: {
-            background: theme.palette.mode === 'dark'
-              ? 'linear-gradient(135deg, var(--modal-backdrop) 0%, var(--modal-backdrop-alt) 100%)'
-              : 'var(--modal-backdrop)',
+            background: 'var(--n-grad-89)',
             borderRadius: '24px',
-            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+            boxShadow: 'var(--n-shadow-90)',
             border: `1px solid ${theme.palette.divider}`
           }
         }
@@ -851,10 +849,10 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                 max={99}
                 sx={{
                   '& .MuiBadge-badge': {
-                    background: uncategorizedDescriptions.length > 0 ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' : 'transparent',
-                    color: '#fff',
+                    background: uncategorizedDescriptions.length > 0 ? 'var(--n-grad-91)' : 'transparent',
+                    color: 'var(--n-ink-30)',
                     fontWeight: 700,
-                    fontSize: '10px',
+                    fontSize: 'max(var(--n-font-min, 0px), 10px)',
                   }
                 }}
               >
@@ -879,9 +877,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                 }}>
                 <Box
                   sx={{
-                    background: theme.palette.mode === 'dark'
-                      ? 'linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(147, 51, 234, 0.1) 100%)'
-                      : 'linear-gradient(135deg, rgba(59, 130, 246, 0.05) 0%, rgba(147, 51, 234, 0.05) 100%)',
+                    background: 'var(--n-grad-92)',
                     borderRadius: '12px',
                     padding: '16px',
                     border: `2px dashed ${selectedCategories.length >= 2 ? 'var(--n-info)' : theme.palette.divider}`,
@@ -919,9 +915,9 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                           onDelete={() => handleCategoryToggle(catName)}
                           sx={{
                             background: categoryColors[catName] || 'var(--n-info)',
-                            color: '#fff',
+                            color: 'var(--n-ink-30)',
                             fontWeight: 500,
-                            '& .MuiChip-deleteIcon': { color: 'rgba(255,255,255,0.7)' }
+                            '& .MuiChip-deleteIcon': { color: 'var(--n-ink-93)' }
                           }}
                         />
                       ))}
@@ -938,9 +934,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                 }}>
                 <Box
                   sx={{
-                    background: theme.palette.mode === 'dark'
-                      ? 'rgba(255, 255, 255, 0.03)'
-                      : '#fff',
+                    background: 'var(--n-fill-94)',
                     borderRadius: '12px',
                     padding: '16px',
                     border: `1px solid ${theme.palette.divider}`,
@@ -972,8 +966,8 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                     onClick={handleMerge}
                     disabled={selectedCategories.length < 2 || !newCategoryName.trim() || isLoading}
                     sx={{
-                      background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-                      color: 'white',
+                      background: 'var(--n-grad-95)',
+                      color: 'var(--n-ink-1)',
                       borderRadius: '8px',
                       textTransform: 'none',
                       fontWeight: 600,
@@ -1012,7 +1006,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                     width: '250px',
                     '& .MuiOutlinedInput-root': {
                       borderRadius: '8px',
-                      background: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#fff'
+                      background: 'var(--n-fill-96)'
                     }
                   }}
                   slotProps={{
@@ -1059,7 +1053,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                     '&::-webkit-scrollbar': { width: '6px' },
                     '&::-webkit-scrollbar-track': { background: 'transparent' },
                     '&::-webkit-scrollbar-thumb': {
-                      background: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+                      background: 'var(--n-fill-50)',
                       borderRadius: '10px'
                     }
                   }}
@@ -1077,11 +1071,11 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                             ? `2px solid ${categoryColors[category.name] || 'var(--n-info)'}`
                             : `1px solid ${theme.palette.divider}`,
                           background: selectedCategories.includes(category.name)
-                            ? `linear-gradient(135deg, ${categoryColors[category.name] || 'var(--n-info)'}15 0%, ${categoryColors[category.name] || 'var(--n-info)'}05 100%)`
-                            : theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.03)' : '#fff',
+                            ? `linear-gradient(135deg, color-mix(in srgb, ${categoryColors[category.name] || 'var(--n-info)'} 8.24%, transparent) 0%, color-mix(in srgb, ${categoryColors[category.name] || 'var(--n-info)'} 1.96%, transparent) 100%)`
+                            : 'var(--n-fill-94)',
                           transition: 'all 0.15s ease',
                           '&:hover': {
-                            boxShadow: '0 2px 6px rgba(0, 0, 0, 0.08)',
+                            boxShadow: 'var(--n-shadow-97)',
                             borderColor: categoryColors[category.name] || 'var(--n-info)'
                           }
                         }}
@@ -1106,14 +1100,14 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                               }}
                             >
                               {selectedCategories.includes(category.name) && (
-                                <CheckIcon sx={{ fontSize: 12, color: '#fff' }} />
+                                <CheckIcon sx={{ fontSize: 'max(var(--n-font-min, 0px), 12px)', color: 'var(--n-ink-30)' }} />
                               )}
                             </Box>
                             <Typography
                               variant="body2"
                               sx={{
                                 fontWeight: 500,
-                                fontSize: '0.8rem',
+                                fontSize: 'max(var(--n-font-min, 0px), 0.8rem)',
                                 lineHeight: 1.2
                               }}
                             >
@@ -1168,7 +1162,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                     disabled={!newRule.name_pattern.trim() || !newRule.target_category.trim() || isLoading}
                     style={{
                       backgroundColor: 'var(--n-success)',
-                      color: 'white',
+                      color: 'var(--n-ink-1)',
                       borderRadius: '12px',
                       padding: '10px 16px',
                       textTransform: 'none',
@@ -1226,8 +1220,8 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                     <Grid key={rule.id} size={12}>
                       <Card style={{
                         borderRadius: '12px',
-                        backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : '#fff',
-                        border: theme.palette.mode === 'dark' ? `1px solid ${theme.palette.divider}` : 'none'
+                        backgroundColor: 'var(--n-fill-98)',
+                        border: 'var(--n-line-99)'
                       }}>
                         <CardContent style={{ padding: '16px' }}>
                           <Box
@@ -1357,7 +1351,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                   disabled={isLoading}
                   sx={{
                     bgcolor: 'var(--n-info)',
-                    '&:hover': { bgcolor: '#2563eb' },
+                    '&:hover': { bgcolor: 'var(--n-fill-100)' },
                     borderRadius: '8px',
                     textTransform: 'none',
                     fontWeight: 600,
@@ -1381,7 +1375,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                   height: 4,
                   borderRadius: 2,
                   marginBottom: 2,
-                  backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                  backgroundColor: 'var(--n-fill-55)',
                   '& .MuiLinearProgress-bar': {
                     backgroundColor: 'var(--n-info)'
                   }
@@ -1409,7 +1403,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                   textAlign: 'center'
                 }}
               >
-                <CheckIcon sx={{ fontSize: 64, color: '#22c55e', marginBottom: 2 }} />
+                <CheckIcon sx={{ fontSize: 64, color: 'var(--n-ink-101)', marginBottom: 2 }} />
                 <Typography variant="h5" sx={{ fontWeight: 600, marginBottom: 1 }}>
                   All Done!
                 </Typography>
@@ -1433,7 +1427,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                   textAlign: 'center'
                 }}
               >
-                <CheckIcon sx={{ fontSize: 64, color: '#22c55e', marginBottom: 2 }} />
+                <CheckIcon sx={{ fontSize: 64, color: 'var(--n-ink-101)', marginBottom: 2 }} />
                 <Typography variant="h5" sx={{ fontWeight: 600, marginBottom: 1 }}>
                   Session Complete!
                 </Typography>
@@ -1452,7 +1446,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                     label={`${uncategorizedDescriptions.length - currentQuickIndex} remaining`}
                     size="small"
                     sx={{
-                      backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                      backgroundColor: 'var(--n-fill-55)',
                       color: 'var(--n-info)',
                       fontWeight: 600
                     }}
@@ -1462,7 +1456,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                 {/* Current Description Card */}
                 <Box
                   sx={{
-                    backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : '#f8fafc',
+                    backgroundColor: 'var(--n-fill-102)',
                     borderRadius: '16px',
                     padding: '20px',
                     marginBottom: '20px',
@@ -1478,7 +1472,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        backgroundColor: theme.palette.mode === 'dark' ? 'rgba(0, 0, 0, 0.5)' : 'rgba(255, 255, 255, 0.8)',
+                        backgroundColor: 'var(--n-fill-103)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -1506,7 +1500,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                         label={`${uncategorizedDescriptions[currentQuickIndex]?.count} txns`}
                         size="small"
                         sx={{
-                          backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                          backgroundColor: 'var(--n-fill-55)',
                           color: 'var(--n-info)',
                           fontWeight: 600
                         }}
@@ -1515,7 +1509,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                         label={formatQuickCurrency(uncategorizedDescriptions[currentQuickIndex]?.totalAmount || 0)}
                         size="small"
                         sx={{
-                          backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                          backgroundColor: 'var(--n-fill-11)',
                           color: 'var(--n-error)',
                           fontWeight: 600
                         }}
@@ -1536,27 +1530,27 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                         boxShadow: 'none',
                         border: `1px solid ${theme.palette.divider}`,
                         borderRadius: '8px',
-                        backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.02)' : '#fff'
+                        backgroundColor: 'var(--n-fill-104)'
                       }}
                     >
                       <Table size="small" stickyHeader>
                         <TableHead>
                           <TableRow>
-                            <TableCell sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', backgroundColor: theme.palette.mode === 'dark' ? theme.palette.action.hover : '#f1f5f9', color: theme.palette.text.secondary, fontSize: '0.75rem' }}>{t('categoryMgmt:quick.tableDate')}</TableCell>
-                            <TableCell sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', backgroundColor: theme.palette.mode === 'dark' ? theme.palette.action.hover : '#f1f5f9', color: theme.palette.text.secondary, fontSize: '0.75rem' }}>{t('categoryMgmt:quick.tableAmount')}</TableCell>
-                            <TableCell sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', backgroundColor: theme.palette.mode === 'dark' ? theme.palette.action.hover : '#f1f5f9', color: theme.palette.text.secondary, fontSize: '0.75rem' }}>{t('categoryMgmt:quick.tableCard')}</TableCell>
+                            <TableCell sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', backgroundColor: 'var(--n-fill-quick)', color: theme.palette.text.secondary, fontSize: 'max(var(--n-font-min, 0px), 0.75rem)' }}>{t('categoryMgmt:quick.tableDate')}</TableCell>
+                            <TableCell sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', backgroundColor: 'var(--n-fill-quick)', color: theme.palette.text.secondary, fontSize: 'max(var(--n-font-min, 0px), 0.75rem)' }}>{t('categoryMgmt:quick.tableAmount')}</TableCell>
+                            <TableCell sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', backgroundColor: 'var(--n-fill-quick)', color: theme.palette.text.secondary, fontSize: 'max(var(--n-font-min, 0px), 0.75rem)' }}>{t('categoryMgmt:quick.tableCard')}</TableCell>
                           </TableRow>
                         </TableHead>
                         <TableBody>
                           {quickTransactions.slice(0, 5).map((tx, idx) => (
                             <TableRow key={idx}>
-                              <TableCell sx={{ color: theme.palette.text.secondary, fontSize: '0.8125rem' }}>
+                              <TableCell sx={{ color: theme.palette.text.secondary, fontSize: 'max(var(--n-font-min, 0px), 0.8125rem)' }}>
                                 {formatQuickDate(tx.date)}
                               </TableCell>
-                              <TableCell sx={{ color: tx.price < 0 ? 'var(--n-error)' : '#22c55e', fontWeight: 600, fontSize: '0.8125rem' }}>
+                              <TableCell sx={{ color: tx.price < 0 ? 'var(--n-error)' : 'var(--n-ink-101)', fontWeight: 600, fontSize: 'max(var(--n-font-min, 0px), 0.8125rem)' }}>
                                 {formatQuickCurrency(Math.abs(tx.price))}
                               </TableCell>
-                              <TableCell sx={{ color: theme.palette.text.secondary, fontSize: '0.8125rem' }}>
+                              <TableCell sx={{ color: theme.palette.text.secondary, fontSize: 'max(var(--n-font-min, 0px), 0.8125rem)' }}>
                                 {tx.vendor_nickname || tx.vendor}
                               </TableCell>
                             </TableRow>
@@ -1608,12 +1602,12 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                       disabled={isSavingQuick}
                       sx={{
                         backgroundColor: categoryColors[cat.name] || 'var(--n-info)',
-                        color: '#fff',
+                        color: 'var(--n-ink-30)',
                         textTransform: 'none',
                         fontWeight: 600,
                         padding: '8px 16px',
                         borderRadius: '10px',
-                        fontSize: '13px',
+                        fontSize: 'max(var(--n-font-min, 0px), 13px)',
                         minWidth: 'auto',
                         '&:hover': {
                           backgroundColor: categoryColors[cat.name] || 'var(--n-info)',
@@ -1651,9 +1645,9 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                         minWidth: '160px',
                         '& .MuiOutlinedInput-root': {
                           borderRadius: '10px',
-                          backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : '#fff',
+                          backgroundColor: 'var(--n-fill-98)',
                           '& fieldset': {
-                            borderColor: '#22c55e',
+                            borderColor: 'var(--n-line-106)',
                             borderWidth: '2px'
                           }
                         }
@@ -1666,7 +1660,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                                 size="small"
                                 onClick={handleAddNewQuickCategory}
                                 disabled={!newQuickCategoryInput.trim() || isSavingQuick}
-                                sx={{ color: '#22c55e' }}
+                                sx={{ color: 'var(--n-ink-101)' }}
                               >
                                 <CheckIcon fontSize="small" />
                               </IconButton>
@@ -1682,15 +1676,15 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                       startIcon={<AddIcon />}
                       sx={{
                         backgroundColor: 'transparent',
-                        color: '#22c55e',
-                        border: '2px dashed #22c55e',
+                        color: 'var(--n-ink-101)',
+                        border: '2px dashed var(--n-line-106)',
                         textTransform: 'none',
                         fontWeight: 600,
                         padding: '6px 12px',
                         borderRadius: '10px',
-                        fontSize: '13px',
+                        fontSize: 'max(var(--n-font-min, 0px), 13px)',
                         '&:hover': {
-                          backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                          backgroundColor: 'var(--n-fill-80)',
                         }
                       }}
                     >
@@ -1712,9 +1706,9 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
               <Typography variant="body2" color={theme.palette.text.secondary} style={{ marginBottom: '16px' }}>
                 {t('categoryMgmt:mappings.description')}
               </Typography>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, backgroundColor: theme.palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.1)' : 'rgba(59, 130, 246, 0.05)', padding: '12px', borderRadius: '12px', marginBottom: '20px' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, backgroundColor: 'var(--n-fill-107)', padding: '12px', borderRadius: '12px', marginBottom: '20px' }}>
                 <HelpOutlineIcon sx={{ color: 'var(--n-info)', fontSize: 20 }} />
-                <Typography variant="body2" sx={{ color: theme.palette.mode === 'dark' ? '#93c5fd' : '#1e40af' }}>
+                <Typography variant="body2" sx={{ color: 'var(--n-ink-108)' }}>
                   {t('categoryMgmt:mappings.infoNotice')}
                 </Typography>
               </Box>
@@ -1723,7 +1717,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                 mb: 4,
                 p: 2.5,
                 borderRadius: '16px',
-                backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.03)' : '#f8fafc',
+                backgroundColor: 'var(--n-fill-109)',
                 border: `1px dashed ${theme.palette.divider}`
               }}>
                 <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 700, color: theme.palette.text.primary }}>
@@ -1822,8 +1816,8 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                     <Grid key={mapping.id} size={12}>
                       <Card style={{
                         borderRadius: '12px',
-                        backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : '#fff',
-                        border: theme.palette.mode === 'dark' ? `1px solid ${theme.palette.divider}` : 'none'
+                        backgroundColor: 'var(--n-fill-98)',
+                        border: 'var(--n-line-99)'
                       }}>
                         <CardContent style={{ padding: '16px' }}>
                           <Box
@@ -1847,8 +1841,8 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                                   label={mapping.source_category}
                                   size="small"
                                   sx={{
-                                    backgroundColor: categoryColors[mapping.source_category] || '#64748b',
-                                    color: '#fff',
+                                    backgroundColor: categoryColors[mapping.source_category] || 'var(--n-fill-110)',
+                                    color: 'var(--n-ink-30)',
                                     fontWeight: 600
                                   }}
                                 />
@@ -1881,7 +1875,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                                     size="small"
                                     sx={{
                                       backgroundColor: categoryColors[mapping.target_category] || 'var(--n-info)',
-                                      color: '#fff',
+                                      color: 'var(--n-ink-30)',
                                       fontWeight: 600
                                     }}
                                   />
@@ -1894,7 +1888,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
                                   <IconButton
                                     onClick={() => handleEditMapping(mapping)}
                                     size="small"
-                                    sx={{ color: '#22c55e' }}
+                                    sx={{ color: 'var(--n-ink-101)' }}
                                   >
                                     <CheckIcon />
                                   </IconButton>
@@ -2007,7 +2001,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
               disabled={isLoading}
               sx={{
                 bgcolor: 'var(--n-error)',
-                '&:hover': { bgcolor: '#dc2626' },
+                '&:hover': { bgcolor: 'var(--n-fill-111)' },
                 borderRadius: '8px',
                 textTransform: 'none',
                 fontWeight: 600,
@@ -2079,7 +2073,7 @@ const CategoryManagementModal: React.FC<CategoryManagementModalProps> = ({
               disabled={isLoading || !renameNewName.trim() || renameNewName.trim() === renamingCategory}
               sx={{
                 bgcolor: 'var(--n-info)',
-                '&:hover': { bgcolor: '#2563eb' },
+                '&:hover': { bgcolor: 'var(--n-fill-100)' },
                 borderRadius: '8px',
                 textTransform: 'none',
                 fontWeight: 600,

@@ -274,7 +274,7 @@ export const ProjectionViewContent: React.FC<ProjectionViewContentProps> = ({
                                     xAxis={[{
                                         data: chartLabels,
                                         scaleType: 'point',
-                                        tickLabelStyle: { fill: theme.palette.text.secondary, fontSize: 10, fontWeight: 600 }
+                                        tickLabelStyle: { fill: theme.palette.text.secondary, fontSize: 'max(var(--n-font-min, 0px), 10px)', fontWeight: 600 }
                                     }]}
                                     series={chartSeries.map(s => ({
                                         ...s,
@@ -367,7 +367,7 @@ export const ProjectionViewContent: React.FC<ProjectionViewContentProps> = ({
                                     sx={{
                                         p: 2.5,
                                         borderRadius: '24px',
-                                        background: theme.palette.mode === 'dark' ? 'rgba(30,30,30,0.4)' : 'white'
+                                        background: 'var(--n-fill-224)'
                                     }}
                                 >
                                     <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2, alignItems: 'center' }}>
@@ -392,13 +392,13 @@ export const ProjectionViewContent: React.FC<ProjectionViewContentProps> = ({
                                             .filter(br => selectedAccount === 'total' || br.account_number === selectedAccount)
                                             .map((br, i) => (
                                                 <Box key={`br-${i}`} sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                                                    <Box sx={{ p: 0.8, borderRadius: '10px', background: 'rgba(99, 102, 241, 0.1)', display: 'flex' }}>
+                                                    <Box sx={{ p: 0.8, borderRadius: '10px', background: 'var(--n-fill-70)', display: 'flex' }}>
                                                         <RepeatIcon sx={{ fontSize: 18, color: 'primary.main' }} />
                                                     </Box>
                                                     <Box sx={{ flexGrow: 1 }}>
                                                         <Typography variant="body2" sx={{ fontWeight: 700 }}>
                                                             {br.name}
-                                                            {(br as { is_manual?: boolean }).is_manual && <Chip label={t('projection.manualBadge')} size="small" sx={{ height: 16, fontSize: '9px', ml: 1, bgcolor: 'secondary.main', color: 'white' }} />}
+                                                            {(br as { is_manual?: boolean }).is_manual && <Chip label={t('projection.manualBadge')} size="small" sx={{ height: 16, fontSize: 'max(var(--n-font-min, 0px), 9px)', ml: 1, bgcolor: 'secondary.main', color: 'var(--n-ink-1)' }} />}
                                                         </Typography>
                                                         <Typography variant="caption" sx={{ color: 'text.secondary' }}>{t('projection.standardRecurring')}</Typography>
                                                     </Box>
@@ -421,8 +421,8 @@ export const ProjectionViewContent: React.FC<ProjectionViewContentProps> = ({
                                             .filter(cc => selectedAccount === 'total' || cc.account_number === selectedAccount)
                                             .map((cc, i) => (
                                                 <Box key={`cc-${i}`} sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                                                    <Box sx={{ p: 0.8, borderRadius: '10px', background: 'rgba(236, 72, 153, 0.1)', display: 'flex' }}>
-                                                        <CreditCardIcon sx={{ fontSize: 18, color: '#ec4899' }} />
+                                                    <Box sx={{ p: 0.8, borderRadius: '10px', background: 'var(--n-fill-225)', display: 'flex' }}>
+                                                        <CreditCardIcon sx={{ fontSize: 18, color: 'var(--n-ink-186)' }} />
                                                     </Box>
                                                     <Box sx={{ flexGrow: 1 }}>
                                                         <Typography variant="body2" sx={{ fontWeight: 700 }}>{cc.displayName}</Typography>

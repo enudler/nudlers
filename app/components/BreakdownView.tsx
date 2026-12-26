@@ -350,7 +350,7 @@ const BreakdownView: React.FC = () => {
             <PageHeader
                 title={t('breakdown.title')}
                 description={t('breakdown.description')}
-                icon={<SummarizeIcon sx={{ fontSize: '32px', color: '#ffffff' }} />}
+                icon={<SummarizeIcon sx={{ fontSize: '32px', color: 'var(--n-ink-47)' }} />}
                 showDateSelectors={true}
                 dateRangeMode={dateRangeMode}
                 onDateRangeModeChange={handleDateRangeModeChange}
@@ -370,12 +370,12 @@ const BreakdownView: React.FC = () => {
             />
             <Box sx={{
                 marginTop: '24px',
-                background: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.4)' : 'rgba(255, 255, 255, 0.95)',
+                background: 'var(--n-fill-48)',
                 backdropFilter: 'blur(8px)',
                 borderRadius: { xs: '20px', md: '32px' },
                 padding: { xs: '16px', md: '32px' },
                 border: `1px solid ${theme.palette.divider}`,
-                boxShadow: '0 4px 20px rgba(0, 0, 0, 0.04)'
+                boxShadow: 'var(--n-shadow-49)'
             }}>
                 <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', mb: 3 }}>
                     <FormControlLabel
@@ -418,13 +418,13 @@ const BreakdownView: React.FC = () => {
                                 '&::-webkit-scrollbar': { width: '8px', height: '8px' },
                                 '&::-webkit-scrollbar-track': { background: 'transparent' },
                                 '&::-webkit-scrollbar-thumb': {
-                                    background: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+                                    background: 'var(--n-fill-50)',
                                     borderRadius: '10px',
                                     border: '2px solid transparent',
                                     backgroundClip: 'content-box'
                                 },
                                 '&:hover::-webkit-scrollbar-thumb': {
-                                    background: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.2)',
+                                    background: 'var(--n-fill-51)',
                                     backgroundClip: 'content-box'
                                 }
                             }}>
@@ -470,7 +470,7 @@ const BreakdownView: React.FC = () => {
                                                 p: 2.5,
                                                 borderRadius: '16px',
                                                 border: `2px solid ${theme.palette.primary.main}`,
-                                                background: theme.palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(59, 130, 246, 0.05)',
+                                                background: 'var(--n-fill-52)',
                                                 backdropFilter: 'blur(10px)',
                                             }}
                                         >
@@ -500,7 +500,7 @@ const BreakdownView: React.FC = () => {
                                                     position: 'sticky',
                                                     top: 0,
                                                     zIndex: 10,
-                                                    backgroundColor: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 1)' : '#f8fafc'
+                                                    backgroundColor: 'var(--n-fill-53)'
                                                 }}
                                             >
                                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
@@ -518,7 +518,7 @@ const BreakdownView: React.FC = () => {
                                                     position: 'sticky',
                                                     top: 0,
                                                     zIndex: 10,
-                                                    backgroundColor: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 1)' : '#f8fafc'
+                                                    backgroundColor: 'var(--n-fill-53)'
                                                 }}
                                             >
                                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
@@ -537,7 +537,7 @@ const BreakdownView: React.FC = () => {
                                                     position: 'sticky',
                                                     top: 0,
                                                     zIndex: 10,
-                                                    backgroundColor: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 1)' : '#f8fafc'
+                                                    backgroundColor: 'var(--n-fill-53)'
                                                 }}
                                             >
                                                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.5 }}>
@@ -556,7 +556,7 @@ const BreakdownView: React.FC = () => {
                                                     position: 'sticky',
                                                     top: 0,
                                                     zIndex: 10,
-                                                    backgroundColor: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 1)' : '#f8fafc'
+                                                    backgroundColor: 'var(--n-fill-53)'
                                                 }}
                                             >
                                                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.5 }}>
@@ -607,16 +607,16 @@ const BreakdownView: React.FC = () => {
                                                                     sx={{ minWidth: 150 }}
                                                                     renderInput={(params) => <TextField {...params} autoFocus placeholder={t('breakdown.categoryPlaceholder')} />}
                                                                 />
-                                                                <IconButton size="small" onClick={() => handleCategorySave(row.description!)} sx={{ color: '#4ADE80' }}><CheckIcon /></IconButton>
+                                                                <IconButton size="small" onClick={() => handleCategorySave(row.description!)} sx={{ color: 'var(--n-ink-54)' }}><CheckIcon /></IconButton>
                                                                 <IconButton size="small" onClick={handleCategoryCancel} sx={{ color: 'var(--n-error)' }}><CloseIcon /></IconButton>
                                                             </Box>
                                                         ) : (
                                                             <span
                                                                 style={{
-                                                                    background: 'rgba(59, 130, 246, 0.1)',
+                                                                    background: 'var(--n-fill-55)',
                                                                     padding: '4px 10px',
                                                                     borderRadius: '6px',
-                                                                    fontSize: '13px',
+                                                                    fontSize: 'max(var(--n-font-min, 0px), 13px)',
                                                                     cursor: 'pointer',
                                                                     color: 'var(--n-info)',
                                                                     fontWeight: 500
@@ -636,7 +636,7 @@ const BreakdownView: React.FC = () => {
                                                         variant="body2"
                                                         sx={{
                                                             fontWeight: 700,
-                                                            color: row.amount && row.amount >= 0 ? '#10B981' : '#F43F5E'
+                                                            color: row.amount && row.amount >= 0 ? 'var(--n-ink-56)' : 'var(--n-ink-57)'
                                                         }}
                                                     >
                                                         {row.amount !== undefined
@@ -650,11 +650,11 @@ const BreakdownView: React.FC = () => {
                                         {/* Totals Row */}
                                         <TableRow sx={{
                                             borderTop: `2px solid ${theme.palette.divider}`,
-                                            bgcolor: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 1)' : '#f1f5f9',
+                                            bgcolor: 'var(--n-fill-58)',
                                             position: 'sticky',
                                             bottom: 0,
                                             zIndex: 10,
-                                            boxShadow: '0 -2px 10px rgba(0,0,0,0.05)'
+                                            boxShadow: 'var(--n-shadow-59)'
                                         }}>
                                             <TableCell style={tableBodyCellStyle}><Typography sx={{
                                                 fontWeight: 700
@@ -699,7 +699,7 @@ const BreakdownView: React.FC = () => {
                     open={isModalOpen}
                     onClose={() => setIsModalOpen(false)}
                     data={modalData}
-                    color="#3b82f6"
+                    color='var(--n-ink-60)'
                     setModalData={setModalData}
                     currentMonth={dateRangeMode === "custom" ? `${customStartDate}` : `${selectedYear}-${selectedMonth}`}
                 />
@@ -761,7 +761,7 @@ const BreakdownMobileCardContent = ({
                     variant="subtitle2"
                     sx={{
                         fontWeight: 800,
-                        color: row.amount && row.amount >= 0 ? '#10B981' : '#F43F5E',
+                        color: row.amount && row.amount >= 0 ? 'var(--n-ink-56)' : 'var(--n-ink-57)',
                         ml: 2
                     }}
                 >
@@ -783,19 +783,19 @@ const BreakdownMobileCardContent = ({
                                 freeSolo
                                 options={availableCategories}
                                 size="small"
-                                sx={{ minWidth: 120, '& .MuiInputBase-root': { fontSize: '12px', py: 0.5 } }}
+                                sx={{ minWidth: 120, '& .MuiInputBase-root': { fontSize: 'max(var(--n-font-min, 0px), 12px)', py: 0.5 } }}
                                 renderInput={(params) => <TextField {...params} autoFocus placeholder={t('breakdown.categoryPlaceholder')} />}
                             />
-                            <IconButton size="small" onClick={() => handleCategorySave(row.description!)} sx={{ color: '#4ADE80' }}><CheckIcon fontSize="small" /></IconButton>
+                            <IconButton size="small" onClick={() => handleCategorySave(row.description!)} sx={{ color: 'var(--n-ink-54)' }}><CheckIcon fontSize="small" /></IconButton>
                             <IconButton size="small" onClick={handleCategoryCancel} sx={{ color: 'var(--n-error)' }}><CloseIcon fontSize="small" /></IconButton>
                         </Box>
                     ) : (
                         <span
                             style={{
-                                background: 'rgba(59, 130, 246, 0.1)',
+                                background: 'var(--n-fill-55)',
                                 padding: '4px 10px',
                                 borderRadius: '6px',
-                                fontSize: '11px',
+                                fontSize: 'max(var(--n-font-min, 0px), 11px)',
                                 cursor: 'pointer',
                                 color: 'var(--n-info)',
                                 fontWeight: 600

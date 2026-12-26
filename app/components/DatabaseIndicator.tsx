@@ -12,15 +12,11 @@ const Indicator = styled('div')(({ theme }) => ({
   gap: '6px',
   padding: '4px 10px',
   borderRadius: '20px',
-  backgroundColor: theme.palette.mode === 'dark'
-    ? 'rgba(255, 255, 255, 0.05)'
-    : 'rgba(0, 0, 0, 0.05)',
-  border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)'}`,
+  backgroundColor: 'var(--n-fill-162)',
+  border: `1px solid ${'var(--n-line-163)'}`,
   transition: 'all 0.2s ease-in-out',
   '&:hover': {
-    backgroundColor: theme.palette.mode === 'dark'
-      ? 'rgba(255, 255, 255, 0.1)'
-      : 'rgba(0, 0, 0, 0.08)',
+    backgroundColor: 'var(--n-fill-164)',
     transform: 'translateY(-1px)',
   },
 }));
@@ -29,7 +25,7 @@ const StatusDot = styled('div')<{ connected: boolean }>(({ connected }) => ({
   width: '8px',
   height: '8px',
   borderRadius: '50%',
-  backgroundColor: connected ? '#10B981' : '#EF4444',
+  backgroundColor: connected ? 'var(--n-fill-165)' : 'var(--n-fill-166)',
   position: 'relative',
   '&::after': {
     content: '""',
@@ -39,7 +35,7 @@ const StatusDot = styled('div')<{ connected: boolean }>(({ connected }) => ({
     right: -2,
     bottom: -2,
     borderRadius: '50%',
-    backgroundColor: connected ? '#10B981' : '#EF4444',
+    backgroundColor: connected ? 'var(--n-fill-165)' : 'var(--n-fill-166)',
     opacity: 0.4,
     animation: connected ? 'pulse 2s infinite' : 'none',
   },
@@ -61,7 +57,7 @@ const DatabaseIndicator: React.FC = () => {
         <StorageIcon
           sx={{
             fontSize: '16px',
-            color: theme.palette.mode === 'dark' ? '#94A3B8' : '#64748B'
+            color: 'var(--n-ink-167)'
           }}
         />
         <StatusDot connected={isDbConnected} />

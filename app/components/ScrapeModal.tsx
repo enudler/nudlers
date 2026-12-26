@@ -686,7 +686,7 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
           }
           label={
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <BugReportIcon sx={{ fontSize: 18, color: config.options.showBrowser ? 'var(--n-info)' : '#9ca3af' }} />
+              <BugReportIcon sx={{ fontSize: 18, color: config.options.showBrowser ? 'var(--n-info)' : 'var(--n-ink-245)' }} />
               <span>{t('form.debugModeLabel')}</span>
             </Box>
           }
@@ -773,7 +773,7 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
           }
           label={
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <BugReportIcon sx={{ fontSize: 18, color: config.options.showBrowser ? 'var(--n-info)' : '#9ca3af' }} />
+              <BugReportIcon sx={{ fontSize: 18, color: config.options.showBrowser ? 'var(--n-info)' : 'var(--n-ink-245)' }} />
               <span>{t('form.debugModeLabel')}</span>
             </Box>
           }
@@ -801,11 +801,11 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
         {/* Current Step */}
         <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
           {progress?.step === 'complete' ? (
-            <CheckCircleIcon sx={{ color: '#22c55e', mr: 1 }} />
+            <CheckCircleIcon sx={{ color: 'var(--n-ink-101)', mr: 1 }} />
           ) : progress?.success === false ? (
             <ErrorIcon sx={{ color: 'var(--n-error)', mr: 1 }} />
           ) : progress?.success === true ? (
-            <CheckCircleIcon sx={{ color: '#22c55e', mr: 1, fontSize: 20 }} />
+            <CheckCircleIcon sx={{ color: 'var(--n-ink-101)', mr: 1, fontSize: 20 }} />
           ) : error ? (
             <ErrorIcon sx={{ color: 'var(--n-error)', mr: 1 }} />
           ) : (
@@ -814,7 +814,7 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
                 width: 20,
                 height: 20,
                 mr: 1,
-                border: '2px solid #3b82f6',
+                border: '2px solid var(--n-line-246)',
                 borderTopColor: 'transparent',
                 borderRadius: '50%',
                 animation: 'spin 1s linear infinite',
@@ -842,11 +842,11 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
           sx={{
             height: 8,
             borderRadius: 4,
-            backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : '#e5e7eb',
+            backgroundColor: 'var(--n-fill-247)',
             mb: 1,
             '& .MuiLinearProgress-bar': {
               borderRadius: 4,
-              backgroundColor: progress?.step === 'complete' ? '#22c55e' : progress?.success === false ? 'var(--n-error)' : 'var(--n-info)',
+              backgroundColor: progress?.step === 'complete' ? 'var(--n-fill-248)' : progress?.success === false ? 'var(--n-error)' : 'var(--n-info)',
               transition: 'transform 0.3s ease'
             }
           }}
@@ -874,18 +874,18 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
               mb: 2,
               p: 1.5,
               borderRadius: 2,
-              backgroundColor: 'rgba(245, 158, 11, 0.1)',
-              border: '1px solid rgba(245, 158, 11, 0.3)',
+              backgroundColor: 'var(--n-fill-233)',
+              border: '1px solid var(--n-line-249)',
               display: 'flex',
               alignItems: 'center',
               gap: 1.5
             }}>
               <TimerIcon sx={{ color: 'var(--n-warning)', fontSize: 20 }} />
               <Box sx={{ flex: 1 }}>
-                <Typography variant="body2" sx={{ color: '#d97706', fontWeight: 600 }}>
+                <Typography variant="body2" sx={{ color: 'var(--n-ink-250)', fontWeight: 600 }}>
                   {rateLimitState.message}
                 </Typography>
-                <Box sx={{ width: '100%', height: 4, bgcolor: 'rgba(245, 158, 11, 0.2)', borderRadius: 2, mt: 0.5, overflow: 'hidden' }}>
+                <Box sx={{ width: '100%', height: 4, bgcolor: 'var(--n-fill-251)', borderRadius: 2, mt: 0.5, overflow: 'hidden' }}>
                   <Box sx={{
                     width: '100%',
                     height: '100%',
@@ -907,7 +907,7 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
           <Box sx={{
             mt: 2,
             p: 2,
-            backgroundColor: theme.palette.mode === 'dark' ? 'rgba(0, 0, 0, 0.2)' : '#f9fafb',
+            backgroundColor: 'var(--n-fill-252)',
             borderRadius: 2,
             border: `1px solid ${theme.palette.divider}`,
             maxHeight: 150,
@@ -919,13 +919,13 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
             {stepHistory.slice().reverse().map((step, idx) => (
               <Box key={idx} sx={{ display: 'flex', alignItems: 'center', mb: 0.5 }}>
                 {step.success === true ? (
-                  <CheckCircleIcon sx={{ color: '#22c55e', fontSize: 16, mr: 1 }} />
+                  <CheckCircleIcon sx={{ color: 'var(--n-ink-101)', fontSize: 16, mr: 1 }} />
                 ) : step.success === false ? (
                   <ErrorIcon sx={{ color: 'var(--n-error)', fontSize: 16, mr: 1 }} />
                 ) : (
                   <Box sx={{ width: 16, height: 16, mr: 1 }} />
                 )}
-                <Typography variant="body2" sx={{ color: theme.palette.text.primary, fontSize: '0.75rem' }}>
+                <Typography variant="body2" sx={{ color: theme.palette.text.primary, fontSize: 'max(var(--n-font-min, 0px), 0.75rem)' }}>
                   {step.message.replace(/^[✓✗⏭]\s*/, '')}
                 </Typography>
               </Box>
@@ -938,11 +938,9 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
             <Box sx={{
               mt: 2,
               p: 2.5,
-              background: theme.palette.mode === 'dark'
-                ? 'linear-gradient(135deg, rgba(59, 130, 246, 0.15) 0%, rgba(139, 92, 246, 0.15) 100%)'
-                : 'linear-gradient(135deg, rgba(59, 130, 246, 0.08) 0%, rgba(139, 92, 246, 0.08) 100%)',
+              background: 'var(--n-grad-253)',
               borderRadius: 2,
-              border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.3)' : 'rgba(59, 130, 246, 0.2)'}`,
+              border: `1px solid ${'var(--n-line-254)'}`,
             }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
                 <LockIcon sx={{ color: 'var(--n-info)', fontSize: 22 }} />
@@ -950,7 +948,7 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
                   {t('otp.title')}
                 </Typography>
               </Box>
-              <Typography variant="body2" sx={{ color: theme.palette.text.secondary, mb: 2, fontSize: '0.8rem' }}>
+              <Typography variant="body2" sx={{ color: theme.palette.text.secondary, mb: 2, fontSize: 'max(var(--n-font-min, 0px), 0.8rem)' }}>
                 {t('otp.description')}
               </Typography>
 
@@ -978,7 +976,7 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
                   sx={{
                     flex: 1,
                     '& .MuiOutlinedInput-root': {
-                      backgroundColor: theme.palette.mode === 'dark' ? 'rgba(0,0,0,0.3)' : '#fff',
+                      backgroundColor: 'var(--n-fill-255)',
                     }
                   }}
                   slotProps={{
@@ -1001,13 +999,13 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
                   sx={{
                     minWidth: 48,
                     height: 40,
-                    background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)',
-                    '&:hover': { background: 'linear-gradient(135deg, #2563eb, #7c3aed)' },
+                    background: 'var(--n-grad-256)',
+                    '&:hover': { background: 'var(--n-grad-257)' },
                     '&:disabled': { opacity: 0.5 }
                   }}
                 >
                   {otpSubmitting ? (
-                    <CircularProgress size={20} sx={{ color: '#fff' }} />
+                    <CircularProgress size={20} sx={{ color: 'var(--n-ink-30)' }} />
                   ) : (
                     <SendIcon sx={{ fontSize: 20 }} />
                   )}
@@ -1027,7 +1025,7 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
           <Box sx={{
             mt: 2,
             p: 2,
-            backgroundColor: theme.palette.mode === 'dark' ? 'rgba(0, 0, 0, 0.4)' : '#1e293b',
+            backgroundColor: 'var(--n-fill-258)',
             borderRadius: 2,
             border: `1px solid ${theme.palette.divider}`,
             maxHeight: 150,
@@ -1043,18 +1041,18 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
             {networkLogs.slice(0, 5).map((log, idx) => (
               <Box key={idx} sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5, opacity: idx === 0 ? 1 : 0.7 }}>
                 <Typography variant="caption" sx={{
-                  color: log.type === 'httpRequest' ? '#60a5fa' :
-                    log.type === 'httpResponse' ? (log.status && log.status >= 400 ? 'var(--n-error)' : '#22c55e') : 'var(--n-warning)',
+                  color: log.type === 'httpRequest' ? 'var(--n-ink-259)' :
+                    log.type === 'httpResponse' ? (log.status && log.status >= 400 ? 'var(--n-error)' : 'var(--n-ink-101)') : 'var(--n-warning)',
                   fontWeight: 'bold',
-                  fontSize: '0.7rem',
+                  fontSize: 'max(var(--n-font-min, 0px), 0.7rem)',
                   minWidth: 35
                 }}>
                   {log.type === 'httpRequest' ? t('debug.logRequest') :
                     log.type === 'httpResponse' ? `${t('debug.logResponse')} ${log.status || ''}` : t('debug.logWait')}
                 </Typography>
                 <Typography variant="caption" sx={{
-                  color: theme.palette.mode === 'dark' ? '#cbd5e1' : '#475569',
-                  fontSize: '0.7rem',
+                  color: 'var(--n-ink-260)',
+                  fontSize: 'max(var(--n-font-min, 0px), 0.7rem)',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
@@ -1076,13 +1074,13 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
               disabled={isCapturing}
               startIcon={isCapturing ? <CircularProgress size={16} color="inherit" /> : <ImageIcon />}
               sx={{
-                fontSize: '10px',
+                fontSize: 'max(var(--n-font-min, 0px), 10px)',
                 py: 0.5,
-                borderColor: 'rgba(96, 165, 250, 0.3)',
-                color: '#60a5fa',
+                borderColor: 'var(--n-line-261)',
+                color: 'var(--n-ink-259)',
                 '&:hover': {
-                  borderColor: '#60a5fa',
-                  backgroundColor: 'rgba(96, 165, 250, 0.1)'
+                  borderColor: 'var(--n-line-262)',
+                  backgroundColor: 'var(--n-fill-263)'
                 }
               }}
             >
@@ -1096,13 +1094,13 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
                 startIcon={<ImageIcon />}
                 onClick={() => setSelectedScreenshot(latestScreenshot.url)}
                 sx={{
-                  fontSize: '10px',
+                  fontSize: 'max(var(--n-font-min, 0px), 10px)',
                   py: 0.5,
-                  borderColor: 'rgba(34, 197, 94, 0.3)',
-                  color: '#22c55e',
+                  borderColor: 'var(--n-line-264)',
+                  color: 'var(--n-ink-101)',
                   '&:hover': {
-                    borderColor: '#22c55e',
-                    backgroundColor: 'rgba(34, 197, 94, 0.1)'
+                    borderColor: 'var(--n-line-106)',
+                    backgroundColor: 'var(--n-fill-80)'
                   }
                 }}
               >
@@ -1137,7 +1135,7 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
             background: 'var(--modal-backdrop)',
             backdropFilter: 'blur(20px)',
             borderRadius: '24px',
-            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+            boxShadow: 'var(--n-shadow-90)',
             border: `1px solid ${theme.palette.divider}`
           }
         }
@@ -1160,7 +1158,7 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
 
             {retryState?.canRetry && !errorType && (
               <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
-                <Typography variant="body2" sx={{ color: theme.palette.mode === 'dark' ? '#b91c1c' : '#991b1b', mb: 1 }}>
+                <Typography variant="body2" sx={{ color: 'var(--n-ink-265)', mb: 1 }}>
                   {t('errors.wouldYouLikeRetry')}
                 </Typography>
                 <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
@@ -1173,7 +1171,7 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
                       color: 'var(--status-error)',
                       '&:hover': {
                         borderColor: 'var(--status-error)',
-                        backgroundColor: 'rgba(220, 38, 38, 0.05)'
+                        backgroundColor: 'var(--n-fill-266)'
                       }
                     }}
                   >
@@ -1188,7 +1186,7 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
                       sx={{
                         backgroundColor: 'var(--status-success)',
                         '&:hover': {
-                          backgroundColor: '#16a34a'
+                          backgroundColor: 'var(--n-fill-267)'
                         }
                       }}
                     >
@@ -1197,7 +1195,7 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
                   )}
                 </Box>
                 {retryState.lastTransactionDate && (
-                  <Typography variant="caption" sx={{ color: '#6b7280', mt: 0.5 }}>
+                  <Typography variant="caption" sx={{ color: 'var(--n-ink-268)', mt: 0.5 }}>
                     {t('errors.continueHint')}
                   </Typography>
                 )}
@@ -1256,7 +1254,7 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
                     {t('debug.modeActiveDesc')}
                   </Typography>
                   <Box sx={{ mt: 1.5 }}>
-                    <Typography variant="caption" sx={{ color: theme.palette.mode === 'dark' ? '#60a5fa' : 'var(--n-info)' }}>
+                    <Typography variant="caption" sx={{ color: 'var(--n-ink-269)' }}>
                       <strong>🖥️ {t('debug.tipLabel')}</strong> {t('debug.tipText')}
                     </Typography>
                   </Box>
@@ -1282,8 +1280,8 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
             }}
             variant="contained"
             style={{
-              backgroundColor: '#22c55e',
-              color: '#fff',
+              backgroundColor: 'var(--n-fill-248)',
+              color: 'var(--n-ink-30)',
               padding: '8px 24px',
               borderRadius: '8px',
               textTransform: 'none',
@@ -1309,7 +1307,7 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
                 disabled={isLoading}
                 style={{
                   backgroundColor: 'var(--n-info)',
-                  color: '#fff',
+                  color: 'var(--n-ink-30)',
                   padding: '8px 24px',
                   borderRadius: '8px',
                   textTransform: 'none',
@@ -1337,17 +1335,17 @@ export default function ScrapeModal({ open, onClose, onSuccess, initialConfig }:
           }
         }}
       >
-        <DialogContent sx={{ p: 0, position: 'relative', bgcolor: 'black', overflow: 'hidden' }}>
+        <DialogContent sx={{ p: 0, position: 'relative', bgcolor: 'var(--n-fill-270)', overflow: 'hidden' }}>
           <IconButton
             onClick={() => setSelectedScreenshot(null)}
             sx={{
               position: 'absolute',
               right: 16,
               top: 16,
-              color: 'white',
-              bgcolor: 'rgba(0,0,0,0.5)',
+              color: 'var(--n-ink-1)',
+              bgcolor: 'var(--n-fill-271)',
               zIndex: 10,
-              '&:hover': { bgcolor: 'rgba(0,0,0,0.7)' }
+              '&:hover': { bgcolor: 'var(--n-fill-272)' }
             }}
           >
             <CloseIcon />

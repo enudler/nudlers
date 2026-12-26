@@ -52,18 +52,18 @@ const defaultIconMap: { [key: string]: SvgIconComponent } = {
 };
 
 const defaultColorMap: { [key: string]: string } = {
-  'כושר': '#FF6B6B',
-  'אוכל': '#4ECDC4',
-  'ביגוד': '#45B7D1',
-  'פנאי': '#96CEB4',
-  'תחבורה': '#FFEEAD',
-  'בריאות': '#FF9999',
-  'פנסיה': '#88D8B0',
-  'מסעדות': '#FFB6B6',
-  'קניות': '#A6D1E6',
-  'דירה': '#FFDAB9',
-  'תקשורת': '#B5EAD7',
-  'העברות': '#C7CEEA'
+  'כושר': 'var(--n-ink-126)',
+  'אוכל': 'var(--n-ink-127)',
+  'ביגוד': 'var(--n-ink-128)',
+  'פנאי': 'var(--n-ink-129)',
+  'תחבורה': 'var(--n-ink-130)',
+  'בריאות': 'var(--n-ink-131)',
+  'פנסיה': 'var(--n-ink-132)',
+  'מסעדות': 'var(--n-ink-133)',
+  'קניות': 'var(--n-ink-134)',
+  'דירה': 'var(--n-ink-135)',
+  'תקשורת': 'var(--n-ink-136)',
+  'העברות': 'var(--n-ink-137)'
 };
 
 // Extended icon mapping with semantic categories for better matching

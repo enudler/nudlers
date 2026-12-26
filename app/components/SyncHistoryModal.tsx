@@ -103,7 +103,7 @@ export default function SyncHistoryModal({ open, onClose }: SyncHistoryModalProp
     };
 
     const getStatusIcon = (status: string) => {
-        if (status === 'success') return <CheckCircleIcon sx={{ color: '#22c55e', fontSize: 20 }} />;
+        if (status === 'success') return <CheckCircleIcon sx={{ color: 'var(--n-ink-101)', fontSize: 20 }} />;
         if (status === 'error') return <ErrorIcon sx={{ color: 'var(--n-error)', fontSize: 20 }} />;
         return <CircularProgress size={20} />;
     };
@@ -117,11 +117,11 @@ export default function SyncHistoryModal({ open, onClose }: SyncHistoryModalProp
             slotProps={{
                 paper: {
                     style: {
-                        backgroundColor: theme.palette.mode === 'dark' ? theme.palette.background.paper : '#ffffff',
+                        backgroundColor: 'var(--n-fill-226)',
                         borderRadius: '24px',
-                        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+                        boxShadow: 'var(--n-shadow-90)',
                         height: '80vh',
-                        backgroundImage: theme.palette.mode === 'dark' ? 'linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05))' : 'none',
+                        backgroundImage: 'var(--n-grad-227)',
                     }
                 }
             }}
@@ -167,7 +167,7 @@ export default function SyncHistoryModal({ open, onClose }: SyncHistoryModalProp
                                 }}
                             />
                         ) : (
-                            <Box sx={{ p: 4, textAlign: 'center', bgcolor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : '#f9fafb', borderRadius: 2 }}>
+                            <Box sx={{ p: 4, textAlign: 'center', bgcolor: 'var(--n-fill-345)', borderRadius: 2 }}>
                                 <Typography variant="body1" sx={{ color: theme.palette.text.primary }}>{t('sync:historyModal.noReport')}</Typography>
                                 <Typography variant="caption" sx={{ color: theme.palette.text.secondary, mt: 1, display: 'block' }}>
                                     {selectedEvent.message}
@@ -183,7 +183,7 @@ export default function SyncHistoryModal({ open, onClose }: SyncHistoryModalProp
                             </Box>
                         ) : events.length === 0 ? (
                             <Box sx={{ textAlign: 'center', p: 4 }}>
-                                <Typography variant="body2" sx={{ color: '#9ca3af' }}>{t('sync:historyModal.empty')}</Typography>
+                                <Typography variant="body2" sx={{ color: 'var(--n-ink-245)' }}>{t('sync:historyModal.empty')}</Typography>
                             </Box>
                         ) : (
                             <List>
@@ -196,7 +196,7 @@ export default function SyncHistoryModal({ open, onClose }: SyncHistoryModalProp
                                                 mb: 1,
                                                 border: `1px solid ${theme.palette.divider}`,
                                                 '&:hover': {
-                                                    bgcolor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : '#f9fafb',
+                                                    bgcolor: 'var(--n-fill-345)',
                                                     borderColor: theme.palette.text.secondary
                                                 }
                                             }}
@@ -208,14 +208,14 @@ export default function SyncHistoryModal({ open, onClose }: SyncHistoryModalProp
                                                         <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
                                                             {event.vendor}
                                                         </Typography>
-                                                        <Typography variant="caption" sx={{ color: '#9ca3af' }}>
+                                                        <Typography variant="caption" sx={{ color: 'var(--n-ink-245)' }}>
                                                             {t('sync:historyModal.via', { source: event.triggered_by || t('sync:historyModal.manual') })}
                                                         </Typography>
                                                     </Box>
                                                 }
                                                 secondary={
                                                     <Box sx={{ mt: 0.5 }}>
-                                                        <Typography variant="body2" sx={{ color: theme.palette.text.primary, fontSize: '0.85rem' }} noWrap>
+                                                        <Typography variant="body2" sx={{ color: theme.palette.text.primary, fontSize: 'max(var(--n-font-min, 0px), 0.85rem)' }} noWrap>
                                                             {event.message}
                                                         </Typography>
                                                         <Typography variant="caption" sx={{ color: theme.palette.text.secondary }}>
@@ -224,7 +224,7 @@ export default function SyncHistoryModal({ open, onClose }: SyncHistoryModalProp
                                                     </Box>
                                                 }
                                             />
-                                            <PlayArrowIcon sx={{ color: '#d1d5db' }} fontSize="small" />
+                                            <PlayArrowIcon sx={{ color: 'var(--n-ink-346)' }} fontSize="small" />
                                         </ListItemButton>
                                     </div>
                                 ))}

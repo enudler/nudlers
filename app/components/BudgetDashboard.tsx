@@ -406,7 +406,7 @@ const BudgetDashboard: React.FC = () => {
           right: '-5%',
           width: '600px',
           height: '600px',
-          background: 'radial-gradient(circle, rgba(59, 130, 246, 0.08) 0%, transparent 70%)',
+          background: 'var(--n-grad-62)',
           borderRadius: '50%',
           filter: 'blur(60px)',
           zIndex: 0
@@ -417,7 +417,7 @@ const BudgetDashboard: React.FC = () => {
           left: '-5%',
           width: '500px',
           height: '500px',
-          background: 'radial-gradient(circle, rgba(59, 130, 246, 0.06) 0%, transparent 70%)',
+          background: 'var(--n-grad-63)',
           borderRadius: '50%',
           filter: 'blur(60px)',
           zIndex: 0
@@ -433,7 +433,7 @@ const BudgetDashboard: React.FC = () => {
         <PageHeader
           title={t('budget.title')}
           description={t('budget.description')}
-          icon={<SavingsIcon sx={{ fontSize: '32px', color: '#ffffff' }} />}
+          icon={<SavingsIcon sx={{ fontSize: '32px', color: 'var(--n-ink-47)' }} />}
           stats={
             <Box>
               <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
@@ -465,11 +465,11 @@ const BudgetDashboard: React.FC = () => {
                 background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
                 padding: '10px',
                 borderRadius: '12px',
-                color: '#ffffff',
+                color: 'var(--n-ink-47)',
                 transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
                 '&:hover': {
                   transform: 'translateY(-2px)',
-                  boxShadow: '0 8px 24px rgba(59, 130, 246, 0.4)'
+                  boxShadow: 'var(--n-shadow-64)'
                 }
               }}
             >
@@ -493,7 +493,7 @@ const BudgetDashboard: React.FC = () => {
                 margin: '0 24px 24px',
                 border: totalSpendBudget?.is_over_budget ? '2px solid var(--n-error)' : '1px solid var(--n-border)',
                 background: totalSpendBudget?.is_over_budget
-                  ? (theme.palette.mode === 'dark' ? 'linear-gradient(90deg, rgba(239, 68, 68, 0.1) 0%, var(--n-bg-surface) 100%)' : 'linear-gradient(90deg, rgba(239, 68, 68, 0.05) 0%, #fff 100%)')
+                  ? ('var(--n-grad-65)')
                   : 'var(--n-glass-bg)',
                 display: 'flex',
                 flexDirection: { xs: 'column', lg: 'row' },
@@ -510,14 +510,14 @@ const BudgetDashboard: React.FC = () => {
                   height: 56,
                   borderRadius: '16px',
                   background: totalSpendBudget?.is_over_budget
-                    ? 'linear-gradient(135deg, var(--n-error) 0%, #b91c1c 100%)'
+                    ? 'var(--n-grad-66)'
                     : 'linear-gradient(135deg, var(--n-primary) 0%, var(--n-primary-hover) 100%)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  boxShadow: '0 4px 12px rgba(99, 102, 241, 0.3)'
+                  boxShadow: 'var(--n-shadow-67)'
                 }}>
-                  <SavingsIcon sx={{ color: '#fff', fontSize: '32px' }} />
+                  <SavingsIcon sx={{ color: 'var(--n-ink-30)', fontSize: '32px' }} />
                 </Box>
                 <Box>
                   <Typography variant="h6" sx={{ fontWeight: 800, color: 'var(--n-text-primary)', lineHeight: 1.2 }}>
@@ -567,9 +567,9 @@ const BudgetDashboard: React.FC = () => {
                         '& .MuiLinearProgress-bar': {
                           borderRadius: 5,
                           background: totalSpendBudget.is_over_budget
-                            ? 'linear-gradient(90deg, var(--n-error) 0%, #b91c1c 100%)'
+                            ? 'var(--n-grad-68)'
                             : (totalSpendBudget.percent_used ?? 0) >= 80
-                              ? 'linear-gradient(90deg, var(--n-warning) 0%, #d97706 100%)'
+                              ? 'var(--n-grad-69)'
                               : 'linear-gradient(90deg, var(--n-primary) 0%, var(--n-primary-hover) 100%)',
                         }
                       }}
@@ -591,8 +591,8 @@ const BudgetDashboard: React.FC = () => {
                       onClick={handleOpenTotalBudgetModal}
                       sx={{
                         color: 'var(--n-primary)',
-                        bgcolor: 'rgba(99, 102, 241, 0.1)',
-                        '&:hover': { bgcolor: 'rgba(99, 102, 241, 0.2)' }
+                        bgcolor: 'var(--n-fill-70)',
+                        '&:hover': { bgcolor: 'var(--n-fill-71)' }
                       }}
                     >
                       <EditIcon fontSize="small" />
@@ -602,8 +602,8 @@ const BudgetDashboard: React.FC = () => {
                       onClick={handleDeleteTotalBudget}
                       sx={{
                         color: 'var(--n-error)',
-                        bgcolor: 'rgba(239, 68, 68, 0.1)',
-                        '&:hover': { bgcolor: 'rgba(239, 68, 68, 0.2)' }
+                        bgcolor: 'var(--n-fill-11)',
+                        '&:hover': { bgcolor: 'var(--n-fill-72)' }
                       }}
                     >
                       <DeleteIcon fontSize="small" />
@@ -687,7 +687,7 @@ const BudgetDashboard: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    bgcolor: `${item.color}15`,
+                    bgcolor: `color-mix(in srgb, ${item.color} 8.24%, transparent)`,
                     color: item.color
                   }}>
                     {item.icon}
@@ -763,7 +763,7 @@ const BudgetDashboard: React.FC = () => {
               <div style={{
                 padding: '60px 24px',
                 textAlign: 'center',
-                background: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.4)' : 'rgba(255, 255, 255, 0.7)',
+                background: 'var(--n-fill-73)',
                 borderRadius: '24px',
                 margin: '0 24px',
                 border: `2px dashed ${theme.palette.divider}`
@@ -905,7 +905,7 @@ const BudgetDashboard: React.FC = () => {
               }}
             />
             <div style={{
-              background: theme.palette.mode === 'dark' ? 'rgba(34, 197, 94, 0.2)' : 'rgba(34, 197, 94, 0.1)',
+              background: 'var(--n-fill-74)',
               padding: '12px 16px',
               borderRadius: '12px',
               fontSize: '14px',
@@ -989,10 +989,10 @@ const BudgetDashboard: React.FC = () => {
               }}
             />
             <div style={{
-              background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.1) 0%, rgba(168, 85, 247, 0.05) 100%)',
+              background: 'var(--n-grad-75)',
               padding: '16px',
               borderRadius: '12px',
-              border: '1px solid rgba(139, 92, 246, 0.2)'
+              border: '1px solid var(--n-line-76)'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                 <SavingsIcon style={{ color: theme.palette.secondary.main, fontSize: '20px' }} />
@@ -1002,7 +1002,7 @@ const BudgetDashboard: React.FC = () => {
                 margin: 0,
                 paddingLeft: '20px',
                 color: theme.palette.text.secondary,
-                fontSize: '13px',
+                fontSize: 'max(var(--n-font-min, 0px), 13px)',
                 lineHeight: '1.6'
               }}>
                 <li>{t('budget.howItWorksItem1')}</li>

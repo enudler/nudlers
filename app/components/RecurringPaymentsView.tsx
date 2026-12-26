@@ -366,15 +366,15 @@ const RecurringPaymentsView: React.FC = () => {
             <PageHeader
                 title={t('recurring.title')}
                 description={t('recurring.description')}
-                icon={<RepeatIcon sx={{ fontSize: '32px', color: '#ffffff' }} />}
+                icon={<RepeatIcon sx={{ fontSize: '32px', color: 'var(--n-ink-47)' }} />}
             />
             <Box sx={{
                 borderRadius: '32px',
                 border: `1px solid ${theme.palette.divider}`,
                 overflow: 'hidden',
-                background: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.4)' : 'rgba(255, 255, 255, 0.95)',
+                background: 'var(--n-fill-48)',
                 backdropFilter: 'blur(20px)',
-                boxShadow: '0 8px 32px rgba(0, 0, 0, 0.08)'
+                boxShadow: 'var(--n-shadow-239)'
             }}>
                 <Box sx={{ borderBottom: 1, borderColor: theme.palette.divider, px: 3, pt: 2 }}>
                     <Tabs
@@ -403,8 +403,8 @@ const RecurringPaymentsView: React.FC = () => {
                         mb: 3,
                         p: 2,
                         borderRadius: '16px',
-                        bgcolor: theme.palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.08)' : 'rgba(59, 130, 246, 0.04)',
-                        border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.1)'}`,
+                        bgcolor: 'var(--n-fill-240)',
+                        border: `1px solid ${'var(--n-line-241)'}`,
                         color: 'text.secondary',
                         display: 'flex',
                         alignItems: 'center',
@@ -429,7 +429,7 @@ const RecurringPaymentsView: React.FC = () => {
                                     mb: 3,
                                     p: 2,
                                     borderRadius: 2,
-                                    bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.02)',
+                                    bgcolor: 'var(--n-fill-242)',
                                     border: `1px solid ${theme.palette.divider}`
                                 }}>
                                     <Box sx={{ textAlign: 'center', flex: 1 }}>
@@ -469,13 +469,13 @@ const RecurringPaymentsView: React.FC = () => {
                                     '&::-webkit-scrollbar': { width: '8px' },
                                     '&::-webkit-scrollbar-track': { background: 'transparent' },
                                     '&::-webkit-scrollbar-thumb': {
-                                        background: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+                                        background: 'var(--n-fill-50)',
                                         borderRadius: '10px',
                                         border: '2px solid transparent',
                                         backgroundClip: 'content-box'
                                     },
                                     '&:hover::-webkit-scrollbar-thumb': {
-                                        background: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.2)',
+                                        background: 'var(--n-fill-51)',
                                         backgroundClip: 'content-box'
                                     }
                                 }}
@@ -512,9 +512,9 @@ const RecurringPaymentsView: React.FC = () => {
                                                     return (
                                                         <Box
                                                             onClick={(e) => handleCategoryClick(e, row, index, 'installment')}
-                                                            sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', bgcolor: theme.palette.primary.main, color: 'white', px: 1, py: 0.5, borderRadius: 1.5, cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}
+                                                            sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', bgcolor: theme.palette.primary.main, color: 'var(--n-ink-1)', px: 1, py: 0.5, borderRadius: 1.5, cursor: 'pointer', fontSize: 'max(var(--n-font-min, 0px), 12px)', fontWeight: 600 }}
                                                         >
-                                                            {row.category || t('recurring.uncategorized')} <EditIcon sx={{ fontSize: '12px' }} />
+                                                            {row.category || t('recurring.uncategorized')} <EditIcon sx={{ fontSize: 'max(var(--n-font-min, 0px), 12px)' }} />
                                                         </Box>
                                                     );
                                                 }
@@ -565,9 +565,9 @@ const RecurringPaymentsView: React.FC = () => {
                                                             ) : (
                                                                 <Box
                                                                     onClick={(e) => handleCategoryClick(e, row, index, 'installment')}
-                                                                    sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', bgcolor: theme.palette.primary.main, color: 'white', px: 1, py: 0.5, borderRadius: 1.5, cursor: 'pointer', fontSize: '10px', fontWeight: 600 }}
+                                                                    sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', bgcolor: theme.palette.primary.main, color: 'var(--n-ink-1)', px: 1, py: 0.5, borderRadius: 1.5, cursor: 'pointer', fontSize: 'max(var(--n-font-min, 0px), 10px)', fontWeight: 600 }}
                                                                 >
-                                                                    {row.category || t('recurring.uncategorized')} <EditIcon sx={{ fontSize: '10px' }} />
+                                                                    {row.category || t('recurring.uncategorized')} <EditIcon sx={{ fontSize: 'max(var(--n-font-min, 0px), 10px)' }} />
                                                                 </Box>
                                                             )}
                                                         </Box>
@@ -594,7 +594,7 @@ const RecurringPaymentsView: React.FC = () => {
                                                                 label={row.status === 'completed' ? t('recurring.statusCompleted') : t('recurring.statusActive')}
                                                                 size="small"
                                                                 color={row.status === 'completed' ? 'success' : 'primary'}
-                                                                sx={{ height: 20, fontSize: '10px', borderRadius: '4px' }}
+                                                                sx={{ height: 20, fontSize: 'max(var(--n-font-min, 0px), 10px)', borderRadius: '4px' }}
                                                             />
                                                         </Box>
                                                         {!isEditing && (
@@ -643,9 +643,9 @@ const RecurringPaymentsView: React.FC = () => {
                                                     return (
                                                         <Box
                                                             onClick={(e) => handleCategoryClick(e, row, index, 'recurring')}
-                                                            sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', bgcolor: theme.palette.primary.main, color: 'white', px: 1, py: 0.5, borderRadius: 1.5, cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}
+                                                            sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', bgcolor: theme.palette.primary.main, color: 'var(--n-ink-1)', px: 1, py: 0.5, borderRadius: 1.5, cursor: 'pointer', fontSize: 'max(var(--n-font-min, 0px), 12px)', fontWeight: 600 }}
                                                         >
-                                                            {row.category || t('recurring.uncategorized')} <EditIcon sx={{ fontSize: '12px' }} />
+                                                            {row.category || t('recurring.uncategorized')} <EditIcon sx={{ fontSize: 'max(var(--n-font-min, 0px), 12px)' }} />
                                                         </Box>
                                                     );
                                                 }
@@ -690,9 +690,9 @@ const RecurringPaymentsView: React.FC = () => {
                                                             ) : (
                                                                 <Box
                                                                     onClick={(e) => handleCategoryClick(e, row, index, 'recurring')}
-                                                                    sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', bgcolor: theme.palette.primary.main, color: 'white', px: 1, py: 0.5, borderRadius: 1.5, cursor: 'pointer', fontSize: '10px', fontWeight: 600 }}
+                                                                    sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', bgcolor: theme.palette.primary.main, color: 'var(--n-ink-1)', px: 1, py: 0.5, borderRadius: 1.5, cursor: 'pointer', fontSize: 'max(var(--n-font-min, 0px), 10px)', fontWeight: 600 }}
                                                                 >
-                                                                    {row.category || t('recurring.uncategorized')} <EditIcon sx={{ fontSize: '10px' }} />
+                                                                    {row.category || t('recurring.uncategorized')} <EditIcon sx={{ fontSize: 'max(var(--n-font-min, 0px), 10px)' }} />
                                                                 </Box>
                                                             )}
                                                         </Box>
@@ -719,7 +719,7 @@ const RecurringPaymentsView: React.FC = () => {
                                                                 <Chip
                                                                     label={row.category || t('recurring.uncategorized')}
                                                                     size="small"
-                                                                    sx={{ height: 20, fontSize: '10px', borderRadius: '4px' }}
+                                                                    sx={{ height: 20, fontSize: 'max(var(--n-font-min, 0px), 10px)', borderRadius: '4px' }}
                                                                 />
                                                             )}
                                                         </Box>

@@ -192,13 +192,14 @@ const VaultLockScreen: React.FC = () => {
 
     return (
         <StyledDialog
+            className="n-vault"
             open={isVaultModalOpen || false}
             onClose={handleClose}
             fullWidth
         >
             <Box sx={{ position: 'relative', overflow: 'hidden' }}>
-                <GlowSphere color="rgba(99, 102, 241, 0.3)" sx={{ top: '-150px', left: '-150px' }} />
-                <GlowSphere color="rgba(236, 72, 153, 0.2)" sx={{ bottom: '-150px', right: '-150px' }} />
+                <GlowSphere className="n-glow" color='var(--n-ink-378)' sx={{ top: '-150px', left: '-150px' }} />
+                <GlowSphere className="n-glow" color='var(--n-ink-379)' sx={{ bottom: '-150px', right: '-150px' }} />
 
                 <IconButton
                     onClick={handleClose}
@@ -214,7 +215,7 @@ const VaultLockScreen: React.FC = () => {
                             <Box sx={{
                                 p: 2,
                                 borderRadius: '50%',
-                                backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                                backgroundColor: 'var(--n-fill-380)',
                                 mb: 3,
                                 display: 'flex',
                                 alignItems: 'center',
@@ -260,10 +261,10 @@ const VaultLockScreen: React.FC = () => {
                                     textTransform: 'none',
                                     fontSize: '1.1rem',
                                     fontWeight: 700,
-                                    background: 'linear-gradient(135deg, var(--n-success) 0%, #059669 100%)',
-                                    boxShadow: '0 10px 15px -12px rgba(16, 185, 129, 0.4)',
+                                    background: 'var(--n-grad-381)',
+                                    boxShadow: 'var(--n-shadow-382)',
                                     '&:hover': {
-                                        background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+                                        background: 'var(--n-grad-330)',
                                     },
                                 }}
                             >
@@ -298,7 +299,7 @@ const VaultLockScreen: React.FC = () => {
                             <Box sx={{
                                 p: 2,
                                 borderRadius: '50%',
-                                backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                                backgroundColor: 'var(--n-fill-70)',
                                 mb: 3,
                                 display: 'flex',
                                 alignItems: 'center',
@@ -330,7 +331,7 @@ const VaultLockScreen: React.FC = () => {
                                     fontSize: '1.1rem',
                                     fontWeight: 700,
                                     background: 'linear-gradient(135deg, var(--n-primary-500) 0%, var(--n-primary-600) 100%)',
-                                    boxShadow: '0 10px 15px -12px rgba(79, 70, 229, 0.4)',
+                                    boxShadow: 'var(--n-shadow-383)',
                                     '&:hover': {
                                         background: 'linear-gradient(135deg, var(--n-primary-600) 0%, var(--n-primary-700) 100%)',
                                     },
@@ -366,7 +367,7 @@ const VaultLockScreen: React.FC = () => {
                             <Box sx={{
                                 p: 2,
                                 borderRadius: '50%',
-                                backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                                backgroundColor: 'var(--n-fill-70)',
                                 mb: 3,
                                 display: 'flex',
                                 alignItems: 'center',
@@ -472,7 +473,7 @@ const VaultLockScreen: React.FC = () => {
                                         fontSize: '1.1rem',
                                         fontWeight: 700,
                                         background: 'linear-gradient(135deg, var(--n-primary-500) 0%, var(--n-primary-600) 100%)',
-                                        boxShadow: '0 10px 15px -12px rgba(79, 70, 229, 0.4)',
+                                        boxShadow: 'var(--n-shadow-383)',
                                         '&:hover': {
                                             background: 'linear-gradient(135deg, var(--n-primary-600) 0%, var(--n-primary-700) 100%)',
                                         },
@@ -518,7 +519,7 @@ const VaultLockScreen: React.FC = () => {
                                     mt: 2,
                                     color: 'var(--n-text-muted)',
                                     textTransform: 'none',
-                                    fontSize: '0.75rem',
+                                    fontSize: 'max(var(--n-font-min, 0px), 0.75rem)',
                                     '&:hover': { color: 'var(--n-text-secondary)', backgroundColor: 'transparent' }
                                 }}
                             >
@@ -544,7 +545,7 @@ Master Key ─AES-256-GCM─▶ Credentials (DB)`
                                     </Typography>
                                 </Box>
                             </Collapse>
-                            <Typography variant="body2" sx={{ color: 'var(--n-text-muted)', mt: 2, textAlign: 'center', fontSize: '0.75rem' }}>
+                            <Typography variant="body2" sx={{ color: 'var(--n-text-muted)', mt: 2, textAlign: 'center', fontSize: 'max(var(--n-font-min, 0px), 0.75rem)' }}>
                                 {t('passphrase.footer')}
                             </Typography>
                         </>)

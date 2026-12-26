@@ -6,6 +6,7 @@ import { NotificationProvider } from "./NotificationContext";
 import DatabaseErrorScreen from "./DatabaseErrorScreen";
 import ErrorBoundary from "./ErrorBoundary";
 import Footer from "./Footer";
+import { useLayoutParts } from "./layouts/registry";
 import { Box, useMediaQuery, useTheme } from "@mui/material";
 import { useStatus } from "../context/StatusContext";
 import { AIProvider, useAI } from "../context/AIContext";
@@ -21,7 +22,6 @@ const AIAssistant = dynamic(() => import("./AIAssistant"), { ssr: false });
 const ScrapeAuditView = dynamic(() => import("./ScrapeAuditView"), { ssr: false });
 const RecurringPaymentsView = dynamic(() => import("./RecurringPaymentsView"), { ssr: false });
 const ChatView = dynamic(() => import("./ChatView"), { ssr: false });
-const DesignSystemShowcase = dynamic(() => import("./DesignSystemShowcase"), { ssr: false });
 const BreakdownView = dynamic(() => import("./BreakdownView"), { ssr: false });
 const ProjectionView = dynamic(() => import("./ProjectionView"), { ssr: false });
 const AccountsView = dynamic(() => import("./AccountsView"), { ssr: false });
@@ -142,8 +142,6 @@ const Layout: React.FC<LayoutProps> = ({ children, defaultView = 'summary' }) =>
         return <ScrapeAuditView />;
       case 'recurring':
         return <RecurringPaymentsView />;
-      case 'design':
-        return <DesignSystemShowcase />;
       case 'breakdown':
         return <BreakdownView />;
       case 'projection':
@@ -196,6 +194,8 @@ const LayoutContent: React.FC<{
   const { isOpen } = useAI();
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
+  const { PhoneNav } = useLayoutParts();
+  const [moreRequest, setMoreRequest] = useState(0);
 
   return (
     <NotificationProvider>
@@ -220,7 +220,7 @@ const LayoutContent: React.FC<{
               left: '-10%',
               width: '40%',
               height: '40%',
-              background: 'radial-gradient(circle, rgba(99, 102, 241, 0.12) 0%, rgba(99, 102, 241, 0) 70%)',
+              background: 'var(--n-grad-187)',
               zIndex: 0,
               pointerEvents: 'none',
               filter: 'blur(40px)',
@@ -233,7 +233,7 @@ const LayoutContent: React.FC<{
               right: '-10%',
               width: '40%',
               height: '40%',
-              background: 'radial-gradient(circle, rgba(236, 72, 153, 0.08) 0%, rgba(236, 72, 153, 0) 70%)',
+              background: 'var(--n-grad-188)',
               zIndex: 0,
               pointerEvents: 'none',
               filter: 'blur(40px)',
@@ -243,6 +243,7 @@ const LayoutContent: React.FC<{
           <ResponsiveAppBar
             currentView={currentView}
             onViewChange={handleViewChange}
+            moreRequest={moreRequest}
           />
           <Box
             component="main"
@@ -251,6 +252,8 @@ const LayoutContent: React.FC<{
               flex: 1,
               zIndex: 1,
               position: 'relative',
+              // room for the bottom menu
+              paddingBottom: PhoneNav ? { xs: 'calc(64px + env(safe-area-inset-bottom))', md: 0 } : 0,
             }}
             className="main-content"
           >
@@ -259,6 +262,7 @@ const LayoutContent: React.FC<{
             </ErrorBoundary>
           </Box>
           {currentView !== 'chat' && <Footer />}
+          {PhoneNav && <PhoneNav currentView={currentView} onViewChange={handleViewChange} onMore={() => setMoreRequest((n) => n + 1)} />}
           <AIAssistant screenContext={screenContext} />
           <GlobalEasterEggManager />
         </Box>

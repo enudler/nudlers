@@ -22,13 +22,13 @@ const StyledChip = styled(Chip)(({ theme }) => ({
     animation: 'pulse 2s infinite',
     '@keyframes pulse': {
         '0%': {
-            boxShadow: '0 0 0 0 rgba(255, 82, 82, 0.7)',
+            boxShadow: 'var(--n-shadow-384)',
         },
         '70%': {
-            boxShadow: '0 0 0 10px rgba(255, 82, 82, 0)',
+            boxShadow: 'var(--n-shadow-385)',
         },
         '100%': {
-            boxShadow: '0 0 0 0 rgba(255, 82, 82, 0)',
+            boxShadow: 'var(--n-shadow-386)',
         },
     },
 }));

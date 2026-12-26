@@ -20,6 +20,8 @@ import PageHeader from './PageHeader';
 import Grid from '@mui/material/Grid';
 import Box from '@mui/material/Box';
 import BudgetModule from './BudgetModule';
+import { useLayoutParts } from './layouts/registry';
+import { useView } from './Layout';
 import RecentTransactionsModule from './RecentTransactionsModule';
 import { DndContext, useSensor, useSensors, PointerSensor, DragEndEvent, useDraggable, useDroppable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
@@ -157,7 +159,7 @@ const DroppableBankWrapper = ({ id, children }: { id: number, children: React.Re
   const style: React.CSSProperties = {
     transition: 'all 0.2s ease',
     transform: isOver ? 'scale(1.02)' : 'none',
-    boxShadow: isOver ? '0 0 0 2px #3b82f6' : 'inherit',
+    boxShadow: isOver ? 'var(--n-shadow-197)' : 'inherit',
     borderRadius: '16px',
     height: '100%'
   };
@@ -177,6 +179,9 @@ const MonthlySummary: React.FC = () => {
   const { locale } = useLocale();
   const localeTag = locale === 'he' ? 'he-IL' : 'en-US';
   const fmt = (n: number) => formatNumber(n, localeTag);
+  const layout = useLayoutParts();
+  const { setCurrentView } = useView();
+  const [refreshKey, setRefreshKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -1020,7 +1025,7 @@ const MonthlySummary: React.FC = () => {
                   })
                 : t('summary.descriptionTrack'))
           }
-          icon={<SummarizeIcon sx={{ fontSize: '32px', color: '#ffffff' }} />}
+          icon={<SummarizeIcon sx={{ fontSize: '32px', color: 'var(--n-ink-47)' }} />}
 
           showDateSelectors={true}
           dateRangeMode={dateRangeMode}
@@ -1035,11 +1040,19 @@ const MonthlySummary: React.FC = () => {
           onCustomStartDateChange={(val) => handleCustomDateChange('start', val)}
           customEndDate={customEndDate}
           onCustomEndDateChange={(val) => handleCustomDateChange('end', val)}
-          onRefresh={handleRefresh}
+          onRefresh={() => { setRefreshKey((k) => k + 1); handleRefresh(); }}
           startDate={startDate}
           endDate={endDate}
         />
 
+
+        {layout.SummaryHead && (
+          <layout.SummaryHead
+            period={{ startDate, endDate, billingCycle }}
+            refreshKey={refreshKey}
+            onOpenView={setCurrentView}
+          />
+        )}
 
         {loading ? (
           <div style={{
@@ -1058,12 +1071,10 @@ const MonthlySummary: React.FC = () => {
               margin: { xs: '12px 4px', md: '0 16px 24px' },
               padding: { xs: '16px', md: '20px' },
               borderRadius: '24px',
-              background: theme.palette.mode === 'dark'
-                ? 'linear-gradient(135deg, rgba(30, 41, 59, 0.6) 0%, rgba(15, 23, 42, 0.8) 100%)'
-                : 'linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(248, 250, 252, 0.95) 100%)',
+              background: 'var(--n-grad-198)',
               backdropFilter: 'blur(8px)',
               border: `1px solid ${theme.palette.divider}`,
-              boxShadow: '0 10px 40px -10px rgba(0,0,0,0.1)',
+              boxShadow: 'var(--n-shadow-199)',
               display: 'flex',
               flexDirection: { xs: 'column', lg: 'row' },
               gap: { xs: '16px', lg: '24px' }
@@ -1084,7 +1095,7 @@ const MonthlySummary: React.FC = () => {
                   '&:hover': { transform: 'scale(1.02)' }
                 }}
               >
-                <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 700, letterSpacing: '0.1em', fontSize: '0.65rem' }}>
+                <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 700, letterSpacing: '0.1em', fontSize: 'max(var(--n-font-min, 0px), 0.65rem)' }}>
                   {t('summary.totalCardSpend')}
                 </Typography>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.5, mb: 1.5 }}>
@@ -1095,9 +1106,9 @@ const MonthlySummary: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-                    boxShadow: '0 8px 16px rgba(59, 130, 246, 0.2)',
-                    color: 'white',
+                    background: 'var(--n-grad-95)',
+                    boxShadow: 'var(--n-shadow-200)',
+                    color: 'var(--n-ink-1)',
                     flexShrink: 0
                   }}>
                     <CreditCardIcon sx={{ fontSize: 24 }} />
@@ -1122,7 +1133,7 @@ const MonthlySummary: React.FC = () => {
                               type="number"
                               sx={{
                                 width: '100px',
-                                '& .MuiInputBase-root': { bgcolor: theme.palette.background.paper, fontSize: '0.8125rem' }
+                                '& .MuiInputBase-root': { bgcolor: theme.palette.background.paper, fontSize: 'max(var(--n-font-min, 0px), 0.8125rem)' }
                               }}
                             />
                             <IconButton size="small" onClick={handleSaveBudget} sx={{ color: 'var(--n-success)', p: 0.5 }}>
@@ -1139,18 +1150,18 @@ const MonthlySummary: React.FC = () => {
                                   height: 4,
                                   borderRadius: 2,
                                   flex: 1,
-                                  bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)',
+                                  bgcolor: 'var(--n-fill-201)',
                                   '& .MuiLinearProgress-bar': {
                                     bgcolor: totals.card_expenses > budgetLimit ? 'var(--n-error)' : 'var(--n-success)'
                                   }
                                 }}
                               />
-                              <Typography variant="caption" sx={{ fontWeight: 700, color: totals.card_expenses > budgetLimit ? 'var(--n-error)' : 'var(--n-success)', fontSize: '0.65rem' }}>
+                              <Typography variant="caption" sx={{ fontWeight: 700, color: totals.card_expenses > budgetLimit ? 'var(--n-error)' : 'var(--n-success)', fontSize: 'max(var(--n-font-min, 0px), 0.65rem)' }}>
                                 {Math.round((totals.card_expenses / budgetLimit) * 100)}%
                               </Typography>
                             </Box>
                             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                              <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: '0.65rem' }}>
+                              <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', fontSize: 'max(var(--n-font-min, 0px), 0.65rem)' }}>
                                 {totals.card_expenses > budgetLimit
                                   ? t('summary.overBy', { amount: `₪${fmt(totals.card_expenses - budgetLimit)}` })
                                   : t('summary.remainingLeft', { amount: `₪${fmt(budgetLimit - totals.card_expenses)}` })
@@ -1167,7 +1178,7 @@ const MonthlySummary: React.FC = () => {
                               setIsEditingBudget(true);
                               setLimitAttempted(false);
                             }}
-                            sx={{ fontSize: '0.65rem', py: 0.25, borderRadius: '12px' }}
+                            sx={{ fontSize: 'max(var(--n-font-min, 0px), 0.65rem)', py: 0.25, borderRadius: '12px' }}
                           >
                             {t('summary.setBudget')}
                           </Button>
@@ -1180,7 +1191,7 @@ const MonthlySummary: React.FC = () => {
                   <Button
                     size="small"
                     endIcon={<ChevronRightIcon sx={{ fontSize: 14 }} />}
-                    sx={{ width: 'fit-content', borderRadius: '12px', textTransform: 'none', fontWeight: 700, fontSize: '0.7rem', py: 0 }}
+                    sx={{ width: 'fit-content', borderRadius: '12px', textTransform: 'none', fontWeight: 700, fontSize: 'max(var(--n-font-min, 0px), 0.7rem)', py: 0 }}
                   >
                     {t('summary.allTransactions')}
                   </Button>
@@ -1197,13 +1208,13 @@ const MonthlySummary: React.FC = () => {
                       borderRadius: '12px',
                       textTransform: 'none',
                       fontWeight: 700,
-                      fontSize: '0.7rem',
+                      fontSize: 'max(var(--n-font-min, 0px), 0.7rem)',
                       py: 0,
-                      color: '#8b5cf6',
-                      borderColor: 'rgba(139, 92, 246, 0.3)',
+                      color: 'var(--n-ink-46)',
+                      borderColor: 'var(--n-line-202)',
                       '&:hover': {
-                        background: 'rgba(139, 92, 246, 0.05)',
-                        borderColor: '#8b5cf6'
+                        background: 'var(--n-fill-203)',
+                        borderColor: 'var(--n-line-204)'
                       }
                     }}
                     variant="outlined"
@@ -1246,7 +1257,7 @@ const MonthlySummary: React.FC = () => {
                           sx={{
                             p: 0,
                             borderRadius: '16px',
-                            bgcolor: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.4)' : 'rgba(255, 255, 255, 0.8)',
+                            bgcolor: 'var(--n-fill-205)',
                             border: `1px solid ${theme.palette.divider}`,
                             overflow: 'hidden',
                             position: 'relative',
@@ -1254,8 +1265,8 @@ const MonthlySummary: React.FC = () => {
                             flexDirection: 'column',
                             transition: 'all 0.3s',
                             '&:hover': {
-                              boxShadow: '0 12px 24px -10px rgba(0, 0, 0, 0.1)',
-                              bgcolor: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.6)' : 'rgba(255, 255, 255, 1)',
+                              boxShadow: 'var(--n-shadow-206)',
+                              bgcolor: 'var(--n-fill-207)',
                               borderColor: theme.palette.primary.main
                             }
                           }}
@@ -1276,7 +1287,7 @@ const MonthlySummary: React.FC = () => {
                                 sx={{
                                   p: 1.5,
                                   background: hasBalance
-                                    ? `linear-gradient(to right, ${theme.palette.mode === 'dark' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(16, 185, 129, 0.05)'}, transparent)`
+                                    ? `linear-gradient(to right, ${'var(--n-fill-208)'}, transparent)`
                                     : 'transparent',
                                   borderBottom: `1px solid ${theme.palette.divider}`,
                                   cursor: hasBalance ? 'pointer' : 'default',
@@ -1292,7 +1303,7 @@ const MonthlySummary: React.FC = () => {
                                       display: 'flex',
                                       alignItems: 'center',
                                       justifyContent: 'center',
-                                      bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : 'white',
+                                      bgcolor: 'var(--n-fill-209)',
                                       border: `1px solid ${theme.palette.divider}`,
                                       color: 'text.primary',
                                       flexShrink: 0
@@ -1300,10 +1311,10 @@ const MonthlySummary: React.FC = () => {
                                       <AccountBalanceIcon sx={{ fontSize: 18 }} />
                                     </Box>
                                     <Box sx={{ minWidth: 0 }}>
-                                      <Typography variant="subtitle2" sx={{ fontWeight: 700, lineHeight: 1.1, fontSize: '0.8125rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                      <Typography variant="subtitle2" sx={{ fontWeight: 700, lineHeight: 1.1, fontSize: 'max(var(--n-font-min, 0px), 0.8125rem)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                         {bank.bank_account_nickname}
                                       </Typography>
-                                      <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, fontSize: '0.625rem' }}>
+                                      <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, fontSize: 'max(var(--n-font-min, 0px), 0.625rem)' }}>
                                         {t('summary.linkedBank')}
                                       </Typography>
                                     </Box>
@@ -1324,8 +1335,8 @@ const MonthlySummary: React.FC = () => {
                                           variant="subtitle2"
                                           sx={{
                                             fontWeight: 800,
-                                            fontSize: '0.8125rem',
-                                            color: balance >= 0 ? '#10B981' : '#F43F5E'
+                                            fontSize: 'max(var(--n-font-min, 0px), 0.8125rem)',
+                                            color: balance >= 0 ? 'var(--n-ink-56)' : 'var(--n-ink-57)'
                                           }}
                                         >
                                           ₪{fmt(balance)}
@@ -1342,7 +1353,7 @@ const MonthlySummary: React.FC = () => {
                           {/* Credit Card List Section */}
                           <Box sx={{ p: 1.5, pt: 1 }}>
                             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mb: 1 }}>
-                              <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.625rem' }}>
+                              <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: 'max(var(--n-font-min, 0px), 0.625rem)' }}>
                                 {t('summary.cardsCount', { count: bank.card_count })}
                               </Typography>
                               <Typography variant="subtitle1" sx={{ fontWeight: 800, fontSize: '0.9rem' }}>
@@ -1386,7 +1397,7 @@ const MonthlySummary: React.FC = () => {
                                           justifyContent: 'space-between',
                                           p: 1,
                                           borderRadius: '10px',
-                                          bgcolor: theme.palette.mode === 'dark' ? 'rgba(0,0,0,0.2)' : 'rgba(241, 245, 249, 0.5)',
+                                          bgcolor: 'var(--n-fill-210)',
                                           border: '1px solid transparent',
                                           transition: 'all 0.2s',
                                           position: 'relative',
@@ -1394,7 +1405,7 @@ const MonthlySummary: React.FC = () => {
                                           width: '100%',
                                           overflow: 'hidden',
                                           '&:hover': {
-                                            bgcolor: theme.palette.mode === 'dark' ? 'rgba(0,0,0,0.4)' : 'rgba(241, 245, 249, 1)',
+                                            bgcolor: 'var(--n-fill-211)',
                                             borderColor: theme.palette.divider,
                                             '& .edit-card-button': {
                                               opacity: 1,
@@ -1414,7 +1425,7 @@ const MonthlySummary: React.FC = () => {
                                               display: 'flex',
                                               alignItems: 'center',
                                               justifyContent: 'center',
-                                              backgroundColor: 'rgba(148, 163, 184, 0.2)',
+                                              backgroundColor: 'var(--n-fill-212)',
                                               borderRadius: '6px',
                                               flexShrink: 0
                                             }}>
@@ -1424,10 +1435,10 @@ const MonthlySummary: React.FC = () => {
                                           <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                                             {nickname ? (
                                               <>
-                                                <Typography variant="caption" sx={{ fontWeight: 700, lineHeight: 1.1, fontSize: '10px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                <Typography variant="caption" sx={{ fontWeight: 700, lineHeight: 1.1, fontSize: 'max(var(--n-font-min, 0px), 10px)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                                   {nickname}
                                                 </Typography>
-                                                <Typography variant="caption" sx={{ color: 'text.secondary', fontFamily: 'monospace', fontSize: '9px', letterSpacing: '0.2px' }}>
+                                                <Typography variant="caption" sx={{ color: 'text.secondary', fontFamily: 'monospace', fontSize: 'max(var(--n-font-min, 0px), 9px)', letterSpacing: '0.2px' }}>
                                                   ••{card.last4digits}
                                                 </Typography>
                                               </>
@@ -1439,7 +1450,7 @@ const MonthlySummary: React.FC = () => {
                                                   color: 'text.secondary',
                                                   fontFamily: 'monospace',
                                                   letterSpacing: '0.5px',
-                                                  fontSize: '10px',
+                                                  fontSize: 'max(var(--n-font-min, 0px), 10px)',
                                                   whiteSpace: 'nowrap',
                                                   overflow: 'hidden',
                                                   textOverflow: 'ellipsis'
@@ -1452,7 +1463,7 @@ const MonthlySummary: React.FC = () => {
                                         </Box>
 
                                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0, ml: 1 }}>
-                                          <Typography variant="caption" sx={{ fontWeight: 800, fontSize: '0.75rem' }}>
+                                          <Typography variant="caption" sx={{ fontWeight: 800, fontSize: 'max(var(--n-font-min, 0px), 0.75rem)' }}>
                                             ₪{fmt(card.card_expenses)}
                                           </Typography>
 
@@ -1466,13 +1477,13 @@ const MonthlySummary: React.FC = () => {
                                               transition: 'all 0.2s',
                                               padding: '2px',
                                               color: 'text.secondary',
-                                              '&:hover': { color: 'primary.main', bgcolor: 'rgba(59, 130, 246, 0.1)' },
+                                              '&:hover': { color: 'primary.main', bgcolor: 'var(--n-fill-55)' },
                                               display: { xs: 'none', sm: 'flex' },
                                               visibility: 'hidden',
                                               ...(theme.breakpoints.down('sm') ? { opacity: 1, visibility: 'visible', transform: 'none', display: 'flex' } : {})
                                             }}
                                           >
-                                            <TuneIcon sx={{ fontSize: 12 }} />
+                                            <TuneIcon sx={{ fontSize: 'max(var(--n-font-min, 0px), 12px)' }} />
                                           </IconButton>
                                         </Box>
                                       </Box>
@@ -1508,7 +1519,7 @@ const MonthlySummary: React.FC = () => {
                           '&:hover': { borderColor: theme.palette.primary.main }
                         }}
                       >
-                        <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.8125rem' }}>
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: 'max(var(--n-font-min, 0px), 0.8125rem)' }}>
                           {t('summary.manualExpenses')}
                         </Typography>
                         <Typography variant="subtitle1" sx={{ fontWeight: 800, fontSize: '0.9rem' }}>
@@ -1537,10 +1548,10 @@ const MonthlySummary: React.FC = () => {
                 paper: {
                   sx: {
                     borderRadius: '16px',
-                    boxShadow: '0 8px 32px rgba(0, 0, 0, 0.15)',
+                    boxShadow: 'var(--n-shadow-213)',
                     minWidth: '240px',
                     maxHeight: '500px',
-                    background: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.95)' : undefined,
+                    background: 'var(--n-fill-menu)',
                     backdropFilter: 'blur(10px)',
                     border: `1px solid ${theme.palette.divider}`
                   }
@@ -1549,7 +1560,7 @@ const MonthlySummary: React.FC = () => {
             >
               {/* Nickname Field */}
               <Box sx={{ px: 2, py: 1.5, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                <span style={{ fontSize: '12px', color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
+                <span style={{ fontSize: 'max(var(--n-font-min, 0px), 12px)', color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
                   {t('summary.cardNickname')}
                 </span>
                 <TextField
@@ -1568,7 +1579,7 @@ const MonthlySummary: React.FC = () => {
                   sx={{
                     '& .MuiOutlinedInput-root': {
                       borderRadius: '10px',
-                      backgroundColor: theme.palette.mode === 'dark' ? 'rgba(15, 23, 42, 0.5)' : '#f8fafc',
+                      backgroundColor: 'var(--n-fill-215)',
                       color: 'text.primary'
                     }
                   }}
@@ -1594,7 +1605,7 @@ const MonthlySummary: React.FC = () => {
               </Box>
 
               <Box sx={{ px: 2, py: 1, borderBottom: `1px solid ${theme.palette.divider}` }}>
-                <span style={{ fontSize: '12px', color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase' }}>
+                <span style={{ fontSize: 'max(var(--n-font-min, 0px), 12px)', color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase' }}>
                   {t('summary.cardVendor')}
                 </span>
               </Box>
@@ -1608,7 +1619,7 @@ const MonthlySummary: React.FC = () => {
                     gap: '12px',
                     py: 1.5,
                     '&:hover': {
-                      backgroundColor: 'rgba(59, 130, 246, 0.08)'
+                      backgroundColor: 'var(--n-fill-216)'
                     }
                   }}
                 >
@@ -1662,13 +1673,15 @@ const MonthlySummary: React.FC = () => {
                 </Grid>
 
                 {/* Right Side: Recent Transactions Module */}
-                <Grid
-                  size={{
-                    xs: 12,
-                    md: 6
-                  }}>
-                  <RecentTransactionsModule />
-                </Grid>
+                {layout.showRecentTransactions && (
+                  <Grid
+                    size={{
+                      xs: 12,
+                      md: 6
+                    }}>
+                    <RecentTransactionsModule />
+                  </Grid>
+                )}
               </Grid>
             </Box>
 
@@ -1681,7 +1694,7 @@ const MonthlySummary: React.FC = () => {
             open={isModalOpen}
             onClose={() => setIsModalOpen(false)}
             data={modalData}
-            color="#3b82f6"
+            color='var(--n-ink-60)'
             setModalData={setModalData}
             currentMonth={dateRangeMode === "custom" ? `${customStartDate}` : `${selectedYear}-${selectedMonth}`}
           />
@@ -1695,7 +1708,7 @@ const MonthlySummary: React.FC = () => {
           alertSx={{
             width: "100%",
             borderRadius: "12px",
-            boxShadow: "0 4px 20px rgba(0, 0, 0, 0.15)"
+            boxShadow: 'var(--n-shadow-117)'
           }}
         />
       </Box>
