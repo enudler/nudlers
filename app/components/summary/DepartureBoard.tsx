@@ -17,7 +17,8 @@ export const BOARD_COLUMNS = {
 const MID = '@container (min-width: 800px)';
 /** From these board widths the name keeps at least 260px with all five columns. */
 const wideFrom = (action: boolean) => `@container (min-width: ${action ? 920 : 860}px)`;
-const grid = (action: boolean) => {
+/** `mid` adds to the mid-width rule: a second MID key would replace the columns and gap. */
+export const boardGrid = (action: boolean, mid: { minHeight?: number } = {}) => {
     const columns = (value: string) => (action ? `${value} 44px` : value);
     return {
         display: 'grid',
@@ -26,7 +27,7 @@ const grid = (action: boolean) => {
         columnGap: '12px',
         alignItems: 'center',
         paddingInline: 'var(--n-edge, 16px)',
-        [MID]: { gridTemplateColumns: columns(BOARD_COLUMNS.mid), columnGap: '20px' },
+        [MID]: { gridTemplateColumns: columns(BOARD_COLUMNS.mid), columnGap: '20px', ...mid },
         [wideFrom(action)]: { gridTemplateColumns: columns(BOARD_COLUMNS.wide) },
     };
 };
@@ -44,7 +45,7 @@ const DepartureBoard: React.FC<{ rows: BoardRow[]; action?: (row: BoardRow) => R
 
     return (
         <Box role="table" aria-label={t('board.title')} sx={{ containerType: 'inline-size' }}>
-            <Box role="row" sx={{ ...grid(Boolean(action)), fontSize: '14px', color: 'text.secondary', paddingBlock: '4px', borderBottom: '1px solid', borderColor: 'divider' }}>
+            <Box role="row" sx={{ ...boardGrid(Boolean(action)), fontSize: '14px', color: 'text.secondary', paddingBlock: '4px', borderBottom: '1px solid', borderColor: 'divider' }}>
                 <span role="columnheader">{t('board.when')}</span>
                 <Box role="columnheader" sx={dayCell(Boolean(action))}>{t('board.day')}</Box>
                 <span role="columnheader">{t('board.what')}</span>
@@ -62,9 +63,8 @@ const DepartureBoard: React.FC<{ rows: BoardRow[]; action?: (row: BoardRow) => R
                         className={row.isNext ? 'n-figure n-accent' : 'n-figure'}
                         data-next={row.isNext || undefined}
                         sx={{
-                            ...grid(Boolean(action)),
+                            ...boardGrid(Boolean(action), { minHeight: 68 }),
                             minHeight: 56,
-                            [MID]: { minHeight: 68 },
                             paddingBlock: '6px',
                             '& .n-board-figure': { fontSize: '28px', [MID]: { fontSize: '44px' } },
                             lineHeight: 1.1,
