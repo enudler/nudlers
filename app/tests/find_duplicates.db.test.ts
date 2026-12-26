@@ -39,6 +39,23 @@ describe('find-duplicates report', () => {
         expect(await allRows(c)).toEqual(before);
     });
 
+    it('finds a card bill saved twice, and not two real payments', async () => {
+        const c = db.client;
+        await c.query('DELETE FROM transactions');
+        const row = { vendor: 'visaCal', name: 'ישראכרט גביה', date: '2025-03-04', original_amount: -1000 };
+        const hash = generateTransactionIdentifier(
+            { identifier: '111', date: '2025-03-04', description: row.name, chargedAmount: -1000 }, 'visaCal', '1234');
+        await seed(c, { ...row, identifier: '111', price: 0, provider_id: '111' });
+        await seed(c, { ...row, identifier: hash, price: -1000, provider_id: '111' });
+        // A second real payment has a reference of its own.
+        await seed(c, { ...row, identifier: '222', price: -1000, provider_id: '222' });
+
+        const found = await findDuplicates(c);
+
+        expect(found.map(f => [f.kind, f.double.identifier, f.keep.identifier]))
+            .toEqual([['card bill saved twice', hash, '111']]);
+    });
+
     it('keeps one completed purchase for one pending row only', async () => {
         const c = db.client;
         await c.query('DELETE FROM transactions');

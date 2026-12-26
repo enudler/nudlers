@@ -589,6 +589,22 @@ This approach provides:
 
 ---
 
+## 💳 Paying another card company's bill
+
+A Cal card can pay the bill of another card company. Cal lists one large row for it (`ישראכרט גביה`), while the bill's purchases are synced from the other company. Once they are stored, that row counts 0, or only the collection fee above the bill, so the month does not count them twice. Until then it counts in full. The transaction list shows the charged amount beside the counted one.
+
+The rule ([`app/utils/cardBillPayments.js`](app/utils/cardBillPayments.js)):
+
+- The whole name is one of `ישראכרט גביה` (Isracard or Amex), `אמריקן אקספרס גביה` (Amex), `מקס גביה`, `מקס איט גביה` or `לאומי קארד גביה` (Max), also spelled `גבייה`. Only the Isracard wording has been seen; the others are assumed. The row is in shekels and not in installments.
+- One card, or all cards of that company, were billed that amount on one day, from 25 days before the Cal row to 5 days after it.
+- The fee above the bill is at most ₪100 and at most 10% of the bill. A row below the bill, or further above it, counts in full.
+
+**Overriding it:** edit the price of the row. A price you set is kept by later syncs, including the full amount typed back after the automatic change. The price is not recalculated when the other company's rows are added or deleted later.
+
+Rows that an earlier version saved twice are listed by `node scripts/find-duplicates.js` as `card bill saved twice`. Delete the full-priced one in the app.
+
+---
+
 ## 📱 WhatsApp Integration
 
 ### How It Works
