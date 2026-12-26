@@ -5,7 +5,6 @@ import {
     IconButton,
     Tooltip,
     styled,
-    alpha,
     Chip,
     Switch,
 } from '@mui/material';
@@ -44,7 +43,7 @@ interface Account {
     created_at?: string;
 }
 
-interface AccountCardProps {
+export interface AccountCardProps {
     account: Account;
     isVaultLocked: boolean;
     ownedCards?: CardOwnership[];
@@ -72,15 +71,15 @@ const PremiumCard = styled(Box, {
     cursor: 'pointer',
     opacity: isActive ? 1 : 0.8,
     background: isBank
-        ? 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)'
-        : 'linear-gradient(135deg, #334155 0%, #0f172a 100%)',
+        ? 'var(--n-grad-15)'
+        : 'var(--n-grad-16)',
     boxShadow: isActive
-        ? `0 10px 30px ${isBank ? 'rgba(14, 165, 233, 0.3)' : 'rgba(30, 41, 59, 0.3)'}`
+        ? `0 10px 30px ${isBank ? 'var(--n-shadow-17)' : 'var(--n-shadow-18)'}`
         : 'none',
-    border: `1px solid ${alpha(theme.palette.common.white, 0.1)}`,
+    border: `1px solid ${'var(--n-line-19)'}`,
     '&:hover': {
         transform: 'translateY(-8px)',
-        boxShadow: `0 20px 40px ${isBank ? 'rgba(14, 165, 233, 0.4)' : 'rgba(30, 41, 59, 0.4)'}`,
+        boxShadow: `0 20px 40px ${isBank ? 'var(--n-shadow-20)' : 'var(--n-shadow-21)'}`,
         '& .card-actions': {
             opacity: 1,
             transform: 'translateY(0)',
@@ -93,7 +92,7 @@ const PremiumCard = styled(Box, {
         right: '-50%',
         width: '100%',
         height: '100%',
-        background: alpha(theme.palette.common.white, 0.05),
+        background: 'var(--n-fill-22)',
         borderRadius: '50%',
         pointerEvents: 'none',
     }
@@ -144,10 +143,10 @@ const AccountCard: React.FC<AccountCardProps> = ({
                             disabled={isVaultLocked}
                             onClick={(e) => { e.stopPropagation(); onEdit(account); }}
                             sx={{
-                                color: 'white',
-                                bgcolor: alpha('#fff', 0.1),
-                                '&:hover': { bgcolor: alpha('#fff', 0.2) },
-                                '&.Mui-disabled': { color: alpha('#fff', 0.3), bgcolor: alpha('#fff', 0.05) }
+                                color: 'var(--n-ink-1)',
+                                bgcolor: 'var(--n-fill-23)',
+                                '&:hover': { bgcolor: 'var(--n-fill-24)' },
+                                '&.Mui-disabled': { color: 'var(--n-ink-25)', bgcolor: 'var(--n-fill-22)' }
                             }}
                         >
                             <EditIcon fontSize="small" />
@@ -161,10 +160,10 @@ const AccountCard: React.FC<AccountCardProps> = ({
                             disabled={isVaultLocked}
                             onClick={(e) => { e.stopPropagation(); onTruncate(account); }}
                             sx={{
-                                color: 'white',
-                                bgcolor: alpha('#fff', 0.1),
-                                '&:hover': { bgcolor: alpha('#fff', 0.2) },
-                                '&.Mui-disabled': { color: alpha('#fff', 0.3), bgcolor: alpha('#fff', 0.05) }
+                                color: 'var(--n-ink-1)',
+                                bgcolor: 'var(--n-fill-23)',
+                                '&:hover': { bgcolor: 'var(--n-fill-24)' },
+                                '&.Mui-disabled': { color: 'var(--n-ink-25)', bgcolor: 'var(--n-fill-22)' }
                             }}
                         >
                             <DeleteSweepIcon fontSize="small" />
@@ -178,10 +177,10 @@ const AccountCard: React.FC<AccountCardProps> = ({
                             disabled={isVaultLocked}
                             onClick={(e) => { e.stopPropagation(); onDelete(account.id); }}
                             sx={{
-                                color: 'white',
-                                bgcolor: alpha('#fff', 0.1),
-                                '&:hover': { bgcolor: alpha('#fff', 0.2) },
-                                '&.Mui-disabled': { color: alpha('#fff', 0.3), bgcolor: alpha('#fff', 0.05) }
+                                color: 'var(--n-ink-1)',
+                                bgcolor: 'var(--n-fill-23)',
+                                '&:hover': { bgcolor: 'var(--n-fill-24)' },
+                                '&.Mui-disabled': { color: 'var(--n-ink-25)', bgcolor: 'var(--n-fill-22)' }
                             }}
                         >
                             <DeleteIcon fontSize="small" />
@@ -195,7 +194,7 @@ const AccountCard: React.FC<AccountCardProps> = ({
                     <Box sx={{
                         p: 1,
                         borderRadius: '12px',
-                        bgcolor: alpha('#fff', 0.15),
+                        bgcolor: 'var(--n-fill-26)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center'
@@ -203,17 +202,17 @@ const AccountCard: React.FC<AccountCardProps> = ({
                         <CardVendorIcon vendor={account.vendor} size={24} />
                     </Box>
                     <Box>
-                        <Typography variant="h6" sx={{ color: 'white', fontWeight: 700, lineHeight: 1.2 }}>
+                        <Typography variant="h6" sx={{ color: 'var(--n-ink-1)', fontWeight: 700, lineHeight: 1.2 }}>
                             {account.nickname || account.vendor}
                         </Typography>
-                        <Typography variant="caption" sx={{ color: alpha('#fff', 0.7), fontWeight: 500 }}>
+                        <Typography variant="caption" sx={{ color: 'var(--n-ink-27)', fontWeight: 500 }}>
                             {isBank ? t('accounts.bankAccount') : t('accounts.creditCard')}
                         </Typography>
                     </Box>
                 </Box>
 
                 <Box sx={{ mt: 2 }}>
-                    <Typography variant="body2" sx={{ color: alpha('#fff', 0.9), fontFamily: 'monospace', fontSize: '1.1rem', letterSpacing: '1px' }}>
+                    <Typography variant="body2" sx={{ color: 'var(--n-ink-28)', fontFamily: 'monospace', fontSize: '1.1rem', letterSpacing: '1px' }}>
                         {isBank
                             ? account.bank_account_number || '•••• ••••'
                             : '•••• •••• •••• ••••'}
@@ -223,10 +222,10 @@ const AccountCard: React.FC<AccountCardProps> = ({
 
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', zIndex: 1 }}>
                 <Box>
-                    <Typography variant="caption" sx={{ color: alpha('#fff', 0.6), display: 'block', mb: 0.5 }}>
+                    <Typography variant="caption" sx={{ color: 'var(--n-ink-29)', display: 'block', mb: 0.5 }}>
                         {t('accounts.lastSynced')}
                     </Typography>
-                    <Typography variant="caption" sx={{ color: 'white', fontWeight: 600 }}>
+                    <Typography variant="caption" sx={{ color: 'var(--n-ink-1)', fontWeight: 600 }}>
                         {formatLastSync(account.last_synced_at)}
                     </Typography>
                 </Box>
@@ -237,8 +236,8 @@ const AccountCard: React.FC<AccountCardProps> = ({
                         checked={account.is_active}
                         onChange={(e) => { e.stopPropagation(); onToggleActive(account); }}
                         sx={{
-                            '& .MuiSwitch-switchBase.Mui-checked': { color: '#fff' },
-                            '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: alpha('#fff', 0.5) }
+                            '& .MuiSwitch-switchBase.Mui-checked': { color: 'var(--n-ink-30)' },
+                            '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': { backgroundColor: 'var(--n-fill-31)' }
                         }}
                     />
                     <Tooltip title={isVaultLocked ? t('accounts.unlockToSync') : t('accounts.syncNow')}>
@@ -248,10 +247,10 @@ const AccountCard: React.FC<AccountCardProps> = ({
                                 disabled={!account.is_active || isVaultLocked}
                                 onClick={(e) => { e.stopPropagation(); onSync(account); }}
                                 sx={{
-                                    color: 'white',
-                                    bgcolor: alpha('#fff', 0.2),
-                                    '&:hover': { bgcolor: alpha('#fff', 0.3) },
-                                    '&.Mui-disabled': { color: alpha('#fff', 0.3), bgcolor: alpha('#fff', 0.05) }
+                                    color: 'var(--n-ink-1)',
+                                    bgcolor: 'var(--n-fill-24)',
+                                    '&:hover': { bgcolor: 'var(--n-fill-32)' },
+                                    '&.Mui-disabled': { color: 'var(--n-ink-25)', bgcolor: 'var(--n-fill-22)' }
                                 }}
                             >
                                 <SyncIcon fontSize="small" />
@@ -266,7 +265,7 @@ const AccountCard: React.FC<AccountCardProps> = ({
                 <Box sx={{
                     mt: 1,
                     pt: 1,
-                    borderTop: `1px solid ${alpha('#fff', 0.1)}`,
+                    borderTop: `1px solid ${'var(--n-line-19)'}`,
                     display: 'flex',
                     flexWrap: 'wrap',
                     gap: 0.75,
@@ -281,7 +280,7 @@ const AccountCard: React.FC<AccountCardProps> = ({
                                 size="small"
                                 label={card.account_number.slice(-4)}
                                 icon={card.is_hidden
-                                    ? <VisibilityOffIcon sx={{ fontSize: '12px !important', color: `${alpha('#fff', 0.4)} !important` }} />
+                                    ? <VisibilityOffIcon sx={{ fontSize: '12px !important', color: `${'var(--n-ink-33)'} !important` }} />
                                     : <VisibilityIcon sx={{ fontSize: '12px !important' }} />
                                 }
                                 onClick={(e) => {
@@ -290,19 +289,19 @@ const AccountCard: React.FC<AccountCardProps> = ({
                                 }}
                                 sx={{
                                     height: '24px',
-                                    fontSize: '11px',
+                                    fontSize: 'max(var(--n-font-min, 0px), 11px)',
                                     fontWeight: 600,
                                     cursor: 'pointer',
                                     ...(card.is_hidden ? {
-                                        bgcolor: alpha('#ef5350', 0.25),
-                                        color: alpha('#fff', 0.5),
-                                        border: `1px solid ${alpha('#ef5350', 0.4)}`,
+                                        bgcolor: 'var(--n-fill-34)',
+                                        color: 'var(--n-ink-35)',
+                                        border: `1px solid ${'var(--n-line-36)'}`,
                                         textDecoration: 'line-through',
                                         '& .MuiChip-icon': { opacity: 0.5 },
                                     } : {
-                                        bgcolor: alpha('#66bb6a', 0.3),
-                                        color: 'white',
-                                        border: `1px solid ${alpha('#66bb6a', 0.5)}`,
+                                        bgcolor: 'var(--n-fill-37)',
+                                        color: 'var(--n-ink-1)',
+                                        border: `1px solid ${'var(--n-line-38)'}`,
                                     }),
                                 }}
                             />

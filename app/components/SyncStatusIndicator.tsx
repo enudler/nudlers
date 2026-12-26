@@ -53,10 +53,10 @@ const StatusContainer = styled(Box)(({ theme }) => ({
   borderRadius: '8px',
   cursor: 'pointer',
   transition: 'all 0.2s ease-in-out',
-  backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.03)',
-  border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)'}`,
+  backgroundColor: 'var(--n-fill-347)',
+  border: `1px solid ${'var(--n-line-348)'}`,
   '&:hover': {
-    backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)',
+    backgroundColor: 'var(--n-fill-164)',
     transform: 'translateY(-1px)',
   },
 }));
@@ -152,8 +152,6 @@ const SyncStatusIndicator: React.FC<SyncStatusIndicatorProps> = ({ onClick }) =>
     const health = status.syncHealth;
     const oldestSyncDate = status.summary?.oldest_sync_at ? new Date(status.summary.oldest_sync_at) : null;
 
-    const isDark = theme.palette.mode === 'dark';
-
     const oldestRelative = oldestSyncDate
       ? formatRelativeTime(oldestSyncDate.toISOString())
       : t('sync:indicator.healthy.unknownTime');
@@ -161,58 +159,58 @@ const SyncStatusIndicator: React.FC<SyncStatusIndicatorProps> = ({ onClick }) =>
     switch (health) {
       case 'healthy':
         return {
-          icon: <CheckCircleIcon sx={{ fontSize: 18, color: isDark ? '#4ADE80' : '#059669' }} />,
+          icon: <CheckCircleIcon sx={{ fontSize: 18, color: 'var(--n-ink-349)' }} />,
           label: t('sync:indicator.healthy.label'),
-          color: isDark ? '#4ADE80' : '#059669',
+          color: 'var(--n-ink-349)',
           tooltip: t('sync:indicator.healthy.tooltip', { time: oldestRelative })
         };
       case 'syncing':
         return {
-          icon: <SyncIcon sx={{ fontSize: 18, color: isDark ? '#60A5FA' : '#2563EB', animation: `${spin} 2s linear infinite` }} />,
+          icon: <SyncIcon sx={{ fontSize: 18, color: 'var(--n-ink-350)', animation: `${spin} 2s linear infinite` }} />,
           label: t('sync:indicator.syncing.label'),
-          color: isDark ? '#60A5FA' : '#2563EB',
+          color: 'var(--n-ink-350)',
           tooltip: t('sync:indicator.syncing.tooltip')
         };
       case 'error':
         return {
-          icon: <ErrorIcon sx={{ fontSize: 18, color: isDark ? '#F87171' : '#DC2626', animation: `${pulse} 2s ease-in-out infinite` }} />,
+          icon: <ErrorIcon sx={{ fontSize: 18, color: 'var(--n-ink-351)', animation: `${pulse} 2s ease-in-out infinite` }} />,
           label: t('sync:indicator.error.label'),
-          color: isDark ? '#F87171' : '#DC2626',
+          color: 'var(--n-ink-351)',
           tooltip: t('sync:indicator.error.tooltip')
         };
       case 'stale':
         return {
-          icon: <WarningIcon sx={{ fontSize: 18, color: isDark ? '#FBBF24' : '#D97706' }} />,
+          icon: <WarningIcon sx={{ fontSize: 18, color: 'var(--n-ink-352)' }} />,
           label: t('sync:indicator.stale.label'),
-          color: isDark ? '#FBBF24' : '#D97706',
+          color: 'var(--n-ink-352)',
           tooltip: t('sync:indicator.stale.tooltip', { time: oldestRelative })
         };
       case 'outdated':
         return {
-          icon: <WarningIcon sx={{ fontSize: 18, color: isDark ? '#FBBF24' : '#D97706' }} />,
+          icon: <WarningIcon sx={{ fontSize: 18, color: 'var(--n-ink-352)' }} />,
           label: t('sync:indicator.outdated.label'),
-          color: isDark ? '#FBBF24' : '#D97706',
+          color: 'var(--n-ink-352)',
           tooltip: t('sync:indicator.outdated.tooltip', { time: oldestRelative })
         };
       case 'no_accounts':
         return {
-          icon: <SyncDisabledIcon sx={{ fontSize: 18, color: isDark ? '#94A3B8' : '#64748B' }} />,
+          icon: <SyncDisabledIcon sx={{ fontSize: 18, color: 'var(--n-ink-167)' }} />,
           label: t('sync:indicator.noAccounts.label'),
-          color: isDark ? '#94A3B8' : '#64748B',
+          color: 'var(--n-ink-167)',
           tooltip: t('sync:indicator.noAccounts.tooltip')
         };
       case 'never_synced':
         return {
-          icon: <SyncIcon sx={{ fontSize: 18, color: isDark ? '#FBBF24' : '#D97706' }} />,
+          icon: <SyncIcon sx={{ fontSize: 18, color: 'var(--n-ink-352)' }} />,
           label: t('sync:indicator.neverSynced.label'),
-          color: isDark ? '#FBBF24' : '#D97706',
+          color: 'var(--n-ink-352)',
           tooltip: t('sync:indicator.neverSynced.tooltip')
         };
       default:
         return {
-          icon: <CloudOffIcon sx={{ fontSize: 18, color: isDark ? '#94A3B8' : '#64748B' }} />,
+          icon: <CloudOffIcon sx={{ fontSize: 18, color: 'var(--n-ink-167)' }} />,
           label: t('sync:indicator.unknown.label'),
-          color: isDark ? '#94A3B8' : '#64748B',
+          color: 'var(--n-ink-167)',
           tooltip: t('sync:indicator.unknown.tooltip')
         };
     }

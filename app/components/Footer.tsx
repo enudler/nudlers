@@ -8,9 +8,7 @@ const StyledFooter = styled('footer')(({ theme }) => ({
     padding: '12px 0',
     marginTop: 'auto',
     borderTop: `1px solid ${theme.palette.divider}`,
-    background: theme.palette.mode === 'dark'
-        ? 'rgba(15, 23, 42, 0.4)'
-        : 'rgba(255, 255, 255, 0.4)',
+    background: 'var(--n-fill-184)',
     backdropFilter: 'blur(10px)',
     transition: 'all 0.3s ease',
 }));
@@ -37,7 +35,7 @@ const LogoSection = styled(Box)({
 
 
 const VersionTag = styled(Typography)(({ theme }) => ({
-    fontSize: '0.7rem',
+    fontSize: 'max(var(--n-font-min, 0px), 0.7rem)',
     color: theme.palette.text.disabled,
     fontWeight: 500,
     letterSpacing: '0.05em',
@@ -62,11 +60,11 @@ const Footer: React.FC = () => {
                         sx={{
                             fontWeight: 700,
                             letterSpacing: '-0.02em',
-                            background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%)',
+                            background: 'var(--n-cliptext-185)',
                             WebkitBackgroundClip: 'text',
                             WebkitTextFillColor: 'transparent',
-                            fontSize: '0.85rem',
-                            fontFamily: 'Inter, sans-serif'
+                            fontSize: 'max(var(--n-font-min, 0px), 0.85rem)',
+                            fontFamily: 'var(--n-footer-font, Inter, sans-serif)'
                         }}
                     >
                         Nudlers

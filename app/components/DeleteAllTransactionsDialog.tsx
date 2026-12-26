@@ -130,9 +130,7 @@ const DeleteAllTransactionsDialog: React.FC<DeleteAllTransactionsDialogProps> = 
                 paper: {
                     style: {
                         borderRadius: '16px',
-                        background: theme.palette.mode === 'dark'
-                            ? 'linear-gradient(135deg, rgba(15, 23, 42, 0.98) 0%, rgba(30, 41, 59, 0.98) 100%)'
-                            : 'rgba(255, 255, 255, 0.98)',
+                        background: 'var(--n-grad-168)',
                         backdropFilter: 'blur(20px)',
                         border: `2px solid ${theme.palette.error.main}`
                     }
@@ -197,11 +195,11 @@ const DeleteAllTransactionsDialog: React.FC<DeleteAllTransactionsDialogProps> = 
                             onClick={handleDownloadBackup}
                             disabled={isDownloading || backupDownloaded}
                             sx={{
-                                borderColor: backupDownloaded ? '#22c55e' : theme.palette.primary.main,
-                                color: backupDownloaded ? '#22c55e' : theme.palette.primary.main,
+                                borderColor: backupDownloaded ? 'var(--n-line-106)' : theme.palette.primary.main,
+                                color: backupDownloaded ? 'var(--n-ink-101)' : theme.palette.primary.main,
                                 '&:hover': {
-                                    borderColor: backupDownloaded ? '#22c55e' : theme.palette.primary.dark,
-                                    backgroundColor: backupDownloaded ? 'rgba(34, 197, 94, 0.1)' : 'rgba(59, 130, 246, 0.1)'
+                                    borderColor: backupDownloaded ? 'var(--n-line-106)' : theme.palette.primary.dark,
+                                    backgroundColor: backupDownloaded ? 'var(--n-fill-80)' : 'var(--n-fill-55)'
                                 }
                             }}
                         >

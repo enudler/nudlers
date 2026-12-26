@@ -9,6 +9,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import { useDateSelection, DateRangeMode } from '../context/DateSelectionContext';
 import { useLocale } from '../context/LocaleContext';
 import { useNotification } from './NotificationContext';
+import { useLayoutParts } from './layouts/registry';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
@@ -69,12 +70,12 @@ const MinimalBudgetRow: React.FC<{
                 borderRadius: '10px',
                 overflow: 'hidden',
                 cursor: 'pointer',
-                bgcolor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.03)' : 'rgba(0, 0, 0, 0.02)',
-                border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}`,
+                bgcolor: 'var(--n-fill-77)',
+                border: `1px solid ${'var(--n-line-78)'}`,
                 transition: 'all 0.2s',
                 '&:hover': {
                     borderColor: color,
-                    bgcolor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)',
+                    bgcolor: 'var(--n-fill-79)',
                 }
             }}
         >
@@ -120,15 +121,15 @@ const MinimalBudgetRow: React.FC<{
                 px: 1.5,
             }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Typography variant="body2" sx={{ fontWeight: 600, fontSize: '0.75rem', color: theme.palette.text.primary }}>
+                    <Typography variant="body2" sx={{ fontWeight: 600, fontSize: 'max(var(--n-font-min, 0px), 0.75rem)', color: theme.palette.text.primary }}>
                         {budget.category}
                     </Typography>
                     {hasBudget && budget.is_over_budget && (
                         <Typography variant="caption" sx={{
                             color: 'error.main',
-                            fontSize: '0.6rem',
+                            fontSize: 'max(var(--n-font-min, 0px), 0.6rem)',
                             fontWeight: 700,
-                            bgcolor: 'rgba(239, 68, 68, 0.1)',
+                            bgcolor: 'var(--n-fill-11)',
                             px: 0.6,
                             py: 0.1,
                             borderRadius: '4px',
@@ -139,7 +140,7 @@ const MinimalBudgetRow: React.FC<{
                 </Box>
 
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                    <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.secondary', fontFamily: 'monospace', fontSize: '0.75rem' }}>
+                    <Typography variant="body2" sx={{ fontWeight: 500, color: 'text.secondary', fontFamily: 'monospace', fontSize: 'max(var(--n-font-min, 0px), 0.75rem)' }}>
                         {hasBudget ? (
                             <>
                                 <span style={{ fontWeight: 500, color: hasBudget && budget.is_over_budget ? theme.palette.error.main : theme.palette.text.primary }}>
@@ -153,7 +154,7 @@ const MinimalBudgetRow: React.FC<{
                                 <span style={{ fontWeight: 700, color: theme.palette.text.primary }}>
                                     ₪{formatCurrency(budget.actual_spent)}
                                 </span>
-                                <span style={{ opacity: 0.6, fontSize: '0.85em', marginLeft: '4px' }}> {t('budget.spentLabel')}</span>
+                                <span style={{ opacity: 0.6, fontSize: 'max(var(--n-font-min, 0px), 0.85em)', marginLeft: '4px' }}> {t('budget.spentLabel')}</span>
                             </>
                         )}
                     </Typography>
@@ -169,10 +170,10 @@ const MinimalBudgetRow: React.FC<{
                             padding: '3px',
                             opacity: 0.3,
                             transition: 'all 0.2s',
-                            '&:hover': { opacity: 1, color: hasBudget ? 'primary.main' : 'success.main', bgcolor: hasBudget ? 'rgba(59, 130, 246, 0.1)' : 'rgba(34, 197, 94, 0.1)' }
+                            '&:hover': { opacity: 1, color: hasBudget ? 'primary.main' : 'success.main', bgcolor: hasBudget ? 'var(--n-fill-55)' : 'var(--n-fill-80)' }
                         }}
                     >
-                        {hasBudget ? <EditIcon sx={{ fontSize: '13px' }} /> : <AddIcon sx={{ fontSize: '13px' }} />}
+                        {hasBudget ? <EditIcon sx={{ fontSize: 'max(var(--n-font-min, 0px), 13px)' }} /> : <AddIcon sx={{ fontSize: 'max(var(--n-font-min, 0px), 13px)' }} />}
                     </IconButton>
                 </Box>
             </Box>
@@ -186,6 +187,7 @@ interface BudgetModuleProps {
 
 const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
     const theme = useTheme();
+    const { BudgetLine } = useLayoutParts();
     const { t } = useTranslation(['views', 'common']);
     const { locale } = useLocale();
     const dateLocale = locale === 'he' ? 'he-IL' : 'en-US';
@@ -408,15 +410,16 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
     if (loading && budgets.length === 0) return null;
 
     return (
-        <Box sx={{
+        <Box className="n-panel n-budgets" sx={{
             mb: 2,
-            background: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.4)' : 'rgba(255, 255, 255, 0.95)',
+            background: 'var(--n-fill-48)',
             backdropFilter: 'blur(8px)',
             borderRadius: '20px',
             border: `1px solid ${theme.palette.divider}`,
             overflow: 'hidden',
         }}>
             <Box
+                className="n-flush"
                 onClick={() => setIsExpanded(!isExpanded)}
                 sx={{
                     display: 'flex',
@@ -430,14 +433,14 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
             >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <SavingsIcon sx={{ color: 'primary.main', fontSize: 20 }} />
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.85rem' }}>{t('budget.categoryBudgets')}</Typography>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: 'max(var(--n-font-min, 0px), 0.85rem)' }}>{t('budget.categoryBudgets')}</Typography>
                     <Box sx={{
-                        bgcolor: 'rgba(59, 130, 246, 0.1)',
+                        bgcolor: 'var(--n-fill-55)',
                         color: 'primary.main',
                         px: 0.8,
                         py: 0.1,
                         borderRadius: '4px',
-                        fontSize: '0.65rem',
+                        fontSize: 'max(var(--n-font-min, 0px), 0.65rem)',
                         fontWeight: 700
                     }}>
                         {budgetsWithSpending.length}
@@ -457,8 +460,8 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
                             }}
                             sx={{
                                 color: 'primary.main',
-                                bgcolor: 'rgba(59, 130, 246, 0.05)',
-                                '&:hover': { bgcolor: 'rgba(59, 130, 246, 0.15)' }
+                                bgcolor: 'var(--n-fill-81)',
+                                '&:hover': { bgcolor: 'var(--n-fill-82)' }
                             }}
                         >
                             <AddIcon sx={{ fontSize: 18 }} />
@@ -472,6 +475,7 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
             <Collapse in={isExpanded}>
                 {/* Scrollable Container with explicit max-height */}
                 <Box
+                    className="n-flush"
                     sx={{
                         px: 2,
                         pb: 2,
@@ -512,7 +516,7 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
                                     '&:hover': {
                                         borderColor: 'primary.main',
                                         color: 'primary.main',
-                                        bgcolor: 'rgba(59, 130, 246, 0.05)'
+                                        bgcolor: 'var(--n-fill-81)'
                                     }
                                 }}
                             >
@@ -521,27 +525,38 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
                                 <Typography variant="caption" sx={{ opacity: 0.7 }}>{t('budget.createFirstBudgetHint')}</Typography>
                             </Box>
                         ) : (
-                            budgetsWithSpending.map((budget) => (
-                                <MinimalBudgetRow
-                                    key={budget.category} // Use category since ID might be 0
-                                    budget={budget}
-                                    onEdit={() => {
-                                        if (budget.budget_limit > 0) {
-                                            handleEditBudget(budget);
-                                        } else {
-                                            setNewBudgetCategory(budget.category);
-                                            setNewBudgetLimit('');
-                                            setEditingBudget(null);
-                                            setIsAddModalOpen(true);
-                                            setLimitAttempted(false);
-                                        }
-                                    }}
-                                    onViewTransactions={() => onViewTransactions?.(budget.category)}
-                                    theme={theme}
-                                    formatCurrency={formatCurrency}
-                                    t={t}
-                                />
-                            ))
+                            budgetsWithSpending.map((budget) => {
+                                const edit = () => {
+                                    if (budget.budget_limit > 0) {
+                                        handleEditBudget(budget);
+                                    } else {
+                                        setNewBudgetCategory(budget.category);
+                                        setNewBudgetLimit('');
+                                        setEditingBudget(null);
+                                        setIsAddModalOpen(true);
+                                        setLimitAttempted(false);
+                                    }
+                                };
+                                const view = () => onViewTransactions?.(budget.category);
+                                // Use category as the key since ID might be 0
+                                return BudgetLine ? (
+                                    <BudgetLine
+                                        key={budget.category} category={budget.category}
+                                        spent={budget.actual_spent} limit={budget.budget_limit}
+                                        onEdit={edit} onView={view}
+                                    />
+                                ) : (
+                                    <MinimalBudgetRow
+                                        key={budget.category}
+                                        budget={budget}
+                                        onEdit={edit}
+                                        onViewTransactions={view}
+                                        theme={theme}
+                                        formatCurrency={formatCurrency}
+                                        t={t}
+                                    />
+                                );
+                            })
                         )}
                     </Box>
                 </Box>

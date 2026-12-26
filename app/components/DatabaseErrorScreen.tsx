@@ -14,8 +14,8 @@ const Container = styled(Box)({
     alignItems: 'center',
     justifyContent: 'center',
     height: '100vh',
-    background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%)',
-    color: '#fff',
+    background: 'var(--n-grad-155)',
+    color: 'var(--n-ink-30)',
     padding: '2rem',
     textAlign: 'center',
 });
@@ -24,12 +24,12 @@ const IconWrapper = styled(Box)({
     marginBottom: '2rem',
     padding: '2rem',
     borderRadius: '50%',
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    backgroundColor: 'var(--n-fill-11)',
     animation: 'pulse 2s infinite',
     '@keyframes pulse': {
-        '0%': { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(239, 68, 68, 0.4)' },
-        '70%': { transform: 'scale(1.05)', boxShadow: '0 0 0 20px rgba(239, 68, 68, 0)' },
-        '100%': { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(239, 68, 68, 0)' },
+        '0%': { transform: 'scale(1)', boxShadow: 'var(--n-shadow-156)' },
+        '70%': { transform: 'scale(1.05)', boxShadow: 'var(--n-shadow-157)' },
+        '100%': { transform: 'scale(1)', boxShadow: 'var(--n-shadow-158)' },
     },
 });
 
@@ -37,14 +37,14 @@ const StyledButton = styled(Button)({
     marginTop: '2rem',
     padding: '12px 32px',
     borderRadius: '12px',
-    background: 'linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%)',
-    color: '#fff',
+    background: 'var(--n-grad-159)',
+    color: 'var(--n-ink-30)',
     textTransform: 'none',
     fontSize: '1rem',
     fontWeight: 600,
     '&:hover': {
-        background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
-        boxShadow: '0 8px 24px rgba(59, 130, 246, 0.3)',
+        background: 'var(--n-grad-95)',
+        boxShadow: 'var(--n-shadow-160)',
     },
 });
 
@@ -60,10 +60,10 @@ const DatabaseErrorScreen: React.FC<DatabaseErrorScreenProps> = ({ onRetry, isRe
             <IconWrapper>
                 <StorageIcon sx={{ fontSize: '64px', color: 'var(--n-error)' }} />
             </IconWrapper>
-            <Typography variant="h3" sx={{ fontWeight: 700, mb: 2, background: 'linear-gradient(to right, #ef4444, #f87171)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+            <Typography variant="h3" sx={{ fontWeight: 700, mb: 2, background: 'var(--n-cliptext-161)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
                 {t('misc:databaseError.title')}
             </Typography>
-            <Typography variant="h6" sx={{ color: '#94a3b8', maxWidth: '600px', mb: 4, fontWeight: 400, lineHeight: 1.6 }}>
+            <Typography variant="h6" sx={{ color: 'var(--n-ink-87)', maxWidth: '600px', mb: 4, fontWeight: 400, lineHeight: 1.6 }}>
                 {t('misc:databaseError.description')}
             </Typography>
             <StyledButton

@@ -1,12 +1,13 @@
 import { Html, Head, Main, NextScript } from 'next/document';
+import { themeCss, themeScript } from '../styles/themes/toCss';
 
 export default function Document() {
   return (
     <Html>
       <Head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+        {/* Theme tokens and the saved choice, both in place before the first paint */}
+        <style id="n-theme-tokens" dangerouslySetInnerHTML={{ __html: themeCss() }} />
+        <script dangerouslySetInnerHTML={{ __html: themeScript() }} />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <meta name="description" content="Nudlers" />
       </Head>

@@ -8,8 +8,9 @@ import SearchIcon from '@mui/icons-material/Search';
 import { DateRangeMode } from '../context/DateSelectionContext';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../context/LocaleContext';
+import { useLayoutParts } from './layouts/registry';
 
-interface PageHeaderProps {
+export interface PageHeaderProps {
     title: string;
     description?: string;
     icon: React.ReactNode;
@@ -50,7 +51,13 @@ interface PageHeaderProps {
     endDate?: string;
 }
 
-const PageHeader: React.FC<PageHeaderProps> = ({
+/** A theme's layout may replace the header. */
+const PageHeader: React.FC<PageHeaderProps> = (props) => {
+    const { PageHeader: Replacement } = useLayoutParts();
+    return Replacement ? <Replacement {...props} /> : <BoxedHeader {...props} />;
+};
+
+const BoxedHeader: React.FC<PageHeaderProps> = ({
     title,
     description,
     icon,
@@ -98,8 +105,8 @@ const PageHeader: React.FC<PageHeaderProps> = ({
             border: '1px solid var(--n-glass-border)',
             position: 'relative',
             overflow: 'hidden',
-            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.04)',
-            background: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.4)' : 'rgba(255, 255, 255, 0.6)',
+            boxShadow: 'var(--n-shadow-217)',
+            background: 'var(--n-fill-116)',
             backdropFilter: 'blur(8px)',
         }} className="n-glass">
 
@@ -108,7 +115,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                 position: 'absolute',
                 top: -100, right: -100,
                 width: 400, height: 400,
-                background: 'radial-gradient(circle, rgba(59, 130, 246, 0.08) 0%, transparent 70%)',
+                background: 'var(--n-grad-62)',
                 zIndex: 0,
                 pointerEvents: 'none'
             }} />
@@ -125,13 +132,13 @@ const PageHeader: React.FC<PageHeaderProps> = ({
             }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
                     <Box sx={{
-                        background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                        background: 'var(--n-grad-95)',
                         width: 56, height: 56,
                         borderRadius: '16px',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        boxShadow: '0 8px 16px rgba(59, 130, 246, 0.25)'
+                        boxShadow: 'var(--n-shadow-218)'
                     }}>
                         {icon}
                     </Box>
@@ -147,7 +154,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                                 <Box component="span" sx={{
                                     display: { xs: 'none', sm: 'inline' },
                                     opacity: 0.9,
-                                    fontSize: '0.8em',
+                                    fontSize: 'max(var(--n-font-min, 0px), 0.8em)',
                                     ml: 1.5,
                                     fontWeight: 500,
                                     color: theme.palette.text.secondary,
@@ -172,7 +179,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         gap: 3,
-                        bgcolor: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.5)' : 'rgba(255,255,255,0.5)',
+                        bgcolor: 'var(--n-fill-219)',
                         borderRadius: '20px',
                         padding: '12px 24px',
                         border: `1px solid ${theme.palette.divider}`,
@@ -202,7 +209,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                     {showDateSelectors && onDateRangeModeChange && (
                         <div style={{
                             display: 'flex',
-                            background: theme.palette.mode === 'dark' ? 'rgba(15, 23, 42, 0.6)' : 'rgba(255, 255, 255, 0.8)',
+                            background: 'var(--n-fill-220)',
                             padding: '4px',
                             borderRadius: '14px',
                             border: `1px solid ${theme.palette.divider}`
@@ -217,11 +224,11 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                                     onClick={() => onDateRangeModeChange(mode.id as DateRangeMode)}
                                     style={{
                                         display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', borderRadius: '10px',
-                                        border: 'none', cursor: 'pointer', fontSize: '13px', fontWeight: 600,
+                                        border: 'none', cursor: 'pointer', fontSize: 'max(var(--n-font-min, 0px), 13px)', fontWeight: 600,
                                         background: dateRangeMode === mode.id ? 'var(--n-primary)' : 'transparent',
-                                        color: dateRangeMode === mode.id ? '#ffffff' : theme.palette.text.secondary,
+                                        color: dateRangeMode === mode.id ? 'var(--n-ink-47)' : theme.palette.text.secondary,
                                         transition: 'all 0.2s ease',
-                                        boxShadow: dateRangeMode === mode.id ? '0 2px 8px rgba(59, 130, 246, 0.3)' : 'none'
+                                        boxShadow: dateRangeMode === mode.id ? 'var(--n-shadow-221)' : 'none'
                                     }}
                                 >
                                     {mode.icon} {mode.label}
@@ -296,7 +303,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                             sx={{
                                 display: 'flex',
                                 alignItems: 'center',
-                                background: theme.palette.mode === 'dark' ? 'rgba(15, 23, 42, 0.6)' : 'rgba(255, 255, 255, 0.8)',
+                                background: 'var(--n-fill-220)',
                                 padding: '4px 8px 4px 16px',
                                 borderRadius: '14px',
                                 border: `1px solid ${theme.palette.divider}`,
@@ -304,7 +311,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                                 maxWidth: '300px',
                                 height: '40px',
                                 transition: 'all 0.2s',
-                                '&:focus-within': { borderColor: 'primary.main', boxShadow: '0 0 0 2px rgba(59, 130, 246, 0.2)' }
+                                '&:focus-within': { borderColor: 'primary.main', boxShadow: 'var(--n-shadow-222)' }
                             }}
                         >
                             <input
@@ -353,12 +360,12 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                 }}>
                     {dateRangeMode === 'billing' ? (
                         <span style={{
-                            background: theme.palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(59, 130, 246, 0.1)',
+                            background: 'var(--n-fill-223)',
                             padding: '6px 16px',
                             borderRadius: '12px',
                             border: `1px solid ${theme.palette.primary.main}`,
                             color: theme.palette.primary.main,
-                            fontSize: '13px',
+                            fontSize: 'max(var(--n-font-min, 0px), 13px)',
                             fontWeight: 600,
                             display: 'flex',
                             alignItems: 'center',
@@ -366,19 +373,19 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                         }}>
                             {t('badge.billingCycle', { label: selectedMonth && selectedYear ? new Date(parseInt(selectedYear), parseInt(selectedMonth) - 1, 1).toLocaleDateString(dateLocale, { month: 'long', year: 'numeric' }) : '' })}
                             {startDate && endDate && (
-                                <Box component="span" sx={{ opacity: 0.7, fontWeight: 500, fontSize: '12px' }}>
+                                <Box component="span" sx={{ opacity: 0.7, fontWeight: 500, fontSize: 'max(var(--n-font-min, 0px), 12px)' }}>
                                     ({new Date(startDate).toLocaleDateString(dateLocale, { month: 'short', day: 'numeric' })} - {new Date(endDate).toLocaleDateString(dateLocale, { month: 'short', day: 'numeric', year: 'numeric' })})
                                 </Box>
                             )}
                         </span>
                     ) : (
                         <span style={{
-                            background: theme.palette.mode === 'dark' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(59, 130, 246, 0.1)',
+                            background: 'var(--n-fill-223)',
                             padding: '6px 16px',
                             borderRadius: '12px',
                             border: `1px solid ${theme.palette.primary.main}`,
                             color: theme.palette.primary.main,
-                            fontSize: '13px',
+                            fontSize: 'max(var(--n-font-min, 0px), 13px)',
                             fontWeight: 600,
                             display: 'flex',
                             alignItems: 'center',

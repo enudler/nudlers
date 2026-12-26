@@ -126,9 +126,7 @@ const MobileSortableTable = <T,>({
     };
 
     const glassStyle = {
-        background: theme.palette.mode === 'dark'
-            ? 'rgba(30, 41, 59, 0.8)'
-            : 'rgba(255, 255, 255, 0.9)',
+        background: 'var(--n-fill-189)',
         backdropFilter: 'blur(12px)',
         WebkitBackdropFilter: 'blur(12px)',
         borderBottom: `1px solid ${theme.palette.divider}`,
@@ -138,17 +136,13 @@ const MobileSortableTable = <T,>({
         p: 2,
         borderRadius: 'var(--n-radius-xl)',
         border: `1px solid ${theme.palette.divider}`,
-        background: theme.palette.mode === 'dark'
-            ? 'rgba(30, 41, 59, 0.4)'
-            : 'rgba(255, 255, 255, 0.6)',
+        background: 'var(--n-fill-116)',
         backdropFilter: 'blur(10px)',
         cursor: onRowClick || onRowToggle ? 'pointer' : 'default',
         transition: 'all 0.2s ease',
         '&:active': (onRowClick || onRowToggle) ? {
             transform: 'scale(0.98)',
-            backgroundColor: theme.palette.mode === 'dark'
-                ? 'rgba(30, 41, 59, 0.6)'
-                : 'rgba(255, 255, 255, 0.8)',
+            backgroundColor: 'var(--n-fill-190)',
         } : {},
     };
 
@@ -221,12 +215,10 @@ const MobileSortableTable = <T,>({
                                     sx={{
                                         height: 28,
                                         fontWeight: isActive ? 600 : 500,
-                                        fontSize: '0.75rem',
+                                        fontSize: 'max(var(--n-font-min, 0px), 0.75rem)',
                                         backgroundColor: isActive
                                             ? 'var(--n-primary)'
-                                            : theme.palette.mode === 'dark'
-                                                ? 'rgba(255, 255, 255, 0.08)'
-                                                : 'rgba(0, 0, 0, 0.06)',
+                                            : 'var(--n-fill-191)',
                                         color: isActive
                                             ? 'var(--n-primary-foreground)'
                                             : 'var(--n-text-primary)',
@@ -235,9 +227,7 @@ const MobileSortableTable = <T,>({
                                         '&:hover': {
                                             backgroundColor: isActive
                                                 ? 'var(--n-primary-hover)'
-                                                : theme.palette.mode === 'dark'
-                                                    ? 'rgba(255, 255, 255, 0.12)'
-                                                    : 'rgba(0, 0, 0, 0.1)',
+                                                : 'var(--n-fill-192)',
                                         },
                                         '&:active': {
                                             transform: 'scale(0.95)',
@@ -256,15 +246,11 @@ const MobileSortableTable = <T,>({
                                 sx={{
                                     height: 28,
                                     fontWeight: 500,
-                                    fontSize: '0.75rem',
-                                    backgroundColor: theme.palette.mode === 'dark'
-                                        ? 'rgba(255, 255, 255, 0.08)'
-                                        : 'rgba(0, 0, 0, 0.06)',
+                                    fontSize: 'max(var(--n-font-min, 0px), 0.75rem)',
+                                    backgroundColor: 'var(--n-fill-191)',
                                     color: 'var(--n-text-secondary)',
                                     '&:hover': {
-                                        backgroundColor: theme.palette.mode === 'dark'
-                                            ? 'rgba(255, 255, 255, 0.12)'
-                                            : 'rgba(0, 0, 0, 0.1)',
+                                        backgroundColor: 'var(--n-fill-192)',
                                     },
                                 }}
                             />
@@ -278,13 +264,9 @@ const MobileSortableTable = <T,>({
                     onClick={handleDirectionToggle}
                     sx={{
                         ml: 'auto',
-                        backgroundColor: theme.palette.mode === 'dark'
-                            ? 'rgba(255, 255, 255, 0.08)'
-                            : 'rgba(0, 0, 0, 0.06)',
+                        backgroundColor: 'var(--n-fill-191)',
                         '&:hover': {
-                            backgroundColor: theme.palette.mode === 'dark'
-                                ? 'rgba(255, 255, 255, 0.12)'
-                                : 'rgba(0, 0, 0, 0.1)',
+                            backgroundColor: 'var(--n-fill-192)',
                         },
                         transition: 'all 0.2s ease',
                     }}
@@ -314,9 +296,7 @@ const MobileSortableTable = <T,>({
                             mt: 1,
                             borderRadius: 'var(--n-radius-lg)',
                             minWidth: 180,
-                            background: theme.palette.mode === 'dark'
-                                ? 'rgba(30, 41, 59, 0.95)'
-                                : 'rgba(255, 255, 255, 0.98)',
+                            background: 'var(--n-fill-193)',
                             backdropFilter: 'blur(12px)',
                             border: `1px solid ${theme.palette.divider}`,
                         }
@@ -359,9 +339,7 @@ const MobileSortableTable = <T,>({
                         alignItems: 'center',
                         gap: 0.5,
                         borderBottom: `1px solid ${theme.palette.divider}`,
-                        backgroundColor: theme.palette.mode === 'dark'
-                            ? 'rgba(99, 102, 241, 0.08)'
-                            : 'rgba(99, 102, 241, 0.05)',
+                        backgroundColor: 'var(--n-fill-194)',
                     }}
                 >
                     <Typography
@@ -400,7 +378,7 @@ const MobileSortableTable = <T,>({
             )}
 
             {/* Card List */}
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: 2 }}>
+            <Box className="n-cards" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: 2 }}>
                 {rows.map((row, index) => {
                     const key = rowKey(row);
                     const isExpanded = expandedRowIds?.has(key);

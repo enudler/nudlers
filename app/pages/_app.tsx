@@ -1,5 +1,21 @@
 import { useEffect } from 'react';
 import type { AppProps } from 'next/app';
+// Fonts are served by the app. A browser downloads a face only when text on screen uses it.
+import '@fontsource/assistant/400.css';
+import '@fontsource/assistant/500.css';
+import '@fontsource/assistant/600.css';
+import '@fontsource/assistant/700.css';
+import '@fontsource/outfit/300.css';
+import '@fontsource/outfit/400.css';
+import '@fontsource/outfit/500.css';
+import '@fontsource/outfit/600.css';
+import '@fontsource/outfit/700.css';
+import '@fontsource/outfit/800.css';
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
+import '@fontsource-variable/noto-sans-hebrew/wdth.css';
 import '../styles/globals.css';
 import { LocaleProvider } from '../context/LocaleContext';
 import { AppThemeProvider } from '../context/ThemeContext';

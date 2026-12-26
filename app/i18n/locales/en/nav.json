@@ -17,7 +17,8 @@
     "categories": "Categories",
     "cards": "Cards",
     "backup": "Backup",
-    "settings": "Settings"
+    "settings": "Settings",
+    "more": "More"
   },
   "tooltip": {
     "aiAssistant": "AI Assistant",

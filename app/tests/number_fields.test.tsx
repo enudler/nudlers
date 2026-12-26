@@ -25,7 +25,7 @@ vi.mock('../context/DateSelectionContext', () => {
 vi.mock('../context/AIContext', () => ({ useAI: () => ({ openAI: () => { }, setInitialPrompt: () => { } }) }));
 vi.mock('../components/Layout', () => {
     const context = { setScreenContext: () => { } };
-    return { useScreenContext: () => context };
+    return { useScreenContext: () => context, useView: () => ({ setCurrentView: () => { } }) };
 });
 vi.mock('../components/CategoryDashboard/utils/useCategories', () => ({
     useCategories: () => ({ categories: ['Fitness'] }),

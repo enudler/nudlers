@@ -50,9 +50,7 @@ const Sidebar = styled(Box)(({ theme }) => ({
     borderRight: `1px solid ${theme.palette.divider}`,
     display: 'flex',
     flexDirection: 'column',
-    background: theme.palette.mode === 'dark'
-        ? 'rgba(15, 23, 42, 0.4)'
-        : 'rgba(248, 250, 252, 0.8)',
+    background: 'var(--n-fill-140)',
     transition: 'all 0.3s ease',
     [theme.breakpoints.down('md')]: {
         width: 0,
@@ -80,14 +78,14 @@ const MessagesArea = styled(Box)({
         width: '6px',
     },
     '&::-webkit-scrollbar-thumb': {
-        backgroundColor: 'rgba(0,0,0,0.1)',
+        backgroundColor: 'var(--n-fill-141)',
         borderRadius: '10px',
     },
 });
 
 const InputContainer = styled(Box)(({ theme }) => ({
     padding: '24px',
-    background: theme.palette.mode === 'dark' ? 'transparent' : 'white',
+    background: 'var(--n-fill-142)',
     borderTop: `1px solid ${theme.palette.divider}`,
 }));
 
@@ -308,11 +306,11 @@ const ChatView: React.FC = () => {
                             textTransform: 'none',
                             fontWeight: 600,
                             py: 1,
-                            borderColor: 'rgba(99, 102, 241, 0.3)',
+                            borderColor: 'var(--n-line-143)',
                             color: 'var(--n-primary-500)',
                             '&:hover': {
                                 borderColor: 'var(--n-primary-500)',
-                                backgroundColor: 'rgba(99, 102, 241, 0.04)',
+                                backgroundColor: 'var(--n-fill-144)',
                             }
                         }}
                     >
@@ -337,13 +335,9 @@ const ChatView: React.FC = () => {
                                         sx={{
                                             borderRadius: '10px',
                                             '&.Mui-selected': {
-                                                backgroundColor: theme.palette.mode === 'dark'
-                                                    ? 'rgba(99, 102, 241, 0.15)'
-                                                    : 'rgba(99, 102, 241, 0.08)',
+                                                backgroundColor: 'var(--n-fill-145)',
                                                 '&:hover': {
-                                                    backgroundColor: theme.palette.mode === 'dark'
-                                                        ? 'rgba(99, 102, 241, 0.2)'
-                                                        : 'rgba(99, 102, 241, 0.12)',
+                                                    backgroundColor: 'var(--n-fill-146)',
                                                 }
                                             }
                                         }}
@@ -387,14 +381,14 @@ const ChatView: React.FC = () => {
                                 width: 80,
                                 height: 80,
                                 borderRadius: '24px',
-                                background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                                background: 'var(--n-grad-5)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 mb: 3,
-                                boxShadow: '0 8px 24px rgba(99, 102, 241, 0.2)'
+                                boxShadow: 'var(--n-shadow-147)'
                             }}>
-                                <ForumIcon sx={{ fontSize: 40, color: 'white' }} />
+                                <ForumIcon sx={{ fontSize: 40, color: 'var(--n-ink-1)' }} />
                             </Box>
                             <Typography variant="h5" sx={{ fontWeight: 700, mb: 1, color: 'text.primary' }}>
                                 {t('chat.emptyStateTitle')}
@@ -436,23 +430,23 @@ const ChatView: React.FC = () => {
                                         height: 36,
                                         borderRadius: '10px',
                                         background: msg.role === 'user'
-                                            ? 'linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%)'
-                                            : 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                                            ? 'var(--n-grad-9)'
+                                            : 'var(--n-grad-5)',
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'center',
                                         flexShrink: 0
                                     }}>
-                                        {msg.role === 'user' ? <PersonIcon sx={{ color: 'white', fontSize: 20 }} /> : <SmartToyIcon sx={{ color: 'white', fontSize: 20 }} />}
+                                        {msg.role === 'user' ? <PersonIcon sx={{ color: 'var(--n-ink-1)', fontSize: 20 }} /> : <SmartToyIcon sx={{ color: 'var(--n-ink-1)', fontSize: 20 }} />}
                                     </Box>
-                                    <Paper sx={{
+                                    <Paper className={msg.role === 'user' ? 'n-filled' : undefined} sx={{
                                         p: 2,
                                         borderRadius: msg.role === 'user' ? '20px 4px 20px 20px' : '4px 20px 20px 20px',
                                         maxWidth: '80%',
                                         background: msg.role === 'user'
-                                            ? 'linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%)'
-                                            : theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#f8f9fa',
-                                        color: msg.role === 'user' ? 'white' : 'text.primary',
+                                            ? 'var(--n-grad-9)'
+                                            : 'var(--n-fill-148)',
+                                        color: msg.role === 'user' ? 'var(--n-ink-1)' : 'text.primary',
                                         border: msg.role === 'user' ? 'none' : `1px solid ${theme.palette.divider}`,
                                         boxShadow: 'none'
                                     }}>
@@ -474,7 +468,7 @@ const ChatView: React.FC = () => {
                                             </Box>
                                         ) : (
                                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.5 }}>
-                                                <CircularProgress size={16} sx={{ color: msg.role === 'user' ? 'white' : 'var(--n-primary-500)' }} />
+                                                <CircularProgress size={16} sx={{ color: msg.role === 'user' ? 'var(--n-ink-1)' : 'var(--n-primary-500)' }} />
                                                 <Typography variant="body2" sx={{ opacity: 0.8 }}>{currentStatus || t('chat.thinking')}</Typography>
                                             </Box>
                                         )}
@@ -506,7 +500,7 @@ const ChatView: React.FC = () => {
                                 sx={{
                                     '& .MuiOutlinedInput-root': {
                                         borderRadius: '16px',
-                                        backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.03)' : '#f8f9fa',
+                                        backgroundColor: 'var(--n-fill-149)',
                                     },
                                 }}
                             />
@@ -518,14 +512,14 @@ const ChatView: React.FC = () => {
                                     width: 48,
                                     height: 48,
                                     borderRadius: '14px',
-                                    background: inputValue.trim() && !isLoading ? 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)' : 'rgba(0,0,0,0.05)',
-                                    color: 'white',
+                                    background: inputValue.trim() && !isLoading ? 'var(--n-grad-5)' : 'var(--n-fill-125)',
+                                    color: 'var(--n-ink-1)',
                                     '&:hover': {
-                                        background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
+                                        background: 'var(--n-grad-14)',
                                         transform: 'translateY(-2px)'
                                     },
                                     '&.Mui-disabled': {
-                                        color: 'rgba(0,0,0,0.2)',
+                                        color: 'var(--n-ink-150)',
                                     }
                                 }}
                             >

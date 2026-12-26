@@ -98,9 +98,7 @@ const ScreenshotViewer: React.FC<ScreenshotViewerProps> = ({ open, onClose }) =>
                 slotProps={{
                     paper: {
                         sx: {
-                            background: theme.palette.mode === 'dark'
-                                ? 'linear-gradient(135deg, rgba(15, 23, 42, 0.98) 0%, rgba(30, 41, 59, 0.98) 100%)'
-                                : 'rgba(255, 255, 255, 0.95)',
+                            background: 'var(--n-grad-312)',
                             backdropFilter: 'blur(20px)',
                             border: `1px solid ${theme.palette.divider}`,
                             borderRadius: '16px',
@@ -186,10 +184,10 @@ const ScreenshotViewer: React.FC<ScreenshotViewerProps> = ({ open, onClose }) =>
                 maxWidth="xl"
                 fullWidth
             >
-                <DialogContent sx={{ p: 0, position: 'relative', bgcolor: 'black' }}>
+                <DialogContent sx={{ p: 0, position: 'relative', bgcolor: 'var(--n-fill-270)' }}>
                     <IconButton
                         onClick={() => setSelectedImage(null)}
-                        sx={{ position: 'absolute', right: 8, top: 8, color: 'white', bgcolor: 'rgba(0,0,0,0.5)', '&:hover': { bgcolor: 'rgba(0,0,0,0.7)' } }}
+                        sx={{ position: 'absolute', right: 8, top: 8, color: 'var(--n-ink-1)', bgcolor: 'var(--n-fill-271)', '&:hover': { bgcolor: 'var(--n-fill-272)' } }}
                     >
                         <CloseIcon />
                     </IconButton>

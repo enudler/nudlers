@@ -1,6 +1,7 @@
 import * as React from "react";
 
 
+import ModeToggle from './ModeToggle';
 import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
 import Toolbar from "@mui/material/Toolbar";
@@ -36,9 +37,6 @@ import SyncStatusIndicator from './SyncStatusIndicator';
 import RepeatIcon from '@mui/icons-material/Repeat';
 import InsightsIcon from '@mui/icons-material/Insights';
 import TuneIcon from '@mui/icons-material/Tune';
-import LightModeIcon from '@mui/icons-material/LightMode';
-import DarkModeIcon from '@mui/icons-material/DarkMode';
-import { useColorMode } from '../context/ThemeContext';
 import Image from 'next/image';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { useAI } from '../context/AIContext';
@@ -57,6 +55,8 @@ const SyncStatusModal = dynamic(() => import('./SyncStatusModal'), { ssr: false 
 
 
 interface ResponsiveAppBarProps {
+  /** Bumped by the phone menu's "More" to open the drawer. */
+  moreRequest?: number;
   currentView?: 'dashboard' | 'summary' | 'budget' | 'chat' | 'audit' | 'recurring' | 'design' | 'breakdown' | 'projection' | 'accounts' | 'insights';
   onViewChange?: (view: 'dashboard' | 'summary' | 'budget' | 'chat' | 'audit' | 'recurring' | 'design' | 'breakdown' | 'projection' | 'accounts' | 'insights') => void;
 }
@@ -75,7 +75,7 @@ const Logo = styled(Typography)({
   fontFamily: "Inter, Outfit, sans-serif",
   fontWeight: 700,
   letterSpacing: "-0.04em",
-  background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%)',
+  background: 'var(--n-cliptext-185)',
   WebkitBackgroundClip: 'text',
   WebkitTextFillColor: 'transparent',
   backgroundClip: 'text',
@@ -98,10 +98,9 @@ import { useView } from "./Layout";
 
 
 
-function ResponsiveAppBar({ currentView = 'summary', onViewChange }: ResponsiveAppBarProps) {
+function ResponsiveAppBar({ currentView = 'summary', onViewChange, moreRequest = 0 }: ResponsiveAppBarProps) {
   const theme = useTheme();
   const { t } = useTranslation('nav');
-  const { toggleColorMode, mode } = useColorMode();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [mobileDrawerOpen, setMobileDrawerOpen] = React.useState(false);
   const [desktopDrawerOpen, setDesktopDrawerOpen] = React.useState(true); // Persistent drawer for desktop
@@ -114,6 +113,10 @@ function ResponsiveAppBar({ currentView = 'summary', onViewChange }: ResponsiveA
   const { syncDrawerOpen, setSyncDrawerOpen, syncDrawerWidth, setSyncDrawerWidth } = useView();
   const { toggleAI, isOpen: isAIOpen } = useAI();
   const { isVaultLocked, setIsVaultModalOpen, lockVault } = useStatus();
+
+  React.useEffect(() => {
+    if (moreRequest) queueMicrotask(() => setMobileDrawerOpen(true));
+  }, [moreRequest]);
 
   const handleDrawerToggle = () => {
     setMobileDrawerOpen(!mobileDrawerOpen);
@@ -214,7 +217,7 @@ function ResponsiveAppBar({ currentView = 'summary', onViewChange }: ResponsiveA
       }}>
         {/* Views Section */}
         <Box sx={{ p: 1, pb: 0 }}>
-          <Typography sx={{ px: 2, py: 0.5, fontSize: '10px', color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <Typography sx={{ px: 2, py: 0.5, fontSize: 'max(var(--n-font-min, 0px), 10px)', color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             {t('section.views')}
           </Typography>
           <List disablePadding>
@@ -227,13 +230,15 @@ function ResponsiveAppBar({ currentView = 'summary', onViewChange }: ResponsiveA
                       handleDrawerToggle();
                     }
                   }}
+                  className="n-nav-item"
+                  aria-current={item.view && currentView === item.view ? 'page' : undefined}
                   sx={{
                     borderRadius: '8px',
                     mx: 1,
                     mb: 0.25,
                     py: 0.5,
                     minHeight: 32,
-                    backgroundColor: currentView === item.view ? 'rgba(59, 130, 246, 0.15)' : 'transparent',
+                    backgroundColor: currentView === item.view ? 'var(--n-fill-82)' : 'transparent',
                     '&:hover': {
                       backgroundColor: theme.palette.action.hover,
                     },
@@ -247,7 +252,7 @@ function ResponsiveAppBar({ currentView = 'summary', onViewChange }: ResponsiveA
                     sx={{
                       m: 0,
                       '& .MuiTypography-root': {
-                        fontSize: '0.8125rem',
+                        fontSize: 'max(var(--n-font-min, 0px), 0.8125rem)',
                         fontWeight: currentView === item.view ? 600 : 500,
                         color: currentView === item.view ? theme.palette.primary.main : theme.palette.text.secondary,
                       },
@@ -263,7 +268,7 @@ function ResponsiveAppBar({ currentView = 'summary', onViewChange }: ResponsiveA
 
         {/* Settings Section */}
         <Box sx={{ p: 1, pb: 0 }}>
-          <Typography sx={{ px: 2, py: 0.5, fontSize: '10px', color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <Typography sx={{ px: 2, py: 0.5, fontSize: 'max(var(--n-font-min, 0px), 10px)', color: 'text.secondary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             {t('section.settings')}
           </Typography>
           <List disablePadding>
@@ -280,13 +285,15 @@ function ResponsiveAppBar({ currentView = 'summary', onViewChange }: ResponsiveA
                       handleDrawerToggle();
                     }
                   }}
+                  className="n-nav-item"
+                  aria-current={item.view && currentView === item.view ? 'page' : undefined}
                   sx={{
                     borderRadius: '8px',
                     mx: 1,
                     mb: 0.25,
                     py: 0.5,
                     minHeight: 32,
-                    backgroundColor: item.view && currentView === item.view ? 'rgba(59, 130, 246, 0.15)' : 'transparent',
+                    backgroundColor: item.view && currentView === item.view ? 'var(--n-fill-82)' : 'transparent',
                     '&:hover': {
                       backgroundColor: theme.palette.action.hover,
                     },
@@ -300,7 +307,7 @@ function ResponsiveAppBar({ currentView = 'summary', onViewChange }: ResponsiveA
                     sx={{
                       m: 0,
                       '& .MuiTypography-root': {
-                        fontSize: '0.8125rem',
+                        fontSize: 'max(var(--n-font-min, 0px), 0.8125rem)',
                         fontWeight: item.view && currentView === item.view ? 600 : 500,
                         color: item.view && currentView === item.view ? theme.palette.primary.main : theme.palette.text.secondary,
                       },
@@ -357,11 +364,11 @@ function ResponsiveAppBar({ currentView = 'summary', onViewChange }: ResponsiveA
               <IconButton
                 onClick={toggleAI}
                 sx={{
-                  color: isAIOpen ? '#8b5cf6' : 'text.primary',
-                  background: isAIOpen ? 'rgba(139, 92, 246, 0.1)' : 'transparent',
+                  color: isAIOpen ? 'var(--n-ink-46)' : 'text.primary',
+                  background: isAIOpen ? 'var(--n-fill-232)' : 'transparent',
                   transition: 'all 0.2s',
                   '&:hover': {
-                    background: 'rgba(139, 92, 246, 0.2)',
+                    background: 'var(--n-fill-387)',
                     transform: 'scale(1.1)'
                   }
                 }}
@@ -374,39 +381,35 @@ function ResponsiveAppBar({ currentView = 'summary', onViewChange }: ResponsiveA
               <IconButton
                 onClick={() => { if (isVaultLocked) { setIsVaultModalOpen(true); } else { lockVault(); } }}
                 sx={{
-                  color: isVaultLocked ? '#f87171' : '#4ade80',
-                  background: isVaultLocked ? 'rgba(248, 113, 113, 0.05)' : 'rgba(74, 222, 128, 0.05)',
+                  color: isVaultLocked ? 'var(--n-ink-340)' : 'var(--n-ink-388)',
+                  background: isVaultLocked ? 'var(--n-fill-389)' : 'var(--n-fill-390)',
                   '&:hover': {
-                    background: isVaultLocked ? 'rgba(248, 113, 113, 0.1)' : 'rgba(74, 222, 128, 0.1)',
+                    background: isVaultLocked ? 'var(--n-fill-391)' : 'var(--n-fill-392)',
                   }
                 }}
                 title={isVaultLocked ? t('tooltip.vaultLockedClickToUnlock') : t('tooltip.vaultUnlockedClickToLock')}
               >
                 {isVaultLocked ? <LockIcon /> : <LockOpenIcon />}
               </IconButton>
-              <IconButton onClick={toggleColorMode} sx={{ color: 'text.primary' }}>
-                {mode === 'dark' ? <LightModeIcon /> : <DarkModeIcon />}
-              </IconButton>
+              <ModeToggle />
               <DatabaseIndicator />
             </Box>
 
             {/* Mobile Status Indicators */}
             <Box sx={{ flexGrow: 1, display: { xs: 'flex', md: 'none' }, justifyContent: 'flex-end', alignItems: 'center', gap: 1 }}>
-              <IconButton onClick={toggleAI} sx={{ color: isAIOpen ? '#8b5cf6' : 'text.primary' }}>
+              <IconButton onClick={toggleAI} sx={{ color: isAIOpen ? 'var(--n-ink-46)' : 'text.primary' }}>
                 <AutoAwesomeIcon />
               </IconButton>
               <VersionIndicator />
               <SyncStatusIndicator onClick={() => setSyncDrawerOpen(true)} />
               <IconButton
                 onClick={() => { if (isVaultLocked) { setIsVaultModalOpen(true); } else { lockVault(); } }}
-                sx={{ color: isVaultLocked ? '#f87171' : '#4ade80' }}
+                sx={{ color: isVaultLocked ? 'var(--n-ink-340)' : 'var(--n-ink-388)' }}
                 title={isVaultLocked ? t('tooltip.vaultLocked') : t('tooltip.vaultUnlockedClickToLock')}
               >
                 {isVaultLocked ? <LockIcon /> : <LockOpenIcon />}
               </IconButton>
-              <IconButton onClick={toggleColorMode} sx={{ color: 'text.primary' }}>
-                {mode === 'dark' ? <LightModeIcon /> : <DarkModeIcon />}
-              </IconButton>
+              <ModeToggle />
               <DatabaseIndicator />
             </Box>
           </Toolbar>
@@ -426,7 +429,7 @@ function ResponsiveAppBar({ currentView = 'summary', onViewChange }: ResponsiveA
           '& .MuiDrawer-paper': {
             boxSizing: 'border-box',
             width: 250,
-            background: theme.palette.mode === 'dark' ? 'rgba(15, 23, 42, 0.9)' : 'rgba(255, 255, 255, 0.9)',
+            background: 'var(--n-fill-393)',
             backdropFilter: 'blur(12px)',
           },
         }}
@@ -444,7 +447,7 @@ function ResponsiveAppBar({ currentView = 'summary', onViewChange }: ResponsiveA
           '& .MuiDrawer-paper': {
             boxSizing: 'border-box',
             width: 220,
-            background: theme.palette.mode === 'dark' ? 'rgba(15, 23, 42, 0.4)' : 'rgba(255, 255, 255, 0.4)',
+            background: 'var(--n-fill-184)',
             backdropFilter: 'blur(10px)',
             borderRight: 'none',
             top: '48px', // Height of AppBar

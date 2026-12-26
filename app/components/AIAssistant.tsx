@@ -366,9 +366,9 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ screenContext }) => {
 
   const getStatusIcon = (status?: string) => {
     if (status === 'fetching') {
-      return <StorageIcon sx={{ fontSize: 16, color: 'white' }} />;
+      return <StorageIcon sx={{ fontSize: 16, color: 'var(--n-ink-1)' }} />;
     }
-    return <SmartToyIcon sx={{ fontSize: 16, color: 'white' }} />;
+    return <SmartToyIcon sx={{ fontSize: 16, color: 'var(--n-ink-1)' }} />;
   };
 
   // Render content
@@ -387,12 +387,10 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ screenContext }) => {
         paper: {
           sx: {
             width: isMobile ? '100%' : 400,
-            background: theme.palette.mode === 'dark'
-              ? 'rgba(15, 23, 42, 0.95)'
-              : 'rgba(255, 255, 255, 0.98)',
+            background: 'var(--n-fill-2)',
             backdropFilter: 'blur(12px)',
             borderLeft: `1px solid ${theme.palette.divider}`,
-            boxShadow: '-4px 0 20px rgba(0,0,0,0.1)'
+            boxShadow: 'var(--n-shadow-3)'
           }
         }
       }}
@@ -405,22 +403,20 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ screenContext }) => {
           display: 'flex',
           alignItems: 'center',
           gap: 1.5,
-          background: theme.palette.mode === 'dark'
-            ? 'rgba(99, 102, 241, 0.1)'
-            : 'rgba(99, 102, 241, 0.05)',
+          background: 'var(--n-fill-4)',
         }}
       >
         <Box sx={{
           width: 40,
           height: 40,
           borderRadius: '12px',
-          background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+          background: 'var(--n-grad-5)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          boxShadow: '0 4px 12px rgba(99, 102, 241, 0.2)'
+          boxShadow: 'var(--n-shadow-6)'
         }}>
-          <AutoAwesomeIcon sx={{ color: 'white', fontSize: 24 }} />
+          <AutoAwesomeIcon sx={{ color: 'var(--n-ink-1)', fontSize: 24 }} />
         </Box>
 
         <Box sx={{ flex: 1 }}>
@@ -545,15 +541,15 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ screenContext }) => {
                         sx={{
                           p: 1.5,
                           borderRadius: '10px',
-                          background: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.05)' : '#f8fafc',
+                          background: 'var(--n-fill-7)',
                           border: `1px solid ${theme.palette.divider}`,
                           cursor: 'pointer',
                           textAlign: 'left',
-                          fontSize: '0.85rem',
+                          fontSize: 'max(var(--n-font-min, 0px), 0.85rem)',
                           transition: 'all 0.2s',
                           '&:hover': {
                             borderColor: theme.palette.primary.main,
-                            background: theme.palette.mode === 'dark' ? 'rgba(99, 102, 241, 0.1)' : '#eff6ff',
+                            background: 'var(--n-fill-8)',
                             color: theme.palette.primary.main
                           }
                         }}
@@ -581,10 +577,10 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ screenContext }) => {
                         height: 28,
                         borderRadius: '8px',
                         background: message.role === 'user'
-                          ? 'linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%)'
+                          ? 'var(--n-grad-9)'
                           : message.status === 'error'
-                            ? 'linear-gradient(135deg, #ef4444 0%, #f87171 100%)'
-                            : 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+                            ? 'var(--n-grad-10)'
+                            : 'var(--n-grad-5)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -593,7 +589,7 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ screenContext }) => {
                       }}
                     >
                       {message.role === 'user' ? (
-                        <PersonIcon sx={{ fontSize: 16, color: 'white' }} />
+                        <PersonIcon sx={{ fontSize: 16, color: 'var(--n-ink-1)' }} />
                       ) : (
                         getStatusIcon(message.status)
                       )}
@@ -603,12 +599,12 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ screenContext }) => {
                         padding: '10px 14px',
                         borderRadius: message.role === 'user' ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
                         background: message.role === 'user'
-                          ? 'linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%)'
+                          ? 'var(--n-grad-9)'
                           : message.status === 'error'
-                            ? 'rgba(239, 68, 68, 0.1)'
-                            : (theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : '#f1f5f9'),
+                            ? 'var(--n-fill-11)'
+                            : ('var(--n-fill-12)'),
                         color: message.role === 'user'
-                          ? 'white'
+                          ? 'var(--n-ink-1)'
                           : message.status === 'error'
                             ? theme.palette.error.main
                             : theme.palette.text.primary,
@@ -629,7 +625,7 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ screenContext }) => {
                           </ReactMarkdown>
                         </Box>
                       ) : (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: theme.palette.text.secondary, fontSize: '0.8rem' }}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: theme.palette.text.secondary, fontSize: 'max(var(--n-font-min, 0px), 0.8rem)' }}>
                           <CircularProgress size={12} color="inherit" />
                           {currentStatus || t('chat.thinking')}
                         </span>
@@ -658,7 +654,7 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ screenContext }) => {
                   sx={{
                     '& .MuiOutlinedInput-root': {
                       borderRadius: '12px',
-                      backgroundColor: theme.palette.mode === 'dark' ? 'rgba(0,0,0,0.2)' : 'white'
+                      backgroundColor: 'var(--n-fill-13)'
                     }
                   }}
                 />
@@ -671,11 +667,11 @@ const AIAssistant: React.FC<AIAssistantProps> = ({ screenContext }) => {
                     borderRadius: '12px',
                     flexShrink: 0,
                     background: inputValue.trim() && !isLoading
-                      ? 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)'
+                      ? 'var(--n-grad-5)'
                       : theme.palette.action.disabledBackground,
-                    color: 'white',
+                    color: 'var(--n-ink-1)',
                     '&:hover': {
-                      background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
+                      background: 'var(--n-grad-14)',
                     }
                   }}
                 >

@@ -23,6 +23,7 @@ import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import CreditCardIcon from '@mui/icons-material/CreditCard';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import AccountCard from './AccountCard';
+import { useLayoutParts } from './layouts/registry';
 import SyncHistoryModal from './SyncHistoryModal';
 import { useNotification } from './NotificationContext';
 import { useView } from './Layout';
@@ -61,6 +62,9 @@ interface CardOwnership {
 
 const AccountsView: React.FC = () => {
     const theme = useTheme();
+    // a theme's layout may draw accounts as flat rows
+    const { AccountRow } = useLayoutParts();
+    const Account = AccountRow ?? AccountCard;
     const { t } = useTranslation('views');
     const { showNotification } = useNotification();
     const { setSyncDrawerOpen } = useView();
@@ -296,7 +300,7 @@ const AccountsView: React.FC = () => {
             <PageHeader
                 title={t('accounts.title')}
                 description={t('accounts.description')}
-                icon={<ManageAccountsIcon sx={{ fontSize: '32px', color: '#fff' }} />}
+                icon={<ManageAccountsIcon sx={{ fontSize: '32px', color: 'var(--n-ink-30)' }} />}
                 actions={
                     <Box sx={{ display: 'flex', gap: 1.5 }}>
                         <Button
@@ -308,9 +312,9 @@ const AccountsView: React.FC = () => {
                                 textTransform: 'none',
                                 borderColor: alpha(theme.palette.divider, 0.1),
                                 backdropFilter: 'blur(10px)',
-                                background: alpha('#fff', 0.05),
+                                background: 'var(--n-fill-22)',
                                 color: theme.palette.text.primary,
-                                '&:hover': { background: alpha('#fff', 0.1), borderColor: alpha(theme.palette.divider, 0.2) }
+                                '&:hover': { background: 'var(--n-fill-23)', borderColor: alpha(theme.palette.divider, 0.2) }
                             }}
                         >
                             {t('accounts.history')}
@@ -327,9 +331,9 @@ const AccountsView: React.FC = () => {
                                         textTransform: 'none',
                                         background: isVaultLocked
                                             ? alpha(theme.palette.text.disabled, 0.1)
-                                            : 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)',
-                                        boxShadow: isVaultLocked ? 'none' : '0 4px 15px rgba(99, 102, 241, 0.3)',
-                                        '&:hover': { background: isVaultLocked ? 'none' : 'linear-gradient(135deg, #4f46e5 0%, #9333ea 100%)' }
+                                            : 'var(--n-grad-43)',
+                                        boxShadow: isVaultLocked ? 'none' : 'var(--n-shadow-44)',
+                                        '&:hover': { background: isVaultLocked ? 'none' : 'var(--n-grad-45)' }
                                     }}
                                 >
                                     {t('accounts.addConnection')}
@@ -355,16 +359,16 @@ const AccountsView: React.FC = () => {
                                 }}>{t('accounts.bankAccounts')}</Typography>
                                 <Typography variant="body2" sx={{ color: 'text.secondary', ml: 1 }}>{bankAccounts.length}</Typography>
                             </Box>
-                            <Grid container spacing={3}>
+                            <Grid container spacing={AccountRow ? 0 : 3}>
                                 {bankAccounts.map(account => (
                                     <Grid
                                         key={account.id}
-                                        size={{
+                                        size={AccountRow ? 12 : {
                                             xs: 12,
                                             sm: 6,
                                             lg: 4
                                         }}>
-                                        <AccountCard
+                                        <Account
                                             account={account}
                                             isVaultLocked={isVaultLocked}
                                             onEdit={openEditModal}
@@ -390,22 +394,22 @@ const AccountsView: React.FC = () => {
                         {/* Credit Cards Section */}
                         <Box sx={{ mb: 6 }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
-                                <CreditCardIcon sx={{ color: '#8b5cf6' }} />
+                                <CreditCardIcon sx={{ color: 'var(--n-ink-46)' }} />
                                 <Typography variant="h5" sx={{
                                     fontWeight: 700
                                 }}>{t('accounts.creditCards')}</Typography>
                                 <Typography variant="body2" sx={{ color: 'text.secondary', ml: 1 }}>{creditAccounts.length}</Typography>
                             </Box>
-                            <Grid container spacing={3}>
+                            <Grid container spacing={AccountRow ? 0 : 3}>
                                 {creditAccounts.map(account => (
                                     <Grid
                                         key={account.id}
-                                        size={{
+                                        size={AccountRow ? 12 : {
                                             xs: 12,
                                             sm: 6,
                                             lg: 4
                                         }}>
-                                        <AccountCard
+                                        <Account
                                             account={account}
                                             isVaultLocked={isVaultLocked}
                                             ownedCards={cardOwnership.filter(co => co.credential_id === account.id)}
@@ -546,7 +550,7 @@ const AccountsView: React.FC = () => {
                         sx={{
                             borderRadius: '12px',
                             px: 4,
-                            background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)',
+                            background: 'var(--n-grad-43)',
                         }}
                     >
                         {isEditing ? t('accounts.actions.saveChanges') : t('accounts.actions.connect')}

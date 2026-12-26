@@ -1,13 +1,7 @@
 import React from 'react';
-import DesignSystemShowcase from '../components/DesignSystemShowcase';
-import Layout from '../components/Layout';
+import DesignPreview from '../components/design/DesignPreview';
 
-const DesignPage = () => {
-    return (
-        <Layout>
-            <DesignSystemShowcase />
-        </Layout>
-    );
-};
+// No Layout: the page shows made-up data and needs no database or vault.
+const DesignPage = () => <DesignPreview />;
 
 export default DesignPage;

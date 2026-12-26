@@ -10,7 +10,6 @@ import {
   styled,
   Typography,
   useTheme,
-  alpha
 } from '@mui/material';
 import Table from './Table';
 import CreditCardIcon from '@mui/icons-material/CreditCard';
@@ -153,7 +152,7 @@ export const CardVendorIcon: React.FC<{ vendor: string | null; size?: number }> 
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.9)' : 'white',
+        backgroundColor: 'var(--n-fill-83)',
         borderRadius: '8px',
         padding: '4px',
         boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)',
@@ -395,7 +394,7 @@ export default function CardVendorsModal({ open, onClose }: CardVendorsModalProp
       id: 'card',
       label: t('misc:cardVendors.columns.card'),
       format: (_: unknown, card: CardData) => (
-        <CardChip>
+        <CardChip className="n-card-chip">
           <CardVendorIcon vendor={card.card_vendor} size={28} />
           •••• {card.last4_digits}
         </CardChip>
@@ -405,7 +404,7 @@ export default function CardVendorsModal({ open, onClose }: CardVendorsModalProp
       id: 'transactions',
       label: t('misc:cardVendors.columns.transactions'),
       format: (_: unknown, card: CardData) => (
-        <Typography
+        <Typography className="n-count-chip"
           sx={{
             backgroundColor: 'rgba(99, 102, 241, 0.1)',
             color: 'var(--n-primary-500)',
@@ -703,9 +702,7 @@ export default function CardVendorsModal({ open, onClose }: CardVendorsModalProp
 
           paper: {
             style: {
-              background: theme.palette.mode === 'dark'
-                ? `linear-gradient(135deg, ${alpha(theme.palette.background.paper, 0.98)} 0%, ${alpha(theme.palette.background.default, 0.98)} 100%)`
-                : 'linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.98) 100%)',
+              background: 'var(--n-grad-84)',
               backdropFilter: 'blur(20px)',
               borderRadius: '28px',
               boxShadow: '0 24px 64px rgba(0, 0, 0, 0.15)',
@@ -735,9 +732,7 @@ export default function CardVendorsModal({ open, onClose }: CardVendorsModalProp
                 overflow: 'hidden',
                 border: `1px solid ${theme.palette.divider}`,
                 boxShadow: '0 2px 12px rgba(0, 0, 0, 0.04)',
-                background: theme.palette.mode === 'dark'
-                  ? `linear-gradient(135deg, ${alpha(theme.palette.background.paper, 0.95)} 0%, ${alpha(theme.palette.background.default, 0.95)} 100%)`
-                  : 'linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.95) 100%)',
+                background: 'var(--n-grad-85)',
                 backdropFilter: 'blur(10px)',
               }}
             >
@@ -749,17 +744,17 @@ export default function CardVendorsModal({ open, onClose }: CardVendorsModalProp
                 mobileCardRenderer={(card: CardData) => (
                   <Box>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                      <CardChip sx={{ padding: '4px 12px', fontSize: '14px', minWidth: 'auto' }}>
+                      <CardChip className="n-card-chip" sx={{ padding: '4px 12px', fontSize: '14px', minWidth: 'auto' }}>
                         <CardVendorIcon vendor={card.card_vendor} size={20} />
                         •••• {card.last4_digits}
                       </CardChip>
-                      <Typography
+                      <Typography className="n-count-chip"
                         sx={{
                           backgroundColor: 'rgba(99, 102, 241, 0.1)',
                           color: 'var(--n-primary-500)',
                           padding: '2px 8px',
                           borderRadius: '12px',
-                          fontSize: '12px',
+                          fontSize: 'max(var(--n-font-min, 0px), 12px)',
                           fontWeight: 500,
                         }}
                       >

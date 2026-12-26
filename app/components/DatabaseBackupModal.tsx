@@ -45,14 +45,14 @@ interface ImportResult {
 
 const StyledDialog = styled(Dialog)(({ theme }) => ({
   '& .MuiDialog-paper': {
-    background: theme.palette.mode === 'dark'
-      ? 'linear-gradient(135deg, var(--modal-backdrop) 0%, var(--modal-backdrop-alt) 100%)'
-      : 'linear-gradient(135deg, var(--modal-backdrop) 0%, var(--modal-backdrop-alt) 100%)',
+    background: 'var(--n-grad-151)',
     backdropFilter: 'blur(20px)',
     border: `1px solid ${theme.palette.divider}`,
     borderRadius: '16px',
     color: theme.palette.text.primary,
-    minWidth: '500px'
+    // 500px is wider than a phone
+    minWidth: 0,
+    [theme.breakpoints.up('sm')]: { minWidth: '500px' }
   }
 }));
 
@@ -256,10 +256,10 @@ const DatabaseBackupModal: React.FC<DatabaseBackupModalProps> = ({ open, onClose
               onClick={handleExport}
               disabled={exporting || importing}
               sx={{
-                background: 'linear-gradient(135deg, var(--status-success) 0%, #16a34a 100%)',
-                color: '#fff',
+                background: 'var(--n-grad-152)',
+                color: 'var(--n-ink-30)',
                 '&:hover': {
-                  background: 'linear-gradient(135deg, #16a34a 0%, #15803d 100%)',
+                  background: 'var(--n-grad-153)',
                 }
               }}
             >
@@ -372,10 +372,10 @@ const DatabaseBackupModal: React.FC<DatabaseBackupModalProps> = ({ open, onClose
               disabled={!selectedFile || importing || exporting}
               sx={{
                 mt: 2,
-                background: 'linear-gradient(135deg, var(--status-info) 0%, #3b82f6 100%)',
-                color: '#fff',
+                background: 'var(--n-grad-154)',
+                color: 'var(--n-ink-30)',
                 '&:hover': {
-                  background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+                  background: 'var(--n-grad-95)',
                 }
               }}
             >

@@ -83,9 +83,9 @@ const RecentTransactionsModule: React.FC = () => {
     };
 
     return (
-        <Box sx={{
+        <Box className="n-panel" sx={{
             height: '100%',
-            background: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.4)' : 'rgba(255, 255, 255, 0.95)',
+            background: 'var(--n-fill-48)',
             backdropFilter: 'blur(8px)',
             borderRadius: '20px',
             border: `1px solid ${theme.palette.divider}`,
@@ -99,11 +99,11 @@ const RecentTransactionsModule: React.FC = () => {
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 borderBottom: `1px solid ${theme.palette.divider}`,
-                bgcolor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.02)' : 'rgba(0, 0, 0, 0.01)',
+                bgcolor: 'var(--n-fill-237)',
             }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <ReceiptLongIcon sx={{ color: 'primary.main', fontSize: 20 }} />
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.8rem' }}>{t('recentTransactions.title')}</Typography>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: 'max(var(--n-font-min, 0px), 0.8rem)' }}>{t('recentTransactions.title')}</Typography>
                 </Box>
                 {transactions.length > 0 && (
                     <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
@@ -120,11 +120,11 @@ const RecentTransactionsModule: React.FC = () => {
                     '&::-webkit-scrollbar': { width: '6px' },
                     '&::-webkit-scrollbar-track': { background: 'transparent' },
                     '&::-webkit-scrollbar-thumb': {
-                        background: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)',
+                        background: 'var(--n-fill-201)',
                         borderRadius: '10px'
                     },
                     '&:hover::-webkit-scrollbar-thumb': {
-                        background: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.1)'
+                        background: 'var(--n-fill-238)'
                     }
                 }}>
                 {loading && page === 0 ? (

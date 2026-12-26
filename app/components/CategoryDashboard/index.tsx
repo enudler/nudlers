@@ -122,7 +122,7 @@ const CategoryDashboard: React.FC = () => {
         <PageHeader
           title={t('transactions.title')}
           description={t('transactions.description')}
-          icon={<TableChartIcon sx={{ fontSize: '32px', color: '#ffffff' }} />}
+          icon={<TableChartIcon sx={{ fontSize: '32px', color: 'var(--n-ink-47)' }} />}
           showDateSelectors={true}
           dateRangeMode={dateRangeMode}
           onDateRangeModeChange={handleDateRangeModeChange}
@@ -149,14 +149,14 @@ const CategoryDashboard: React.FC = () => {
               <IconButton
                 onClick={() => setFavoritesOnly(!favoritesOnly)}
                 sx={{
-                  color: favoritesOnly ? '#facc15' : 'text.disabled',
-                  background: favoritesOnly ? 'rgba(250, 204, 21, 0.1)' : 'transparent',
-                  border: favoritesOnly ? '1px solid #facc15' : '1px solid transparent',
+                  color: favoritesOnly ? 'var(--n-ink-121)' : 'text.disabled',
+                  background: favoritesOnly ? 'var(--n-fill-122)' : 'transparent',
+                  border: favoritesOnly ? '1px solid var(--n-line-123)' : '1px solid transparent',
                   borderRadius: '12px',
                   width: 40,
                   height: 40,
                   '&:hover': {
-                    background: favoritesOnly ? 'rgba(250, 204, 21, 0.2)' : 'rgba(0,0,0,0.05)'
+                    background: favoritesOnly ? 'var(--n-fill-124)' : 'var(--n-fill-125)'
                   }
                 }}
               >
@@ -168,27 +168,27 @@ const CategoryDashboard: React.FC = () => {
 
         <Box
           onScroll={handleScroll}
-          sx={{
-            background: theme.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.4)' : 'rgba(255, 255, 255, 0.95)',
+          className="n-panel n-view-body" sx={{
+            background: 'var(--n-fill-48)',
             backdropFilter: 'blur(20px)',
             borderRadius: { xs: '20px', md: '32px' },
             padding: { xs: '12px', md: '32px' },
             marginTop: '24px',
             border: `1px solid ${theme.palette.divider}`,
-            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.04)',
+            boxShadow: 'var(--n-shadow-49)',
             overflowX: 'auto',
             maxHeight: '80vh',
             overflowY: 'auto',
             '&::-webkit-scrollbar': { width: '8px' },
             '&::-webkit-scrollbar-track': { background: 'transparent' },
             '&::-webkit-scrollbar-thumb': {
-              background: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
+              background: 'var(--n-fill-50)',
               borderRadius: '10px',
               border: '2px solid transparent',
               backgroundClip: 'content-box'
             },
             '&:hover::-webkit-scrollbar-thumb': {
-              background: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.2)',
+              background: 'var(--n-fill-51)',
               backgroundClip: 'content-box'
             }
           }}>
@@ -224,7 +224,7 @@ const CategoryDashboard: React.FC = () => {
             open={isModalOpen}
             onClose={() => setIsModalOpen(false)}
             data={modalData}
-            color={categoryColors[modalData?.type || 'expense'] || '#94a3b8'}
+            color={categoryColors[modalData?.type || 'expense'] || 'var(--n-ink-87)'}
             setModalData={setModalData}
             currentMonth={`${selectedYear}-${selectedMonth}`}
           />

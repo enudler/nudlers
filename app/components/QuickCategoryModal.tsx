@@ -23,7 +23,6 @@ import {
   TableRow,
   Paper,
   useTheme,
-  alpha
 } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
 import SkipNextIcon from '@mui/icons-material/SkipNext';
@@ -258,12 +257,12 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
       slotProps={{
         paper: {
           style: {
-            backgroundColor: theme.palette.mode === 'dark' ? theme.palette.background.paper : '#ffffff',
+            backgroundColor: 'var(--n-fill-226)',
             borderRadius: '24px',
-            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
+            boxShadow: 'var(--n-shadow-90)',
             minHeight: '600px',
             maxHeight: '90vh',
-            backgroundImage: theme.palette.mode === 'dark' ? 'linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05))' : 'none',
+            backgroundImage: 'var(--n-grad-227)',
           }
         }
       }}
@@ -277,7 +276,7 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
                 label={t('misc:quickCategory.remaining', { count: remaining })}
                 size="small"
                 sx={{
-                  backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                  backgroundColor: 'var(--n-fill-55)',
                   color: 'var(--n-info)',
                   fontWeight: 600
                 }}
@@ -293,7 +292,7 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
           value={progress}
           sx={{
             height: 4,
-            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+            backgroundColor: 'var(--n-fill-55)',
             '& .MuiLinearProgress-bar': {
               backgroundColor: 'var(--n-info)'
             }
@@ -333,7 +332,7 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
               textAlign: 'center'
             }}
           >
-            <CheckIcon sx={{ fontSize: 64, color: '#22c55e', marginBottom: 2 }} />
+            <CheckIcon sx={{ fontSize: 64, color: 'var(--n-ink-101)', marginBottom: 2 }} />
             <Typography variant="h5" sx={{ fontWeight: 600, marginBottom: 1 }}>
               {t('misc:quickCategory.allDone')}
             </Typography>
@@ -357,7 +356,7 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
               textAlign: 'center'
             }}
           >
-            <CheckIcon sx={{ fontSize: 64, color: '#22c55e', marginBottom: 2 }} />
+            <CheckIcon sx={{ fontSize: 64, color: 'var(--n-ink-101)', marginBottom: 2 }} />
             <Typography variant="h5" sx={{ fontWeight: 600, marginBottom: 1 }}>
               {t('misc:quickCategory.sessionComplete')}
             </Typography>
@@ -370,7 +369,7 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
             {/* Current Description Card */}
             <Box
               sx={{
-                backgroundColor: theme.palette.mode === 'dark' ? alpha(theme.palette.background.default, 0.5) : '#f8fafc',
+                backgroundColor: 'var(--n-fill-228)',
                 borderRadius: '16px',
                 padding: '24px',
                 marginBottom: '24px',
@@ -386,7 +385,7 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    backgroundColor: theme.palette.mode === 'dark' ? 'rgba(0, 0, 0, 0.7)' : 'rgba(255, 255, 255, 0.8)',
+                    backgroundColor: 'var(--n-fill-229)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -414,7 +413,7 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
                     label={t('misc:quickCategory.transactionsChip', { count: currentDescription.count })}
                     size="small"
                     sx={{
-                      backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                      backgroundColor: 'var(--n-fill-55)',
                       color: 'var(--n-info)',
                       fontWeight: 600
                     }}
@@ -423,7 +422,7 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
                     label={formatCurrency(currentDescription.totalAmount)}
                     size="small"
                     sx={{
-                      backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                      backgroundColor: 'var(--n-fill-11)',
                       color: 'var(--n-error)',
                       fontWeight: 600
                     }}
@@ -444,41 +443,41 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
                     boxShadow: 'none',
                     border: `1px solid ${theme.palette.divider}`,
                     borderRadius: '8px',
-                    backgroundColor: theme.palette.mode === 'dark' ? 'transparent' : '#fff'
+                    backgroundColor: 'var(--n-fill-230)'
                   }}
                 >
                   <Table size="small" stickyHeader>
                     <TableHead>
                       <TableRow>
-                        <TableCell sx={{ fontWeight: 600, backgroundColor: theme.palette.mode === 'dark' ? alpha(theme.palette.common.white, 0.05) : '#f1f5f9', color: theme.palette.text.secondary }}>{t('misc:quickCategory.table.date')}</TableCell>
-                        <TableCell sx={{ fontWeight: 600, backgroundColor: theme.palette.mode === 'dark' ? alpha(theme.palette.common.white, 0.05) : '#f1f5f9', color: theme.palette.text.secondary }}>{t('misc:quickCategory.table.amount')}</TableCell>
-                        <TableCell sx={{ fontWeight: 600, backgroundColor: theme.palette.mode === 'dark' ? alpha(theme.palette.common.white, 0.05) : '#f1f5f9', color: theme.palette.text.secondary }}>{t('misc:quickCategory.table.card')}</TableCell>
-                        <TableCell sx={{ fontWeight: 600, backgroundColor: theme.palette.mode === 'dark' ? alpha(theme.palette.common.white, 0.05) : '#f1f5f9', color: theme.palette.text.secondary }}>{t('misc:quickCategory.table.details')}</TableCell>
+                        <TableCell sx={{ fontWeight: 600, backgroundColor: 'var(--n-fill-12)', color: theme.palette.text.secondary }}>{t('misc:quickCategory.table.date')}</TableCell>
+                        <TableCell sx={{ fontWeight: 600, backgroundColor: 'var(--n-fill-12)', color: theme.palette.text.secondary }}>{t('misc:quickCategory.table.amount')}</TableCell>
+                        <TableCell sx={{ fontWeight: 600, backgroundColor: 'var(--n-fill-12)', color: theme.palette.text.secondary }}>{t('misc:quickCategory.table.card')}</TableCell>
+                        <TableCell sx={{ fontWeight: 600, backgroundColor: 'var(--n-fill-12)', color: theme.palette.text.secondary }}>{t('misc:quickCategory.table.details')}</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
                       {transactions.map((tx, idx) => (
-                        <TableRow key={idx} sx={{ '&:hover': { backgroundColor: theme.palette.mode === 'dark' ? alpha(theme.palette.primary.main, 0.1) : 'rgba(59, 130, 246, 0.05)' } }}>
-                          <TableCell sx={{ color: theme.palette.text.secondary, fontSize: '13px' }}>
+                        <TableRow key={idx} sx={{ '&:hover': { backgroundColor: 'var(--n-fill-231)' } }}>
+                          <TableCell sx={{ color: theme.palette.text.secondary, fontSize: 'max(var(--n-font-min, 0px), 13px)' }}>
                             {formatDate(tx.date)}
                           </TableCell>
-                          <TableCell sx={{ color: tx.price < 0 ? 'var(--n-error)' : '#22c55e', fontWeight: 600, fontSize: '13px' }}>
+                          <TableCell sx={{ color: tx.price < 0 ? 'var(--n-error)' : 'var(--n-ink-101)', fontWeight: 600, fontSize: 'max(var(--n-font-min, 0px), 13px)' }}>
                             {formatCurrency(Math.abs(tx.price))}
                           </TableCell>
-                          <TableCell sx={{ color: theme.palette.text.secondary, fontSize: '13px' }}>
+                          <TableCell sx={{ color: theme.palette.text.secondary, fontSize: 'max(var(--n-font-min, 0px), 13px)' }}>
                             {tx.vendor_nickname || tx.vendor}
                             {tx.card6_digits && ` (${tx.card6_digits.slice(-4)})`}
                           </TableCell>
-                          <TableCell sx={{ color: theme.palette.text.secondary, fontSize: '13px' }}>
+                          <TableCell sx={{ color: theme.palette.text.secondary, fontSize: 'max(var(--n-font-min, 0px), 13px)' }}>
                             {tx.installments_total && tx.installments_total > 1 && (
                               <Chip
                                 label={`${tx.installments_number}/${tx.installments_total}`}
                                 size="small"
                                 sx={{
                                   height: '20px',
-                                  fontSize: '11px',
-                                  backgroundColor: 'rgba(139, 92, 246, 0.1)',
-                                  color: '#8b5cf6'
+                                  fontSize: 'max(var(--n-font-min, 0px), 11px)',
+                                  backgroundColor: 'var(--n-fill-232)',
+                                  color: 'var(--n-ink-46)'
                                 }}
                               />
                             )}
@@ -488,9 +487,9 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
                                 size="small"
                                 sx={{
                                   height: '20px',
-                                  fontSize: '11px',
+                                  fontSize: 'max(var(--n-font-min, 0px), 11px)',
                                   marginLeft: tx.installments_total && tx.installments_total > 1 ? '4px' : 0,
-                                  backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                                  backgroundColor: 'var(--n-fill-233)',
                                   color: 'var(--n-warning)'
                                 }}
                               />
@@ -519,7 +518,7 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
                   textTransform: 'none',
                   fontWeight: 500,
                   '&:hover': {
-                    backgroundColor: 'rgba(100, 116, 139, 0.1)'
+                    backgroundColor: 'var(--n-fill-234)'
                   }
                 }}
               >
@@ -552,7 +551,7 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
                   disabled={isSaving}
                   sx={{
                     backgroundColor: categoryColors[category] || 'var(--n-info)',
-                    color: '#fff',
+                    color: 'var(--n-ink-30)',
                     textTransform: 'none',
                     fontWeight: 600,
                     padding: '10px 20px',
@@ -564,7 +563,7 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
                       backgroundColor: categoryColors[category] || 'var(--n-info)',
                       filter: 'brightness(1.1)',
                       transform: 'translateY(-2px)',
-                      boxShadow: `0 4px 12px ${categoryColors[category] || 'var(--n-info)'}40`
+                      boxShadow: `0 4px 12px color-mix(in srgb, ${categoryColors[category] || 'var(--n-info)'} 25.1%, transparent)`
                     },
                     '&:active': {
                       transform: 'translateY(0)'
@@ -600,16 +599,16 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
                     minWidth: '200px',
                     '& .MuiOutlinedInput-root': {
                       borderRadius: '12px',
-                      backgroundColor: theme.palette.mode === 'dark' ? theme.palette.background.default : '#fff',
+                      backgroundColor: 'var(--n-fill-235)',
                       '& fieldset': {
-                        borderColor: '#22c55e',
+                        borderColor: 'var(--n-line-106)',
                         borderWidth: '2px'
                       },
                       '&:hover fieldset': {
-                        borderColor: '#16a34a'
+                        borderColor: 'var(--n-line-236)'
                       },
                       '&.Mui-focused fieldset': {
-                        borderColor: '#22c55e'
+                        borderColor: 'var(--n-line-106)'
                       }
                     }
                   }}
@@ -621,7 +620,7 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
                             size="small"
                             onClick={handleAddNewCategory}
                             disabled={!newCategoryInput.trim() || isSaving}
-                            sx={{ color: '#22c55e' }}
+                            sx={{ color: 'var(--n-ink-101)' }}
                           >
                             <CheckIcon fontSize="small" />
                           </IconButton>
@@ -637,8 +636,8 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
                   startIcon={<AddIcon />}
                   sx={{
                     backgroundColor: 'transparent',
-                    color: '#22c55e',
-                    border: '2px dashed #22c55e',
+                    color: 'var(--n-ink-101)',
+                    border: '2px dashed var(--n-line-106)',
                     textTransform: 'none',
                     fontWeight: 600,
                     padding: '8px 16px',
@@ -647,8 +646,8 @@ const QuickCategoryModal: React.FC<QuickCategoryModalProps> = ({
                     minWidth: 'auto',
                     transition: 'all 0.2s ease-in-out',
                     '&:hover': {
-                      backgroundColor: 'rgba(34, 197, 94, 0.1)',
-                      borderColor: '#16a34a',
+                      backgroundColor: 'var(--n-fill-80)',
+                      borderColor: 'var(--n-line-236)',
                       transform: 'translateY(-2px)'
                     },
                     '&:disabled': {

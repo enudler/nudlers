@@ -172,5 +172,12 @@
   "validation": {
     "range": "Enter a whole number from {{min}} to {{max}}",
     "min": "Enter a whole number, {{min}} or more"
+  },
+  "theme": {
+    "section": "Theme",
+    "classic": "Classic",
+    "departures": "Departures",
+    "sample": "Rent (sample)",
+    "budget": "Budget used"
   }
 }
