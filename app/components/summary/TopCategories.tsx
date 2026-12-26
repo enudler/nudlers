@@ -14,7 +14,7 @@ const TopCategories: React.FC<{ categories: CategoryTotal[] }> = ({ categories }
         <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0 }}>
             {categories.map((c) => (
                 <Box component="li" key={c.name} sx={{ paddingBlock: '8px', borderBottom: '1px solid', borderColor: 'divider' }}>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2 }}>
+                    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 120px', alignItems: 'baseline', gap: 2 }}>
                         <span>{c.name}</span>
                         <Box component="span" className="n-figure" sx={{ fontSize: '24px' }}><div className="n-amount">{money(c.total, tag, false, 2)}</div></Box>
                     </Box>

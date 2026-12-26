@@ -16,7 +16,7 @@ const WentOutList: React.FC<{ rows: SpentRow[] }> = ({ rows }) => {
     return (
         <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0 }}>
             {rows.map((tx, index) => (
-                <Box component="li" key={`${tx.date}-${index}`} sx={{ ...row, gridTemplateColumns: '3.5em minmax(0, 1fr) auto' }}>
+                <Box component="li" key={`${tx.date}-${index}`} sx={{ ...row, gridTemplateColumns: '3.5em minmax(0, 1fr) 120px' }}>
                     <Box component="span" className="n-figure" dir="ltr" sx={{ fontSize: '22px' }}>
                         {new Date(tx.date).toLocaleDateString(tag, { day: '2-digit', month: '2-digit' })}
                     </Box>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Box, CircularProgress, IconButton, TextField, ToggleButton, ToggleButtonGroup, Tooltip } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import SearchIcon from '@mui/icons-material/Search';
@@ -20,6 +20,10 @@ const PlainHeader: React.FC<PageHeaderProps> = ({
     const tag = locale === 'he' ? 'he-IL' : 'en-US';
     const day = (date: string) => new Date(date).toLocaleDateString(tag, { day: 'numeric', month: 'short' });
     const custom = dateRangeMode === 'custom';
+    // on a phone the search field would add a fourth row, so it waits behind its icon
+    const [searching, setSearching] = useState(false);
+    const searchable = Boolean(showSearch && onSearchSubmit);
+    const searchShown = searching || Boolean(searchQuery);
 
     return (
         <Box component="header" sx={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingBlock: '8px', paddingInline: 'var(--n-edge, 16px)', marginBottom: '8px', borderBottom: '1px solid', borderColor: 'divider' }}>
@@ -31,6 +35,11 @@ const PlainHeader: React.FC<PageHeaderProps> = ({
                     )}
                 </Box>
                 {stats}
+                {searchable && (
+                    <IconButton aria-label={t('search')} aria-expanded={searchShown} onClick={() => setSearching(!searching)} sx={{ display: { sm: 'none' } }}>
+                        <SearchIcon />
+                    </IconButton>
+                )}
                 {onRefresh && (
                     <Tooltip title={t('refresh')}>
                         <IconButton aria-label={t('refresh')} onClick={onRefresh}><RefreshIcon /></IconButton>
@@ -57,14 +66,14 @@ const PlainHeader: React.FC<PageHeaderProps> = ({
                     </Box>
                 )}
                 {showDateSelectors && custom && onCustomStartDateChange && onCustomEndDateChange && (
-                    <Box sx={{ display: 'flex', gap: 1 }}>
+                    <Box sx={{ display: 'flex', gap: 1, flex: '1 1 240px', maxWidth: 360, '& .MuiTextField-root': { flex: 1, minWidth: 0 }, '& .MuiInputBase-root': { minHeight: 44 } }}>
                         <TextField type="date" size="small" value={customStartDate} onChange={(e) => onCustomStartDateChange(e.target.value)} />
                         <TextField type="date" size="small" value={customEndDate} onChange={(e) => onCustomEndDateChange(e.target.value)} />
                     </Box>
                 )}
                 {actions || extraControls}
                 {showSearch && onSearchSubmit && (
-                    <Box component="form" onSubmit={onSearchSubmit} sx={{ display: 'flex', gap: 1, flex: '1 1 200px', maxWidth: 320 }}>
+                    <Box component="form" onSubmit={onSearchSubmit} sx={{ display: { xs: searchShown ? 'flex' : 'none', sm: 'flex' }, gap: 1, flex: '1 1 200px', maxWidth: 320 }}>
                         <TextField size="small" fullWidth placeholder={t('search')} value={searchQuery ?? ''} onChange={(e) => onSearchQueryChange?.(e.target.value)} />
                         <IconButton type="submit" aria-label={t('search')} disabled={isSearching}>
                             {isSearching ? <CircularProgress size={18} /> : <SearchIcon />}

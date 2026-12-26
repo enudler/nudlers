@@ -60,7 +60,9 @@ const StyledDialog = styled(Dialog)(({ theme }) => ({
     border: `1px solid ${'var(--n-line-313)'}`,
     borderRadius: '16px',
     color: theme.palette.text.primary,
-    minWidth: '500px',
+    // 500px is wider than a phone
+    minWidth: 0,
+    [theme.breakpoints.up('sm')]: { minWidth: '500px' },
     maxHeight: '90vh',
     boxShadow: 'var(--n-shadow-314)',
   }
