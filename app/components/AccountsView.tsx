@@ -23,6 +23,7 @@ import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import CreditCardIcon from '@mui/icons-material/CreditCard';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import AccountCard from './AccountCard';
+import { useLayoutParts } from './layouts/registry';
 import SyncHistoryModal from './SyncHistoryModal';
 import { useNotification } from './NotificationContext';
 import { useView } from './Layout';
@@ -61,6 +62,9 @@ interface CardOwnership {
 
 const AccountsView: React.FC = () => {
     const theme = useTheme();
+    // a theme's layout may draw accounts as flat rows
+    const { AccountRow } = useLayoutParts();
+    const Account = AccountRow ?? AccountCard;
     const { t } = useTranslation('views');
     const { showNotification } = useNotification();
     const { setSyncDrawerOpen } = useView();
@@ -355,16 +359,16 @@ const AccountsView: React.FC = () => {
                                 }}>{t('accounts.bankAccounts')}</Typography>
                                 <Typography variant="body2" sx={{ color: 'text.secondary', ml: 1 }}>{bankAccounts.length}</Typography>
                             </Box>
-                            <Grid container spacing={3}>
+                            <Grid container spacing={AccountRow ? 0 : 3}>
                                 {bankAccounts.map(account => (
                                     <Grid
                                         key={account.id}
-                                        size={{
+                                        size={AccountRow ? 12 : {
                                             xs: 12,
                                             sm: 6,
                                             lg: 4
                                         }}>
-                                        <AccountCard
+                                        <Account
                                             account={account}
                                             isVaultLocked={isVaultLocked}
                                             onEdit={openEditModal}
@@ -396,16 +400,16 @@ const AccountsView: React.FC = () => {
                                 }}>{t('accounts.creditCards')}</Typography>
                                 <Typography variant="body2" sx={{ color: 'text.secondary', ml: 1 }}>{creditAccounts.length}</Typography>
                             </Box>
-                            <Grid container spacing={3}>
+                            <Grid container spacing={AccountRow ? 0 : 3}>
                                 {creditAccounts.map(account => (
                                     <Grid
                                         key={account.id}
-                                        size={{
+                                        size={AccountRow ? 12 : {
                                             xs: 12,
                                             sm: 6,
                                             lg: 4
                                         }}>
-                                        <AccountCard
+                                        <Account
                                             account={account}
                                             isVaultLocked={isVaultLocked}
                                             ownedCards={cardOwnership.filter(co => co.credential_id === account.id)}

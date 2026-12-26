@@ -985,6 +985,39 @@ const MonthlySummary: React.FC = () => {
     }
   }, [selectedMonth, selectedYear, dateRangeMode, customStartDate, customEndDate, localeTag, t]);
 
+  const header = (
+    <PageHeader
+      title={t('summary.title')}
+      description={
+        dateRangeMode === 'custom' && customStartDate && customEndDate
+          ? `${new Date(customStartDate).toLocaleDateString(localeTag, { month: 'short', day: 'numeric' })} - ${new Date(customEndDate).toLocaleDateString(localeTag, { month: 'short', day: 'numeric', year: 'numeric' })}`
+          : (selectedMonth && selectedYear
+            ? t('summary.descriptionForMonth', {
+                month: new Date(parseInt(selectedYear), parseInt(selectedMonth) - 1, 1).toLocaleDateString(localeTag, { month: 'long', year: 'numeric' })
+              })
+            : t('summary.descriptionTrack'))
+      }
+      icon={<SummarizeIcon sx={{ fontSize: '32px', color: 'var(--n-ink-47)' }} />}
+
+      showDateSelectors={true}
+      dateRangeMode={dateRangeMode}
+      onDateRangeModeChange={handleDateRangeModeChange}
+      selectedYear={selectedYear}
+      onYearChange={handleYearChange}
+      selectedMonth={selectedMonth}
+      onMonthChange={handleMonthChange}
+      uniqueYears={uniqueYears}
+      uniqueMonths={uniqueMonths}
+      customStartDate={customStartDate}
+      onCustomStartDateChange={(val) => handleCustomDateChange('start', val)}
+      customEndDate={customEndDate}
+      onCustomEndDateChange={(val) => handleCustomDateChange('end', val)}
+      onRefresh={() => { setRefreshKey((k) => k + 1); handleRefresh(); }}
+      startDate={startDate}
+      endDate={endDate}
+    />
+  );
+
   if (error) {
     return (
       <div style={{
@@ -1006,7 +1039,7 @@ const MonthlySummary: React.FC = () => {
     }}>
       {/* Background elements removed - handled by Layout.tsx */}
       {/* Main content container */}
-      <Box sx={{
+      <Box className="n-summary" sx={{
         padding: { xs: '12px 8px', sm: '16px 12px', md: '24px 16px' },
         maxWidth: '1440px',
         margin: '0 auto',
@@ -1014,45 +1047,14 @@ const MonthlySummary: React.FC = () => {
         zIndex: 1,
         color: theme.palette.text.primary
       }}>
-        <PageHeader
-          title={t('summary.title')}
-          description={
-            dateRangeMode === 'custom' && customStartDate && customEndDate
-              ? `${new Date(customStartDate).toLocaleDateString(localeTag, { month: 'short', day: 'numeric' })} - ${new Date(customEndDate).toLocaleDateString(localeTag, { month: 'short', day: 'numeric', year: 'numeric' })}`
-              : (selectedMonth && selectedYear
-                ? t('summary.descriptionForMonth', {
-                    month: new Date(parseInt(selectedYear), parseInt(selectedMonth) - 1, 1).toLocaleDateString(localeTag, { month: 'long', year: 'numeric' })
-                  })
-                : t('summary.descriptionTrack'))
-          }
-          icon={<SummarizeIcon sx={{ fontSize: '32px', color: 'var(--n-ink-47)' }} />}
-
-          showDateSelectors={true}
-          dateRangeMode={dateRangeMode}
-          onDateRangeModeChange={handleDateRangeModeChange}
-          selectedYear={selectedYear}
-          onYearChange={handleYearChange}
-          selectedMonth={selectedMonth}
-          onMonthChange={handleMonthChange}
-          uniqueYears={uniqueYears}
-          uniqueMonths={uniqueMonths}
-          customStartDate={customStartDate}
-          onCustomStartDateChange={(val) => handleCustomDateChange('start', val)}
-          customEndDate={customEndDate}
-          onCustomEndDateChange={(val) => handleCustomDateChange('end', val)}
-          onRefresh={() => { setRefreshKey((k) => k + 1); handleRefresh(); }}
-          startDate={startDate}
-          endDate={endDate}
-        />
-
-
-        {layout.SummaryHead && (
+        {layout.SummaryHead ? (
           <layout.SummaryHead
             period={{ startDate, endDate, billingCycle }}
             refreshKey={refreshKey}
             onOpenView={setCurrentView}
+            header={header}
           />
-        )}
+        ) : header}
 
         {loading ? (
           <div style={{
@@ -1067,7 +1069,7 @@ const MonthlySummary: React.FC = () => {
           <>
             {/* Summary Cards Section */}
             {/* Unified Summary Hero Card */}
-            <Box sx={{
+            <Box className="n-section n-panel" sx={{
               margin: { xs: '12px 4px', md: '0 16px 24px' },
               padding: { xs: '16px', md: '20px' },
               borderRadius: '24px',
@@ -1082,6 +1084,7 @@ const MonthlySummary: React.FC = () => {
               {/* Left Section: Total Summary */}
               <Box
                 onClick={handleAllTransactionsClick}
+                className="n-flush"
                 sx={{
                   flex: '0 0 auto',
                   minWidth: { lg: '240px' },
@@ -1253,6 +1256,7 @@ const MonthlySummary: React.FC = () => {
 
                       const BankContent = (
                         <Box
+                          className="n-row"
                           key={bank.bank_account_id ? `cc-id-${bank.bank_account_id}` : `cc-nick-${bank.bank_account_nickname}`}
                           sx={{
                             p: 0,
@@ -1283,6 +1287,7 @@ const MonthlySummary: React.FC = () => {
 
                             return (
                               <Box
+                                className="n-flush"
                                 onClick={hasBalance ? () => handleBankCCClick(bank) : undefined}
                                 sx={{
                                   p: 1.5,
@@ -1351,7 +1356,7 @@ const MonthlySummary: React.FC = () => {
                           })()}
 
                           {/* Credit Card List Section */}
-                          <Box sx={{ p: 1.5, pt: 1 }}>
+                          <Box className="n-flush" sx={{ p: 1.5, pt: 1 }}>
                             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mb: 1 }}>
                               <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: 'max(var(--n-font-min, 0px), 0.625rem)' }}>
                                 {t('summary.cardsCount', { count: bank.card_count })}
@@ -1390,7 +1395,7 @@ const MonthlySummary: React.FC = () => {
                                           e.stopPropagation();
                                           handleLast4DigitsClick(card.last4digits);
                                         }}
-                                        className="cc-card-item"
+                                        className="cc-card-item n-flush"
                                         sx={{
                                           display: 'flex',
                                           alignItems: 'center',
@@ -1507,6 +1512,7 @@ const MonthlySummary: React.FC = () => {
                     })}
                     {manualExpenses !== 0 && (
                       <Box
+                        className="n-row n-flush"
                         onClick={handleManualExpensesClick}
                         sx={{
                           display: 'flex',
@@ -1635,11 +1641,11 @@ const MonthlySummary: React.FC = () => {
 
 
             {/* Budget and Other Modules Section */}
-            <Box sx={{
+            <Box className="n-section" sx={{
               px: { xs: 1, md: 3 },
               mb: 3
             }}>
-              <Grid container spacing={3}>
+              <Grid container spacing={3} className="n-grid">
                 {/* Left Side: Budget Module */}
                 <Grid
                   size={{

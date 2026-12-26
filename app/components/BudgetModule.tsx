@@ -9,6 +9,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import { useDateSelection, DateRangeMode } from '../context/DateSelectionContext';
 import { useLocale } from '../context/LocaleContext';
 import { useNotification } from './NotificationContext';
+import { useLayoutParts } from './layouts/registry';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
@@ -186,6 +187,7 @@ interface BudgetModuleProps {
 
 const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
     const theme = useTheme();
+    const { BudgetLine } = useLayoutParts();
     const { t } = useTranslation(['views', 'common']);
     const { locale } = useLocale();
     const dateLocale = locale === 'he' ? 'he-IL' : 'en-US';
@@ -408,7 +410,7 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
     if (loading && budgets.length === 0) return null;
 
     return (
-        <Box sx={{
+        <Box className="n-panel" sx={{
             mb: 2,
             background: 'var(--n-fill-48)',
             backdropFilter: 'blur(8px)',
@@ -417,6 +419,7 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
             overflow: 'hidden',
         }}>
             <Box
+                className="n-flush"
                 onClick={() => setIsExpanded(!isExpanded)}
                 sx={{
                     display: 'flex',
@@ -472,6 +475,7 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
             <Collapse in={isExpanded}>
                 {/* Scrollable Container with explicit max-height */}
                 <Box
+                    className="n-flush"
                     sx={{
                         px: 2,
                         pb: 2,
@@ -521,27 +525,38 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
                                 <Typography variant="caption" sx={{ opacity: 0.7 }}>{t('budget.createFirstBudgetHint')}</Typography>
                             </Box>
                         ) : (
-                            budgetsWithSpending.map((budget) => (
-                                <MinimalBudgetRow
-                                    key={budget.category} // Use category since ID might be 0
-                                    budget={budget}
-                                    onEdit={() => {
-                                        if (budget.budget_limit > 0) {
-                                            handleEditBudget(budget);
-                                        } else {
-                                            setNewBudgetCategory(budget.category);
-                                            setNewBudgetLimit('');
-                                            setEditingBudget(null);
-                                            setIsAddModalOpen(true);
-                                            setLimitAttempted(false);
-                                        }
-                                    }}
-                                    onViewTransactions={() => onViewTransactions?.(budget.category)}
-                                    theme={theme}
-                                    formatCurrency={formatCurrency}
-                                    t={t}
-                                />
-                            ))
+                            budgetsWithSpending.map((budget) => {
+                                const edit = () => {
+                                    if (budget.budget_limit > 0) {
+                                        handleEditBudget(budget);
+                                    } else {
+                                        setNewBudgetCategory(budget.category);
+                                        setNewBudgetLimit('');
+                                        setEditingBudget(null);
+                                        setIsAddModalOpen(true);
+                                        setLimitAttempted(false);
+                                    }
+                                };
+                                const view = () => onViewTransactions?.(budget.category);
+                                // Use category as the key since ID might be 0
+                                return BudgetLine ? (
+                                    <BudgetLine
+                                        key={budget.category} category={budget.category}
+                                        spent={budget.actual_spent} limit={budget.budget_limit}
+                                        onEdit={edit} onView={view}
+                                    />
+                                ) : (
+                                    <MinimalBudgetRow
+                                        key={budget.category}
+                                        budget={budget}
+                                        onEdit={edit}
+                                        onViewTransactions={view}
+                                        theme={theme}
+                                        formatCurrency={formatCurrency}
+                                        t={t}
+                                    />
+                                );
+                            })
                         )}
                     </Box>
                 </Box>

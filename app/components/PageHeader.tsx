@@ -8,8 +8,9 @@ import SearchIcon from '@mui/icons-material/Search';
 import { DateRangeMode } from '../context/DateSelectionContext';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../context/LocaleContext';
+import { useLayoutParts } from './layouts/registry';
 
-interface PageHeaderProps {
+export interface PageHeaderProps {
     title: string;
     description?: string;
     icon: React.ReactNode;
@@ -50,7 +51,13 @@ interface PageHeaderProps {
     endDate?: string;
 }
 
-const PageHeader: React.FC<PageHeaderProps> = ({
+/** A theme's layout may replace the header. */
+const PageHeader: React.FC<PageHeaderProps> = (props) => {
+    const { PageHeader: Replacement } = useLayoutParts();
+    return Replacement ? <Replacement {...props} /> : <BoxedHeader {...props} />;
+};
+
+const BoxedHeader: React.FC<PageHeaderProps> = ({
     title,
     description,
     icon,

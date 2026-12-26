@@ -43,7 +43,7 @@ interface Account {
     created_at?: string;
 }
 
-interface AccountCardProps {
+export interface AccountCardProps {
     account: Account;
     isVaultLocked: boolean;
     ownedCards?: CardOwnership[];

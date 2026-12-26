@@ -3,6 +3,7 @@ import { Box, Typography, CircularProgress, Chip, IconButton, Tooltip as MuiTool
 import { useTheme } from '@mui/material/styles';
 import { LineChart } from '@mui/x-charts/LineChart';
 import PageHeader from './PageHeader';
+import { useLayoutParts } from './layouts/registry';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import CreditCardIcon from '@mui/icons-material/CreditCard';
 import RepeatIcon from '@mui/icons-material/Repeat';
@@ -82,6 +83,7 @@ export const ProjectionViewContent: React.FC<ProjectionViewContentProps> = ({
     onAddRecurring
 }) => {
     const theme = useTheme();
+    const { ForecastBody } = useLayoutParts();
     const { t } = useTranslation(['views', 'common']);
     const { locale } = useLocale();
     const dateLocale = locale === 'he' ? 'he-IL' : 'en-US';
@@ -176,13 +178,25 @@ export const ProjectionViewContent: React.FC<ProjectionViewContentProps> = ({
     }
 
     return (
-        <Box sx={{ p: { xs: 2, md: 4 }, maxWidth: '1600px', margin: '0 auto', height: { xs: 'auto', md: 'calc(100vh - 60px)' }, minHeight: { xs: '100vh', md: 0 }, display: 'flex', flexDirection: 'column' }}>
+        <Box sx={ForecastBody
+            ? { maxWidth: '1600px', margin: '0 auto', p: { xs: '8px', md: '16px' } }
+            : { p: { xs: 2, md: 4 }, maxWidth: '1600px', margin: '0 auto', height: { xs: 'auto', md: 'calc(100vh - 60px)' }, minHeight: { xs: '100vh', md: 0 }, display: 'flex', flexDirection: 'column' }}>
             <PageHeader
                 title={t('projection.title')}
                 description={t('projection.description')}
                 icon={<TimelineIcon sx={{ fontSize: 32 }} className="gradient-text" />}
                 onRefresh={onRefresh}
             />
+            {ForecastBody ? (
+                <ForecastBody
+                    data={data}
+                    accounts={accounts}
+                    selected={selectedAccount}
+                    onSelect={setSelectedAccount}
+                    onAdd={() => setIsAddDialogOpen(true)}
+                    onExclude={onMarkNotRecurring}
+                />
+            ) : (
             <Box sx={{
                 display: 'flex',
                 flexDirection: { xs: 'column', md: 'row' },
@@ -379,9 +393,9 @@ export const ProjectionViewContent: React.FC<ProjectionViewContentProps> = ({
                                                 {format(new Date(day.date), 'MMM do')}
                                             </Typography>
                                         </Box>
-                                        <Box className="n-figure n-amount" sx={{ textAlign: 'right' }}>
+                                        <Box sx={{ textAlign: 'right' }}>
                                             <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>{t('projection.projectedBalance')}</Typography>
-                                            <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+                                            <Typography variant="subtitle1" className="n-figure n-amount" sx={{ fontWeight: 800 }}>
                                                 {formatCurrency(selectedAccount === 'total' ? day.totalBalance : day.balances[selectedAccount])}
                                             </Typography>
                                         </Box>
@@ -440,6 +454,7 @@ export const ProjectionViewContent: React.FC<ProjectionViewContentProps> = ({
                     </Box>
                 </Box>
             </Box>
+            )}
             <SnackbarFeedback
                 snackbar={snackbar}
                 onClose={hideSnackbar}

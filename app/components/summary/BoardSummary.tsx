@@ -81,17 +81,17 @@ export const BoardHead: React.FC<{ board: Board; onOpenView: SummaryHeadProps['o
     const remaining = rows.length ? rows[rows.length - 1].remainsAfter : board.balance;
     return (
         <>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '8px 40px', paddingBlock: '16px', borderBottom: '1px solid', borderColor: 'divider' }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '8px 40px', paddingBlock: '16px', paddingInline: 'var(--n-edge, 16px)', borderBottom: '1px solid', borderColor: 'divider' }}>
                 <Box>
                     <Typography color="text.secondary">{t('board.balance')}</Typography>
                     <Box className="n-figure" data-testid="balance" sx={{ fontSize: { xs: '68px', md: '116px' }, lineHeight: 1 }}>
-                        <Balance value={board.balance} localeTag={tag} overdrawn={t('board.overdrawn')} />
+                        <Balance symbol="₪" value={board.balance} localeTag={tag} overdrawn={t('board.overdrawn')} />
                     </Box>
                 </Box>
                 <Box>
                     <Typography color="text.secondary">{t('board.after')}</Typography>
                     <Box className="n-figure" data-testid="remaining" sx={{ fontSize: { xs: '34px', md: '48px' }, lineHeight: 1.1 }}>
-                        <Balance value={remaining} localeTag={tag} overdrawn={t('board.overdrawn')} />
+                        <Balance symbol="₪" value={remaining} localeTag={tag} overdrawn={t('board.overdrawn')} />
                     </Box>
                 </Box>
             </Box>
@@ -103,9 +103,10 @@ export const BoardHead: React.FC<{ board: Board; onOpenView: SummaryHeadProps['o
     );
 };
 
-const heading = { fontSize: '20px', fontWeight: 700, borderBottom: '1px solid', borderColor: 'divider', paddingBlock: '8px' } as const;
+const heading = { fontSize: '20px', fontWeight: 700, borderBottom: '1px solid', borderColor: 'divider', paddingBlock: '8px', paddingInline: 'var(--n-edge, 16px)' } as const;
+const body = { paddingInline: 'var(--n-edge, 16px)' } as const;
 
-const BoardSummary: React.FC<SummaryHeadProps> = ({ period, refreshKey, onOpenView }) => {
+const BoardSummary: React.FC<SummaryHeadProps> = ({ period, refreshKey, onOpenView, header }) => {
     const { t } = useTranslation('views');
     const query = new URLSearchParams(period.billingCycle
         ? { billingCycle: period.billingCycle }
@@ -135,24 +136,31 @@ const BoardSummary: React.FC<SummaryHeadProps> = ({ period, refreshKey, onOpenVi
             {projection.status === 'loading' && <Placeholder rows={4} />}
             {projection.status === 'error' && <Failed onRetry={retryProjection} />}
             {projection.status === 'ready' && <BoardHead board={buildBoard(projection.data)} onOpenView={onOpenView} />}
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1, paddingBlock: '4px' }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1, paddingBlock: '4px', paddingInline: 'var(--n-edge, 16px)' }}>
                 <Typography variant="caption" color="text.secondary">{t('board.note')}</Typography>
                 <Button onClick={() => onOpenView('projection')}>{t('board.openForecast')}</Button>
             </Box>
 
+            {/* the period drives what follows, not the balance or the board */}
+            {header}
+
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 3fr) minmax(0, 2fr)' }, gap: '32px', mt: 3 }}>
                 <Box component="section">
                     <Box component="h2" sx={heading}>{t('board.wentOut')}</Box>
+                    <Box sx={body}>
                     {spent.status === 'loading' && <Placeholder rows={3} />}
                     {spent.status === 'error' && <Failed onRetry={retrySpent} />}
                     {spent.status === 'ready' && <WentOutList rows={wentOut} />}
-                    <Button onClick={() => onOpenView('budget')}>{t('board.allTransactions')}</Button>
+                    <Button onClick={() => onOpenView('dashboard')}>{t('board.allTransactions')}</Button>
+                    </Box>
                 </Box>
                 <Box component="section" sx={{ display: { xs: 'none', md: 'block' } }}>
                     <Box component="h2" sx={heading}>{t('board.categories')}</Box>
+                    <Box sx={body}>
                     {categories.status === 'loading' && <Placeholder rows={3} />}
                     {categories.status === 'error' && <Failed onRetry={retryCategories} />}
                     {categories.status === 'ready' && <TopCategories categories={top} />}
+                    </Box>
                 </Box>
             </Box>
         </Box>

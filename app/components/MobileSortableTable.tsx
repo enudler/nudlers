@@ -378,7 +378,7 @@ const MobileSortableTable = <T,>({
             )}
 
             {/* Card List */}
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: 2 }}>
+            <Box className="n-cards" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: 2 }}>
                 {rows.map((row, index) => {
                     const key = rowKey(row);
                     const isExpanded = expandedRowIds?.has(key);

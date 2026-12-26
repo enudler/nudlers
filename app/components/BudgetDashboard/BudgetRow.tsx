@@ -6,6 +6,8 @@ import WarningIcon from '@mui/icons-material/Warning';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { useTranslation } from 'react-i18next';
 import OutlookLine from './OutlookLine';
+import { useLayoutParts } from '../layouts/registry';
+import { BudgetBar, BudgetMark } from '../BudgetState';
 
 interface BudgetRowProps {
     category: string;
@@ -38,6 +40,8 @@ const BudgetRow: React.FC<BudgetRowProps> = ({
 }) => {
     const _theme = useTheme();
     const { t } = useTranslation('views');
+    // a board layout says "over" and "near" with a word and an icon, and hatches the bar
+    const marked = Boolean(useLayoutParts().BudgetLine);
 
     const getProgressColor = (percent: number) => {
         if (percent >= 100) return 'var(--n-error)';
@@ -80,8 +84,8 @@ const BudgetRow: React.FC<BudgetRowProps> = ({
                 </Box>
 
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <Box className="n-figure n-amount" sx={{ textAlign: 'right' }}>
-                        <Typography variant="body2" sx={{ fontWeight: 800, color: isOverBudget ? 'var(--n-error)' : 'var(--n-text-primary)' }}>
+                    <Box sx={{ textAlign: 'right' }}>
+                        <Typography variant="body2" className="n-figure n-amount" sx={{ fontWeight: 800, color: isOverBudget ? 'var(--n-error)' : 'var(--n-text-primary)' }}>
                             {formatCurrency(spent)}
                         </Typography>
                         <Typography variant="caption" sx={{ color: 'var(--n-text-muted)', fontWeight: 600 }}>
@@ -105,7 +109,7 @@ const BudgetRow: React.FC<BudgetRowProps> = ({
             </Box>
 
             <Box sx={{ width: '100%', position: 'relative' }}>
-                <LinearProgress
+                {marked ? <BudgetBar spent={spent} limit={limit} /> : <LinearProgress
                     variant="determinate"
                     value={Math.max(0, Math.min(percentUsed, 100))}
                     sx={{
@@ -117,11 +121,12 @@ const BudgetRow: React.FC<BudgetRowProps> = ({
                             background: `linear-gradient(90deg, color-mix(in srgb, ${progressColor} 86.67%, transparent) 0%, ${progressColor} 100%)`,
                         }
                     }}
-                />
+                />}
             </Box>
 
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    {marked && <BudgetMark spent={spent} limit={limit} />}
                     {isOverBudget ? (
                         <>
                             <WarningIcon sx={{ fontSize: 14, color: 'var(--n-error)' }} />
@@ -131,7 +136,7 @@ const BudgetRow: React.FC<BudgetRowProps> = ({
                         </>
                     ) : (
                         <>
-                            <CheckCircleIcon sx={{ fontSize: 14, color: 'var(--n-success)' }} />
+                            {!(marked && percentUsed >= 80) && <CheckCircleIcon sx={{ fontSize: 14, color: 'var(--n-success)' }} />}
                             <Typography variant="caption" sx={{ color: 'var(--n-success)', fontWeight: 700 }}>
                                 {t('budget.remainingByAmount', { amount: formatCurrency(remaining) })}
                             </Typography>

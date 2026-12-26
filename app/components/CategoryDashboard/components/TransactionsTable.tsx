@@ -1,3 +1,4 @@
+import { useLayoutParts } from '../../layouts/registry';
 import React from 'react';
 import { logger } from '../../../utils/client-logger';
 import { useTheme, type Theme } from '@mui/material/styles';
@@ -86,6 +87,7 @@ const TransactionsTable: React.FC<TransactionsTableProps> = ({
   isBankView = false
 }) => {
   const theme = useTheme();
+  const { TransactionRow: PhoneRow } = useLayoutParts();
   const { t } = useTranslation(['tx', 'common']);
   const { locale } = useLocale();
   const dateLocale = locale === 'he' ? 'he-IL' : 'en-US';
@@ -270,29 +272,39 @@ const TransactionsTable: React.FC<TransactionsTableProps> = ({
           sortDirection={sortOrder || 'desc'}
           onSort={handleMobileSort}
           rowKey={(t) => `${t.identifier}-${t.vendor}`}
-          renderCard={(t) => (
-            <TransactionMobileCardContent
-              transaction={t}
-              theme={theme}
-              onEdit={() => handleEditClick(t)}
-              onDelete={onDelete ? () => setConfirmDeleteTransaction(t) : undefined}
-              onToggleFavorite={() => handleToggleFavorite(t)}
-              onNotesUpdate={(notes) => handleNotesUpdate(t, notes)}
-              getCardVendor={getCardVendor}
-              getCardNickname={getCardNickname}
-              showDate={!groupByDate}
-              isEditing={editingTransaction?.identifier === t.identifier && editingTransaction?.vendor === t.vendor}
-              editCategory={editCategory}
-              setEditCategory={setEditCategory}
-              availableCategories={availableCategories}
-              applyToAll={applyToAll}
-              setApplyToAll={setApplyToAll}
-              editPrice={editPrice}
-              setEditPrice={setEditPrice}
-              onSave={handleSaveClick}
-              onCancel={handleCancelClick}
-            />
-          )}
+          renderCard={(t) => {
+            const details = (
+              <TransactionMobileCardContent
+                transaction={t}
+                theme={theme}
+                onEdit={() => handleEditClick(t)}
+                onDelete={onDelete ? () => setConfirmDeleteTransaction(t) : undefined}
+                onToggleFavorite={() => handleToggleFavorite(t)}
+                onNotesUpdate={(notes) => handleNotesUpdate(t, notes)}
+                getCardVendor={getCardVendor}
+                getCardNickname={getCardNickname}
+                showDate={!groupByDate}
+                isEditing={editingTransaction?.identifier === t.identifier && editingTransaction?.vendor === t.vendor}
+                editCategory={editCategory}
+                setEditCategory={setEditCategory}
+                availableCategories={availableCategories}
+                applyToAll={applyToAll}
+                setApplyToAll={setApplyToAll}
+                editPrice={editPrice}
+                setEditPrice={setEditPrice}
+                onSave={handleSaveClick}
+                onCancel={handleCancelClick}
+              />
+            );
+            return PhoneRow ? (
+              <PhoneRow
+                date={t.date} name={t.name} amount={t.price}
+                open={editingTransaction?.identifier === t.identifier && editingTransaction?.vendor === t.vendor}
+              >
+                {details}
+              </PhoneRow>
+            ) : details;
+          }}
         />
       ) : (
         <Table size={disableWrapper ? "small" : "medium"} stickyHeader>

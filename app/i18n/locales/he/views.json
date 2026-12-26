@@ -450,6 +450,7 @@
     "setTotalSpendBudget": "הגדרת תקציב הוצאות כולל",
     "spentLabel": "(הוצא)",
     "overLabel": "חריגה",
+    "nearLimit": "קרוב לתקרה",
     "ofAmount": "מתוך {{amount}}",
     "overBudgetByAmount": "חריגה של {{amount}} מהתקציב",
     "remainingByAmount": "{{amount}} נותרו",

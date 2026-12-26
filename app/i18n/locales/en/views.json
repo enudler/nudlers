@@ -450,6 +450,7 @@
     "setTotalSpendBudget": "Set Total Spend Budget",
     "spentLabel": "(spent)",
     "overLabel": "OVER",
+    "nearLimit": "NEAR LIMIT",
     "ofAmount": "of {{amount}}",
     "overBudgetByAmount": "{{amount}} over budget",
     "remainingByAmount": "{{amount}} remaining",
