@@ -1,6 +1,7 @@
 import { getDB } from '../db';
 import logger from '../../../utils/logger.js';
 import { getAIClient, mapAIError } from '../../../utils/aiClient.js';
+import { isCardVendor, isSpendRow, spendRowSql, categorySql, categorySpendSql } from '../../../utils/cardSpend.js';
 
 // Verify auth for AI chat endpoint.
 // If NUDLERS_API_KEY is set, require it as Authorization Bearer header.
@@ -28,6 +29,10 @@ CRITICAL RULES:
 4. Format amounts in ₪ (Israeli Shekel) with thousands separators
 5. Be specific with numbers and dates from the actual data
 6. If a query is unclear about dates, default to the current month
+7. Spending means card spending: rows from card companies plus expenses entered by hand (such as cash). Card refunds lower it, and a negative amount is a net refund
+8. For spending totals use totalSpending or totalAmount from the tools; never add up the \`amount\` of transaction rows, which is unsigned
+9. Rows of kind manual_expense were entered by hand and are part of spending. Rows marked not_card_spending (bank accounts, manual income) are not spending, although they answer questions about salary or transfers
+10. When there is spending in the Uncategorized category, report it as its own line
 
 You have access to these tools:
 - get_transactions: Get raw transaction list (filterable by date, category, search term)
@@ -49,7 +54,7 @@ const tools = [
     type: 'function',
     function: {
       name: 'get_transactions',
-      description: 'Fetch transaction list from database. Use this for detailed transaction analysis, finding specific transactions, or when you need raw data to calculate.',
+      description: 'Fetch transaction list from database, including bank and manual rows. Use this for detailed transaction analysis or finding specific transactions. Each row has a kind (card_purchase, card_refund, manual_expense, not_card_spending) and an unsigned amount; totalAmount is the spending of all matching rows (card rows and manual expenses), with card refunds subtracted.',
       parameters: {
         type: 'object',
         properties: {
@@ -67,7 +72,7 @@ const tools = [
     type: 'function',
     function: {
       name: 'get_spending_by_category',
-      description: 'Get total spending grouped by category. Use this for category analysis, pie charts, or understanding where money goes.',
+      description: 'Get card spending, including manual expenses, grouped by category (refunds lower it; bank rows and manual income are not counted; purchases without a category are Uncategorized). Use this for category analysis, pie charts, or understanding where money goes.',
       parameters: {
         type: 'object',
         properties: {
@@ -81,7 +86,7 @@ const tools = [
     type: 'function',
     function: {
       name: 'get_monthly_comparison',
-      description: 'Compare spending between two months or periods. Use for trend analysis.',
+      description: 'Compare card spending, including manual expenses (refunds lower it), between two months or periods. percentChange is null when the second period has no spending or a net refund. Use for trend analysis.',
       parameters: {
         type: 'object',
         properties: {
@@ -95,7 +100,7 @@ const tools = [
     type: 'function',
     function: {
       name: 'get_recurring_payments',
-      description: 'Get all recurring subscriptions and active installment plans. Use to show fixed monthly costs.',
+      description: 'Get recurring card and manual-expense subscriptions and active installment plans (bank standing orders are not included). Use to show fixed monthly costs.',
       parameters: {
         type: 'object',
         properties: {}
@@ -106,7 +111,7 @@ const tools = [
     type: 'function',
     function: {
       name: 'get_top_merchants',
-      description: 'Get spending grouped by merchant/store name. Use to find where most money is spent.',
+      description: 'Get card spending, including manual expenses (refunds lower it), grouped by merchant/store name. Use to find where most money is spent.',
       parameters: {
         type: 'object',
         properties: {
@@ -121,7 +126,7 @@ const tools = [
     type: 'function',
     function: {
       name: 'search_transactions',
-      description: 'Search transactions by description. Use when user asks about specific merchant or type of spending.',
+      description: 'Search transactions by description. Use when user asks about specific merchant or type of spending. totalAmount is the spending of all matches (card rows and manual expenses), with card refunds subtracted.',
       parameters: {
         type: 'object',
         properties: {
@@ -144,6 +149,33 @@ function getDefaultDates() {
 }
 
 // Function implementations
+
+// Over all matching rows, not only the page returned by LIMIT
+const MATCH_TOTALS_SQL = `
+  SUM(price) FILTER (WHERE ${spendRowSql()}) OVER() as spend_price,
+  COUNT(*) FILTER (WHERE ${spendRowSql()}) OVER() as spend_count`;
+
+function toTransaction(row) {
+  const price = parseFloat(row.price);
+  let kind = 'not_card_spending';
+  if (isCardVendor(row.vendor)) kind = price > 0 ? 'card_refund' : 'card_purchase';
+  else if (isSpendRow(row)) kind = 'manual_expense';
+  return {
+    name: row.name,
+    amount: Math.abs(price),
+    kind,
+    date: row.date,
+    category: row.category,
+    vendor: row.vendor
+  };
+}
+
+function matchTotals(rows) {
+  const spent = 0 - (parseFloat(rows[0]?.spend_price) || 0);
+  const spendCount = parseInt(rows[0]?.spend_count, 10) || 0;
+  return { spent, spendCount };
+}
+
 async function getTransactions({ startDate, endDate, category, searchTerm, limit = 100, sortBy = 'date' }) {
   const db = await getDB();
   try {
@@ -157,20 +189,19 @@ async function getTransactions({ startDate, endDate, category, searchTerm, limit
         name,
         price,
         date,
-        category,
+        ${categorySql()} as category,
         vendor,
         installments_number,
-        installments_total
+        installments_total,
+        ${MATCH_TOTALS_SQL}
       FROM transactions
       WHERE date >= $1::date AND date <= $2::date
-        AND category IS NOT NULL
-        AND category != ''
     `;
     const params = [start, end];
     let paramIdx = 3;
 
     if (category) {
-      sql += ` AND LOWER(category) = LOWER($${paramIdx})`;
+      sql += ` AND LOWER(${categorySql()}) = LOWER($${paramIdx})`;
       params.push(category);
       paramIdx++;
     }
@@ -190,22 +221,18 @@ async function getTransactions({ startDate, endDate, category, searchTerm, limit
     const result = await db.query(sql, params);
 
     const transactions = result.rows.map(r => ({
-      name: r.name,
-      amount: Math.abs(parseFloat(r.price)),
-      date: r.date,
-      category: r.category,
-      vendor: r.vendor,
+      ...toTransaction(r),
       installment: r.installments_total > 1 ? `${r.installments_number}/${r.installments_total}` : null
     }));
 
-    const total = transactions.reduce((sum, t) => sum + t.amount, 0);
+    const { spent, spendCount } = matchTotals(result.rows);
 
     return {
       transactions,
       count: transactions.length,
-      totalAmount: Math.round(total),
+      totalAmount: Math.round(spent),
       dateRange: { start, end },
-      averageTransaction: transactions.length > 0 ? Math.round(total / transactions.length) : 0
+      averageTransaction: spendCount > 0 ? Math.round(spent / spendCount) : 0
     };
   } finally {
     db.release();
@@ -219,35 +246,23 @@ async function getSpendingByCategory({ startDate, endDate }) {
     const start = startDate || defaults.startDate;
     const end = endDate || defaults.endDate;
 
-    const result = await db.query(`
-      SELECT
-        category,
-        COUNT(*) as count,
-        ABS(ROUND(SUM(price))) as total,
-        ABS(ROUND(AVG(price))) as average
-      FROM transactions
-      WHERE date >= $1::date AND date <= $2::date
-        AND category IS NOT NULL
-        AND category != ''
-        AND category != 'Bank'
-        AND category != 'Income'
-      GROUP BY category
-      ORDER BY ABS(SUM(price)) DESC
-    `, [start, end]);
+    const result = await db.query(categorySpendSql('date >= $1::date AND date <= $2::date'), [start, end]);
 
     const categories = result.rows.map(r => ({
       category: r.category,
       transactionCount: parseInt(r.count, 10),
-      totalSpent: parseFloat(r.total),
-      averageTransaction: parseFloat(r.average)
+      totalSpent: parseFloat(r.actual_spent) || 0,
+      averageTransaction: parseFloat(r.average) || 0
     }));
 
     const grandTotal = categories.reduce((sum, c) => sum + c.totalSpent, 0);
+    // Shares are of the categories with spending; a net refund has none
+    const positiveTotal = categories.reduce((sum, c) => sum + Math.max(c.totalSpent, 0), 0);
 
     return {
       categories: categories.map(c => ({
         ...c,
-        percentOfTotal: grandTotal > 0 ? Math.round((c.totalSpent / grandTotal) * 100) : 0
+        percentOfTotal: c.totalSpent > 0 ? Math.round((c.totalSpent / positiveTotal) * 100) : 0
       })),
       totalSpending: Math.round(grandTotal),
       dateRange: { start, end },
@@ -272,23 +287,20 @@ async function getMonthlyComparison({ month1, month2 }) {
     const result = await db.query(`
       SELECT
         TO_CHAR(date, 'YYYY-MM') as month,
-        category,
-        ABS(ROUND(SUM(price))) as total
+        ${categorySql()} as category,
+        ROUND(0 - SUM(price)) as total
       FROM transactions
       WHERE TO_CHAR(date, 'YYYY-MM') IN ($1, $2)
-        AND category IS NOT NULL
-        AND category != ''
-        AND category != 'Bank'
-        AND category != 'Income'
-      GROUP BY TO_CHAR(date, 'YYYY-MM'), category
-      ORDER BY month, ABS(SUM(price)) DESC
+        AND ${spendRowSql()}
+      GROUP BY 1, 2
+      ORDER BY month, total DESC
     `, [m1, m2]);
 
     const month1Data = { total: 0, categories: {} };
     const month2Data = { total: 0, categories: {} };
 
     for (const row of result.rows) {
-      const amount = parseFloat(row.total);
+      const amount = parseFloat(row.total) || 0;
       if (row.month === m1) {
         month1Data.total += amount;
         month1Data.categories[row.category] = amount;
@@ -312,7 +324,7 @@ async function getMonthlyComparison({ month1, month2 }) {
       difference: Math.round(month1Data.total - month2Data.total),
       percentChange: month2Data.total > 0
         ? Math.round(((month1Data.total - month2Data.total) / month2Data.total) * 100)
-        : 0,
+        : null,
       categoryComparison: categoryComparison.slice(0, 10)
     };
   } finally {
@@ -335,6 +347,7 @@ async function getRecurringPayments() {
           ) as rn
         FROM transactions
         WHERE installments_total > 1
+          AND ${spendRowSql()}
       )
       SELECT * FROM latest WHERE rn = 1
       ORDER BY ABS(price) DESC
@@ -350,7 +363,7 @@ async function getRecurringPayments() {
       FROM transactions
       WHERE price < 0
         AND (installments_total IS NULL OR installments_total <= 1)
-        AND category NOT IN ('Bank', 'Income')
+        AND ${spendRowSql()}
       GROUP BY LOWER(TRIM(name)), ABS(price), name, category
       HAVING COUNT(DISTINCT TO_CHAR(date, 'YYYY-MM')) >= 2
       ORDER BY ABS(price) DESC
@@ -401,17 +414,15 @@ async function getTopMerchants({ startDate, endDate, limit = 20 }) {
     const result = await db.query(`
       SELECT
         name as merchant,
-        category,
+        ${categorySql()} as category,
         COUNT(*) as transaction_count,
-        ABS(ROUND(SUM(price))) as total_spent,
-        ABS(ROUND(AVG(price))) as avg_transaction
+        ROUND(0 - SUM(price)) as total_spent,
+        ROUND(0 - AVG(price)) as avg_transaction
       FROM transactions
       WHERE date >= $1::date AND date <= $2::date
-        AND category IS NOT NULL
-        AND category != ''
-        AND category != 'Bank'
-      GROUP BY name, category
-      ORDER BY ABS(SUM(price)) DESC
+        AND ${spendRowSql()}
+      GROUP BY 1, 2
+      ORDER BY total_spent DESC
       LIMIT $3
     `, [start, end, limit]);
 
@@ -420,8 +431,8 @@ async function getTopMerchants({ startDate, endDate, limit = 20 }) {
         merchant: r.merchant,
         category: r.category,
         transactionCount: parseInt(r.transaction_count, 10),
-        totalSpent: parseFloat(r.total_spent),
-        averageAmount: parseFloat(r.avg_transaction)
+        totalSpent: parseFloat(r.total_spent) || 0,
+        averageAmount: parseFloat(r.avg_transaction) || 0
       })),
       dateRange: { start, end }
     };
@@ -440,7 +451,8 @@ async function searchTransactions({ searchTerm, startDate, endDate }) {
 
     const result = await db.query(`
       SELECT
-        name, price, date, category, vendor
+        name, price, date, ${categorySql()} as category, vendor,
+        ${MATCH_TOTALS_SQL}
       FROM transactions
       WHERE date >= $1::date AND date <= $2::date
         AND LOWER(name) LIKE LOWER($3)
@@ -448,18 +460,13 @@ async function searchTransactions({ searchTerm, startDate, endDate }) {
       LIMIT 50
     `, [start, end, `%${searchTerm}%`]);
 
-    const transactions = result.rows.map(r => ({
-      name: r.name,
-      amount: Math.abs(parseFloat(r.price)),
-      date: r.date,
-      category: r.category
-    }));
+    const transactions = result.rows.map(toTransaction);
 
     return {
       searchTerm,
       matches: transactions,
       matchCount: transactions.length,
-      totalAmount: Math.round(transactions.reduce((sum, t) => sum + t.amount, 0)),
+      totalAmount: Math.round(matchTotals(result.rows).spent),
       dateRange: { start, end }
     };
   } finally {
@@ -467,7 +474,8 @@ async function searchTransactions({ searchTerm, startDate, endDate }) {
   }
 }
 
-async function executeFunction(name, args) {
+// Exported for tests
+export async function executeFunction(name, args) {
   logger.info({ functionName: name, args }, 'Executing function');
   switch (name) {
     case 'get_transactions': return await getTransactions(args || {});

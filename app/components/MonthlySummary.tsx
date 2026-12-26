@@ -34,8 +34,10 @@ import { useSnackbar } from './hooks/useSnackbar';
 import SnackbarFeedback from './SnackbarFeedback';
 import { useDateSelection, DateRangeMode } from '../context/DateSelectionContext';
 import { logger } from '../utils/client-logger';
-import { isBankTransaction, BankCheckTransaction } from '../utils/transactionUtils';
+import { BankCheckTransaction } from '../utils/transactionUtils';
 import { BANK_VENDORS } from '../utils/constants';
+import { MANUAL_VENDOR, isCardVendor } from '../utils/cardSpend';
+import { fetchAllTransactions, fetchSpendingRows } from '../utils/dialogRows';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../context/LocaleContext';
 
@@ -541,7 +543,7 @@ const MonthlySummary: React.FC = () => {
         const cardResult: CardAPIResponse[] = cardResponseData.items || [];
         // Filter to include cards with expenses OR bank activity
         const cards: CardSummary[] = cardResult
-          .filter((c) => Number(c.card_expenses) > 0 || Number(c.bank_expenses) > 0 || Number(c.bank_income) > 0)
+          .filter((c) => Number(c.card_expenses) !== 0 || Number(c.bank_expenses) > 0 || Number(c.bank_income) > 0)
           .map((c) => ({
             last4digits: c.last4digits,
             card_expenses: Number(c.card_expenses),
@@ -618,9 +620,10 @@ const MonthlySummary: React.FC = () => {
             summary.net_flow = summary.income - summary.expenses;
           }
 
-          // 2. Is it a Credit Card? (Logic: NOT a bank AND has card_expenses)
-          // Bank transactions should never be counted as credit cards
-          const isCC = !isBank && cardExpenses > 0;
+          // 2. Is it a Credit Card? (Logic: NOT a bank AND has card_expenses, negative for a net refund)
+          // Bank transactions should never be counted as credit cards, and manual
+          // expenses have their own tile
+          const isCC = !isBank && transVendor !== MANUAL_VENDOR && cardExpenses !== 0;
 
           if (isCC) {
             // It's a card with expenses. Attribute to its linked bank.
@@ -782,7 +785,8 @@ const MonthlySummary: React.FC = () => {
 
 
 
-  const handleAllTransactionsClick = async () => {
+  // The period's spending rows, or only those of one vendor, in the transactions dialog
+  const showSpendingRows = async (title: string, vendor?: string) => {
     if (dateRangeMode === 'custom') {
       if (!customStartDate || !customEndDate) return;
     } else {
@@ -790,26 +794,12 @@ const MonthlySummary: React.FC = () => {
     }
 
     try {
-      let url: string;
-      if (billingCycle) {
-        url = `/api/transactions?billingCycle=${billingCycle}`;
-      } else {
-        url = `/api/transactions?startDate=${startDate}&endDate=${endDate}`;
-      }
-
-
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error('Failed to fetch transactions');
-      }
-
-      const transactions = await response.json();
-      // Filter to only credit card transactions (not Bank)
-      const cardTransactions = transactions.filter((t: BankCheckTransaction) => !isBankTransaction(t));
+      const filters: Record<string, string> = billingCycle ? { billingCycle } : { startDate, endDate };
+      if (vendor) filters.vendor = vendor;
 
       setModalData({
-        type: t('summary.modalTitleAllCardExpenses'),
-        data: cardTransactions,
+        type: title,
+        data: await fetchSpendingRows<ModalData['data'][number]>(filters),
         isBank: false
       });
       setIsModalOpen(true);
@@ -817,6 +807,11 @@ const MonthlySummary: React.FC = () => {
       logger.error('Error fetching all transactions', err);
     }
   };
+
+  // Only the rows that count: card rows and manual expenses
+  const handleAllTransactionsClick = () => showSpendingRows(t('summary.modalTitleAllCardExpenses'));
+
+  const handleManualExpensesClick = () => showSpendingRows(t('summary.manualExpenses'), MANUAL_VENDOR);
 
   const handleDateRangeModeChange = (mode: DateRangeMode) => {
     setDateRangeMode(mode);
@@ -859,17 +854,10 @@ const MonthlySummary: React.FC = () => {
       // For unassigned cards, we don't add bankAccountId filter
       // We'll filter client-side based on which cards are unassigned
 
-      const url = `/api/transactions?${params.toString()}`;
-
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error('Failed to fetch transactions');
-      }
-
-      const transactions = await response.json();
+      const transactions = await fetchAllTransactions<BankCheckTransaction & ModalData['data'][number]>(params);
 
       // Filter: Show ONLY Credit Card transactions (Exclude bank self-txns)
-      let ccTransactions = transactions.filter((t: BankCheckTransaction) => !isBankTransaction(t));
+      let ccTransactions = transactions.filter((t: BankCheckTransaction) => isCardVendor(t.vendor));
 
       // If unassigned, filter to only show transactions from unassigned cards
       if (!bank.bank_account_id) {
@@ -905,22 +893,18 @@ const MonthlySummary: React.FC = () => {
     }
 
     try {
-      let url: string;
+      const filters: Record<string, string> = { last4digits };
       if (dateRangeMode === 'custom') {
-        url = `/api/transactions?startDate=${customStartDate}&endDate=${customEndDate}&last4digits=${encodeURIComponent(last4digits)}`;
+        filters.startDate = customStartDate;
+        filters.endDate = customEndDate;
       } else if (dateRangeMode === 'billing') {
-        const billingCycle = `${selectedYear}-${selectedMonth}`;
-        url = `/api/transactions?billingCycle=${billingCycle}&last4digits=${encodeURIComponent(last4digits)}`;
+        filters.billingCycle = `${selectedYear}-${selectedMonth}`;
       } else {
-        url = `/api/transactions?startDate=${startDate}&endDate=${endDate}&last4digits=${encodeURIComponent(last4digits)}`;
+        filters.startDate = startDate;
+        filters.endDate = endDate;
       }
 
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error('Failed to fetch transactions');
-      }
-
-      const transactions = await response.json();
+      const transactions = await fetchAllTransactions<ModalData['data'][number]>(filters);
 
       // Determine if it's a bank account for the modal title
       const cardInfo = cardSummary.find(c => c.last4digits === last4digits);
@@ -940,23 +924,16 @@ const MonthlySummary: React.FC = () => {
     }
   };
 
-  // Calculate totals from card summary (excluding bank accounts)
-  const totals = useMemo(() => {
-    return cardSummary.reduce(
-      (acc, card) => {
-        const cardVendor = cardVendorMap[card.last4digits];
-        const transVendor = card.transaction_vendor;
-        const isBank = (transVendor && BANK_VENDORS.includes(transVendor)) ||
-          (cardVendor && BANK_VENDORS.includes(cardVendor));
+  // Card rows and manual expenses: the server reports 0 for bank rows and manual income. No bank check
+  // here, so a card that shares its last four digits with an account is not dropped.
+  const totals = useMemo(() => ({
+    card_expenses: cardSummary.reduce((sum, card) => sum + card.card_expenses, 0)
+  }), [cardSummary]);
 
-        if (!isBank) {
-          acc.card_expenses += card.card_expenses;
-        }
-        return acc;
-      },
-      { card_expenses: 0 }
-    );
-  }, [cardSummary, cardVendorMap]);
+  // Manual expenses belong to no card or bank, so they are shown on their own
+  const manualExpenses = useMemo(() => cardSummary
+    .filter(card => card.transaction_vendor === MANUAL_VENDOR)
+    .reduce((sum, card) => sum + card.card_expenses, 0), [cardSummary]);
 
   // Update AI Assistant screen context when data changes
   useEffect(() => {
@@ -1154,7 +1131,7 @@ const MonthlySummary: React.FC = () => {
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.25 }}>
                               <LinearProgress
                                 variant="determinate"
-                                value={Math.min((totals.card_expenses / budgetLimit) * 100, 100)}
+                                value={Math.max(0, Math.min((totals.card_expenses / budgetLimit) * 100, 100))}
                                 sx={{
                                   height: 4,
                                   borderRadius: 2,
@@ -1375,7 +1352,7 @@ const MonthlySummary: React.FC = () => {
                                   const cardTransVendor = card.transaction_vendor;
                                   const cardVendor = cardVendorMap[card.last4digits];
                                   const isBankItem = (cardTransVendor && BANK_VENDORS.includes(cardTransVendor) && !card.card_vendor);
-                                  if (isBankItem) return false;
+                                  if (isBankItem || cardTransVendor === MANUAL_VENDOR) return false;
 
                                   if (bank.bank_account_id && card.bank_account_id) {
                                     return String(bank.bank_account_id) === String(card.bank_account_id);
@@ -1513,6 +1490,28 @@ const MonthlySummary: React.FC = () => {
                         </React.Fragment>
                       );
                     })}
+                    {manualExpenses !== 0 && (
+                      <Box
+                        onClick={handleManualExpensesClick}
+                        sx={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          p: 1.5,
+                          borderRadius: '16px',
+                          border: `1px solid ${theme.palette.divider}`,
+                          cursor: 'pointer',
+                          '&:hover': { borderColor: theme.palette.primary.main }
+                        }}
+                      >
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.8125rem' }}>
+                          {t('summary.manualExpenses')}
+                        </Typography>
+                        <Typography variant="subtitle1" sx={{ fontWeight: 800, fontSize: '0.9rem' }}>
+                          ₪{fmt(manualExpenses)}
+                        </Typography>
+                      </Box>
+                    )}
                   </Box>
                 </DndContext>
               </Box>
@@ -1634,25 +1633,24 @@ const MonthlySummary: React.FC = () => {
                   }}>
                   <BudgetModule onViewTransactions={async (category) => {
                     try {
-                      let queryParams = `category=${encodeURIComponent(category)}`;
+                      const filters: Record<string, string> = { category };
                       if (dateRangeMode === 'custom' && customStartDate && customEndDate) {
-                        queryParams += `&startDate=${customStartDate}&endDate=${customEndDate}`;
+                        filters.startDate = customStartDate;
+                        filters.endDate = customEndDate;
                       } else if (dateRangeMode === 'billing' && selectedYear && selectedMonth) {
-                        queryParams += `&billingCycle=${selectedYear}-${selectedMonth}`;
+                        filters.billingCycle = `${selectedYear}-${selectedMonth}`;
                       } else if (startDate && endDate) {
-                        queryParams += `&startDate=${startDate}&endDate=${endDate}`;
+                        filters.startDate = startDate;
+                        filters.endDate = endDate;
                       }
 
-                      const response = await fetch(`/api/transactions?${queryParams}`);
-                      if (response.ok) {
-                        const results = await response.json();
-                        setModalData({
-                          type: t('summary.modalTitleCategory', { name: category }),
-                          data: results,
-                          isBank: false
-                        });
-                        setIsModalOpen(true);
-                      }
+                      setModalData({
+                        type: t('summary.modalTitleCategory', { name: category }),
+                        // Spending rows only, to match the number clicked
+                        data: await fetchSpendingRows<ModalData['data'][number]>(filters),
+                        isBank: false
+                      });
+                      setIsModalOpen(true);
                     } catch (e) {
                       console.error("Failed to view category transactions", e);
                     }

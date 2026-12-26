@@ -80,6 +80,7 @@
     "unassignedCards": "Unassigned Cards",
     "customBank": "Custom Bank",
     "modalTitleAllCardExpenses": "All Card Expenses",
+    "manualExpenses": "Manual expenses",
     "modalTitleBankActivity": "{{name}} (Bank Activity)",
     "modalTitleCardsLinkedTo": "Cards linked to {{name}}",
     "modalTitleAccountEnding": "Account ending in {{last4}}",

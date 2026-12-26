@@ -4,6 +4,7 @@ import { getDB } from "../db";
 import { getBillingCycleSql } from "../../../utils/transaction_logic";
 import { getBillingCycleStartDay } from "../utils/scraperUtils";
 import { BANK_VENDORS } from "../../../utils/constants";
+import { UNCATEGORIZED, categorySql } from "../../../utils/cardSpend";
 import logger from '../../../utils/logger.js';
 
 const handler = async (req, res) => {
@@ -215,7 +216,12 @@ const getTransactions = createApiHandler({
             params.push(accountNumber);
             paramIndex++;
         }
-        if (category) {
+        if (category === UNCATEGORIZED) {
+            // NULL, '' and 'N/A' are shown under this name
+            conditions.push(`${categorySql('t.')} = $${paramIndex}`);
+            params.push(category);
+            paramIndex++;
+        } else if (category) {
             conditions.push(`t.category = $${paramIndex}`);
             params.push(category);
             paramIndex++;

@@ -5,26 +5,25 @@ const MAX_ROWS = 10;
 const RLM = '\u200F';
 
 /**
- * The daily summary without AI, as readable Hebrew text. The month figures
- * also count uncategorized spending, unlike those in the AI prompt.
+ * The daily summary without AI, as readable Hebrew text.
  *
  * @param {object} data
  * @param {Array<{name: string, category: string|null, price: number|string}>|null} data.yesterday
  *        Yesterday's transactions, or null when they could not be loaded.
  * @param {Array<{category: string, budget: number, actual: number, percentUsed: number, isOverBudget: boolean}>} data.categoryBudgets
- * @param {number|null} data.totalActual Null when it could not be worked out;
- *        the month section is then left out.
+ * @param {number} data.totalActual Card spending in the period; negative is a net refund.
+ * @param {number} [data.uncategorizedSpent] The part without a category, when no budget line shows it.
  * @param {number|null} data.totalBudget
  * @param {number} data.daysPassed
  * @param {number} data.totalDays
- * @param {number|null} data.burnRate
+ * @param {number} data.burnRate
  * @param {number} data.budgetRate
  * @param {string} data.summaryMode
  * @param {boolean} data.aiFailed
  * @returns {string}
  */
 export function formatPlainSummary({
-    yesterday, categoryBudgets, totalActual, totalBudget,
+    yesterday, categoryBudgets, totalActual, uncategorizedSpent = 0, totalBudget,
     daysPassed, totalDays, burnRate, budgetRate,
     summaryMode, aiFailed
 }) {
@@ -33,18 +32,17 @@ export function formatPlainSummary({
     sections.push(['💰 *סיכום הוצאות יומי* 💰']);
     if (yesterday) sections.push(formatYesterday(yesterday));
 
-    if (totalActual !== null) {
-        const period = summaryMode === 'cycle' ? 'מתחילת המחזור' : 'מתחילת החודש';
-        let month = [`📊 *${period}:* ${formatSpent(totalActual)}`];
-        if (totalBudget) {
-            month = [
-                `${month[0]} מתוך ₪${totalBudget} (${Math.round((totalActual / totalBudget) * 100)}%)`,
-                `• *ימים:* ${daysPassed}/${totalDays} | *קצב:* ₪${Math.round(burnRate)}/יום (יעד: ₪${Math.round(budgetRate)})`,
-                burnRate <= budgetRate ? '• הקצב בתוך היעד ✅' : '• קצב גבוה מהיעד ⚠️'
-            ];
-        }
-        sections.push(month);
+    const period = summaryMode === 'cycle' ? 'מתחילת המחזור' : 'מתחילת החודש';
+    let month = [`📊 *${period}:* ${formatSpent(totalActual)}`];
+    if (totalBudget) {
+        month = [
+            `${month[0]} מתוך ₪${totalBudget} (${Math.round((totalActual / totalBudget) * 100)}%)`,
+            `• *ימים:* ${daysPassed}/${totalDays} | *קצב:* ₪${Math.round(burnRate)}/יום (יעד: ₪${Math.round(budgetRate)})`,
+            burnRate <= budgetRate ? '• הקצב בתוך היעד ✅' : '• קצב גבוה מהיעד ⚠️'
+        ];
     }
+    if (uncategorizedSpent) month.push(`${RLM}• ללא קטגוריה: ${formatSpent(uncategorizedSpent)}`);
+    sections.push(month);
 
     if (categoryBudgets.length > 0) {
         sections.push([
@@ -60,7 +58,7 @@ export function formatPlainSummary({
 }
 
 // A negative amount spent is a net refund.
-function formatSpent(amount) {
+export function formatSpent(amount) {
     const total = Math.round(amount);
     return total < 0 ? `זיכוי ₪${-total}` : `₪${total}`;
 }
