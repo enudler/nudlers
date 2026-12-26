@@ -127,8 +127,10 @@ ${scope} .main-content .n-row { background: transparent !important; border-width
 /* one content edge for every section of the summary */
 ${scope} .main-content .n-cards { gap: 0; padding: 0 var(--n-edge, 16px); }
 ${scope} .main-content .n-cards .MuiPaper-root { padding-block: 4px; padding-inline: 0; }
-/* the card section's own blocks add no inset to the summary's edge */
-${scope} .n-summary .n-section .n-flush { padding-inline: 0 !important; }
+/* the blocks inside a card card add no inset to the summary's edge */
+${scope} .n-summary .n-row .n-flush, ${scope} .n-summary .n-row.n-flush { padding-inline: 0 !important; }
+${scope} .n-summary .n-budgets .n-flush { padding-inline: var(--n-edge) !important; }
+${scope} .n-summary .n-budgets .n-flush > .MuiBox-root { padding-inline: 0 !important; }
 ${scope} .main-content .n-list { padding-inline: 0 !important; }
 /* one edge on a desktop: table cells bring the title's 16px, so the wrappers add none */
 @media (min-width: 900px) {

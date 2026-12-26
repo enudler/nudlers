@@ -410,7 +410,7 @@ const BudgetModule: React.FC<BudgetModuleProps> = ({ onViewTransactions }) => {
     if (loading && budgets.length === 0) return null;
 
     return (
-        <Box className="n-panel" sx={{
+        <Box className="n-panel n-budgets" sx={{
             mb: 2,
             background: 'var(--n-fill-48)',
             backdropFilter: 'blur(8px)',
