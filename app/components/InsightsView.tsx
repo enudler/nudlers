@@ -197,7 +197,7 @@ const InsightsView: React.FC = () => {
             )}
             {!loading && !error && visibleItems.length === 0 && (
                 <Box
-                    sx={{
+                    className="n-panel" sx={{
                         textAlign: 'center', py: 8, px: 3,
                         background: 'var(--n-bg-surface)',
                         border: '1px solid var(--n-border)',
@@ -360,7 +360,7 @@ const AnomalyCard: React.FC<AnomalyCardProps> = ({ anomaly, onTransition }) => {
 
     return (
         <Box
-            sx={{
+            className="n-panel" sx={{
                 position: 'relative',
                 p: 2.5,
                 background: 'var(--n-bg-surface)',

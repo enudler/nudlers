@@ -64,7 +64,7 @@ const Footer: React.FC = () => {
                             WebkitBackgroundClip: 'text',
                             WebkitTextFillColor: 'transparent',
                             fontSize: 'max(var(--n-font-min, 0px), 0.85rem)',
-                            fontFamily: 'Inter, sans-serif'
+                            fontFamily: 'var(--n-footer-font, Inter, sans-serif)'
                         }}
                     >
                         Nudlers

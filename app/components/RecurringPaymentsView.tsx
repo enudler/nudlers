@@ -368,7 +368,7 @@ const RecurringPaymentsView: React.FC = () => {
                 description={t('recurring.description')}
                 icon={<RepeatIcon sx={{ fontSize: '32px', color: 'var(--n-ink-47)' }} />}
             />
-            <Box sx={{
+            <Box className="n-panel" sx={{
                 borderRadius: '32px',
                 border: `1px solid ${theme.palette.divider}`,
                 overflow: 'hidden',
@@ -399,7 +399,7 @@ const RecurringPaymentsView: React.FC = () => {
                 </Box>
 
                 <Box sx={{ p: { xs: 1, md: 3 } }}>
-                    <Typography variant="body2" sx={{
+                    <Typography variant="body2" className="n-panel" sx={{
                         mb: 3,
                         p: 2,
                         borderRadius: '16px',
@@ -423,7 +423,7 @@ const RecurringPaymentsView: React.FC = () => {
                     ) : (
                         <>
                             {activeTab === 0 && (
-                                <Box sx={{
+                                <Box className="n-panel" sx={{
                                     display: 'flex',
                                     gap: 3,
                                     mb: 3,
@@ -571,7 +571,7 @@ const RecurringPaymentsView: React.FC = () => {
                                                                 </Box>
                                                             )}
                                                         </Box>
-                                                        <Box className="n-figure n-amount" sx={{ textAlign: 'right' }}>
+                                                        <Box sx={{ textAlign: 'right' }}>
                                                             <Typography
                                                                 variant="caption"
                                                                 sx={{
@@ -696,7 +696,7 @@ const RecurringPaymentsView: React.FC = () => {
                                                                 </Box>
                                                             )}
                                                         </Box>
-                                                        <Box className="n-figure n-amount" sx={{ textAlign: 'right' }}>
+                                                        <Box sx={{ textAlign: 'right' }}>
                                                             <Typography
                                                                 variant="caption"
                                                                 sx={{

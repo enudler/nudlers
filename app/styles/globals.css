@@ -91,12 +91,12 @@ body {
 
 /* Theme specific overrides */
 [data-theme='dark'] body {
-  background: var(--bg-gradient-dark);
+  background: var(--n-body-bg, var(--bg-gradient-dark));
   background-attachment: fixed;
 }
 
 [data-theme='light'] body {
-  background: var(--bg-gradient-light);
+  background: var(--n-body-bg, var(--bg-gradient-light));
   background-attachment: fixed;
 }
 

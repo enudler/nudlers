@@ -129,7 +129,7 @@ const BankCostsCard: React.FC = () => {
     const card = (children: React.ReactNode) => (
         <Box
             component="section"
-            sx={{
+            className="n-panel" sx={{
                 p: 2.5,
                 mb: 3,
                 background: 'var(--n-bg-surface)',

@@ -368,7 +368,7 @@ const BreakdownView: React.FC = () => {
                 startDate={startDate}
                 endDate={endDate}
             />
-            <Box sx={{
+            <Box className="n-panel" sx={{
                 marginTop: '24px',
                 background: 'var(--n-fill-48)',
                 backdropFilter: 'blur(8px)',

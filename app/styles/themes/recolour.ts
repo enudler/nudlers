@@ -79,9 +79,9 @@ export function recolour(value: string, role: string, isStatic: boolean, c: Role
     if (role === 'fill') {
         if (white && rgba.a < 0.4 && isStatic) out = mix(c.ground, 15);
         else if (family === 'neutral') {
-            if (isStatic && light < 0.35 && rgba.a > 0.6) out = c.text;
+            if (isStatic && light < 0.5 && rgba.a >= 0.5) out = c.text;
             else out = white && rgba.a === 1 ? c.ground : c.surface;
-        } else out = rgba.a < 0.4 || light > 0.85 ? c.surface : own;
+        } else out = rgba.a < 0.4 || light > 0.75 ? c.surface : own;
     } else if (role === 'line') {
         out = family === 'neutral' || rgba.a < 0.5 || light > 0.8 ? c.rule : own;
     } else if (white && isStatic) {

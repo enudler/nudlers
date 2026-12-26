@@ -83,7 +83,7 @@ const RecentTransactionsModule: React.FC = () => {
     };
 
     return (
-        <Box sx={{
+        <Box className="n-panel" sx={{
             height: '100%',
             background: 'var(--n-fill-48)',
             backdropFilter: 'blur(8px)',

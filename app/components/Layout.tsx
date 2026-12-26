@@ -207,6 +207,8 @@ const LayoutContent: React.FC<{
             minHeight: '100vh',
             position: 'relative',
             overflow: 'hidden',
+            // room for the bottom menu, below the footer too
+            paddingBottom: PhoneNav ? { xs: 'calc(64px + env(safe-area-inset-bottom))', md: 0 } : 0,
             backgroundColor: 'var(--n-bg-main)',
             transition: 'margin-right 0.3s ease',
             marginRight: isDesktop ? `${(isOpen ? DRAWER_WIDTH : 0) + (contextValue.syncDrawerOpen ? contextValue.syncDrawerWidth : 0)}px` : 0,
@@ -254,8 +256,6 @@ const LayoutContent: React.FC<{
               flex: 1,
               zIndex: 1,
               position: 'relative',
-              // room for the bottom menu
-              paddingBottom: PhoneNav ? { xs: 'calc(64px + env(safe-area-inset-bottom))', md: 0 } : 0,
             }}
             className="main-content"
           >
